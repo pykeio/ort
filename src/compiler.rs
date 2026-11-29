@@ -238,10 +238,13 @@ impl Drop for CompiledModel {
 
 #[cfg(test)]
 mod tests {
+	use std::{env, fs, process};
+
 	use crate::{
 		compiler::ModelCompiler,
 		session::builder::{AutoDevicePolicy, SessionBuilder},
-		test_util::test_env
+		test_util::test_env,
+		value::Tensor
 	};
 
 	#[test]
@@ -253,6 +256,39 @@ mod tests {
 
 		let _model = SessionBuilder::new(test_env())?.commit_from_memory(&compiled_model)?;
 
+		Ok(())
+	}
+
+	#[test]
+	fn test_compile_from_memory_to_file() -> crate::Result<()> {
+		let dir = env::temp_dir().join(format!("ort-compile-{}", process::id()));
+		fs::create_dir_all(&dir).expect("failed to create output directory");
+		let output = dir.join("compiled.onnx");
+
+		let model = fs::read("tests/data/mul_add.onnx").expect("failed to read model");
+		let result = ModelCompiler::new(SessionBuilder::new(test_env())?.with_auto_device(AutoDevicePolicy::PreferCPU)?)?
+			.with_model_from_memory(&model)?
+			// onnxruntime requires this path to be relative (to the compiled model)
+			.with_external_initializers(0, "weights.bin")?
+			.compile_to_file(&output)
+			.and_then(|()| {
+				let mut session = SessionBuilder::new(test_env())?.commit_from_file(&output)?;
+				let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
+				let outputs = session.run(crate::inputs![&x])?;
+				assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
+				Ok(())
+			});
+		let _ = fs::remove_dir_all(&dir);
+		result
+	}
+
+	#[test]
+	fn test_compile_invalid_model() -> crate::Result<()> {
+		let compiler = ModelCompiler::new(SessionBuilder::new(test_env())?)?.with_model_from_memory(b"not a model")?;
+		assert!(compiler.compile_to_buffer().is_err());
+
+		let compiler = ModelCompiler::new(SessionBuilder::new(test_env())?)?.with_model_from_file("tests/data/does_not_exist.onnx")?;
+		assert!(compiler.compile_to_buffer().is_err());
 		Ok(())
 	}
 }

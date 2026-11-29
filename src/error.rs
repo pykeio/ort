@@ -305,3 +305,140 @@ impl From<ErrorCode> for ort_sys::OrtErrorCode {
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests {
+	use alloc::{boxed::Box, ffi::CString, format, string::ToString, vec};
+	use core::{error::Error as _, ffi::CStr};
+	use std::io;
+
+	use super::{Error, ErrorCode, IntoStatus};
+	use crate::{Result, ortsys, session::Session, test_util::test_env};
+
+	const ALL_CODES: [ErrorCode; 16] = [
+		ErrorCode::Ok,
+		ErrorCode::GenericFailure,
+		ErrorCode::InvalidArgument,
+		ErrorCode::NoSuchFile,
+		ErrorCode::NoModel,
+		ErrorCode::EngineError,
+		ErrorCode::RuntimeException,
+		ErrorCode::InvalidProtobuf,
+		ErrorCode::ModelLoaded,
+		ErrorCode::NotImplemented,
+		ErrorCode::InvalidGraph,
+		ErrorCode::ExecutionProviderFailure,
+		ErrorCode::ModelLoadCanceled,
+		ErrorCode::CompilationRequired,
+		ErrorCode::NotFound,
+		ErrorCode::DeviceReset
+	];
+
+	#[test]
+	fn test_error_code_round_trip_sanity() {
+		for code in ALL_CODES {
+			assert_eq!(ErrorCode::from(ort_sys::OrtErrorCode::from(code)), code);
+		}
+	}
+
+	#[test]
+	fn test_error_code_from_status() {
+		let _env = test_env();
+		// `Ok` never exists as a status
+		for code in ALL_CODES.into_iter().skip(1) {
+			let message = CString::new(format!("{code:?}")).expect("no nul");
+			let status = ortsys![unsafe CreateStatus(code.into(), message.as_ptr())];
+			let err = unsafe { Error::result_from_status(status) }.expect_err("status should be an error");
+			assert_eq!(err.code(), code);
+			assert_eq!(err.message(), format!("{code:?}"));
+
+			let err = Error::new_with_code(code, format!("{code:?}"));
+			assert_eq!(err.code(), code);
+
+			let status = Err::<(), _>(err).into_status();
+			let err = unsafe { Error::result_from_status(status) }.expect_err("status should be an error");
+			assert_eq!(err.code(), ErrorCode::GenericFailure);
+			assert_eq!(err.message(), format!("{code:?}"));
+		}
+	}
+
+	#[test]
+	fn test_ok_into_status() {
+		let status = Ok::<(), Error>(()).into_status();
+		assert!(status.0.is_null());
+		assert!(unsafe { Error::result_from_status(status) }.is_ok());
+	}
+
+	#[test]
+	fn test_error_display_and_debug() {
+		let _env = test_env();
+		let err = Error::new("uh oh thats not good");
+		assert_eq!(err.code(), ErrorCode::GenericFailure);
+		assert_eq!(err.to_string(), "uh oh thats not good");
+		let debug = format!("{err:?}");
+		assert!(debug.contains("GenericFailure"), "{debug}");
+		assert!(debug.contains("uh oh thats not good"), "{debug}");
+		assert!(err.source().is_none());
+	}
+
+	#[test]
+	fn test_error_wrap_keeps_source() {
+		let _env = test_env();
+		let cause = io::Error::new(io::ErrorKind::NotFound, "no such thing");
+		let err = Error::wrap(cause);
+		assert_eq!(err.code(), ErrorCode::GenericFailure);
+		assert_eq!(err.message(), "no such thing");
+		let source = err.source().expect("wrapped error should have a source");
+		assert_eq!(source.downcast_ref::<io::Error>().map(|e| e.kind()), Some(io::ErrorKind::NotFound));
+
+		let boxed: Box<dyn core::error::Error + Send + Sync> = Box::new(io::Error::other("boxed"));
+		let err = Error::from(boxed);
+		assert_eq!(err.message(), "boxed");
+		assert!(err.source().is_some());
+	}
+
+	#[test]
+	fn test_error_from_string_errors() {
+		let _env = test_env();
+
+		let err = Error::from(CString::new("a\0b").expect_err("should contain a nul"));
+		assert!(err.message().starts_with("Attempted to pass invalid string to C"), "{err}");
+
+		let err = Error::from(CStr::from_bytes_with_nul(b"no nul").expect_err("should have no nul"));
+		assert!(err.message().starts_with("Attempted to pass invalid string to C"), "{err}");
+
+		#[allow(invalid_from_utf8)]
+		let err = Error::from(str::from_utf8(&[0xff, 0xfe]).expect_err("should be invalid UTF-8"));
+		assert!(err.message().starts_with("C returned invalid string"), "{err}");
+
+		let err = Error::from(CString::from_vec_with_nul(vec![b'a']).expect_err("should have no nul"));
+		assert!(err.message().starts_with("C returned invalid string"), "{err}");
+
+		let err = Error::from(
+			CString::new(vec![0xff, 0xfe])
+				.expect("no nul")
+				.into_string()
+				.expect_err("should be invalid UTF-8")
+		);
+		assert!(err.message().starts_with("C returned invalid string"), "{err}");
+	}
+
+	#[test]
+	fn test_error_recover() -> Result<()> {
+		let builder = Session::builder(test_env())?;
+		let Err(err) = builder.with_config_entry("bad\0key", "value") else {
+			panic!("config entry should have been rejected");
+		};
+		assert!(!err.message().is_empty());
+
+		let mut builder = err.recover();
+		let _session = builder.commit_from_file("tests/data/upsample.onnx")?;
+
+		let Err(err) = Session::builder(test_env())?.with_config_entry("bad\0key", "value") else {
+			panic!("config entry should have been rejected");
+		};
+		let err = Error::<()>::from(err);
+		assert_eq!(err.code(), ErrorCode::GenericFailure);
+		Ok(())
+	}
+}

@@ -204,10 +204,14 @@ impl<'a, 'p> Drop for AllocatedString<'a, 'p> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-	use alloc::ffi::CString;
-	use core::ffi::CStr;
+	use alloc::{ffi::CString, format};
+	use core::{
+		ffi::{CStr, c_char},
+		ptr
+	};
 
-	use super::{MiniMap, char_p_to_string, run_on_drop, with_cstr, with_cstr_ptr_array};
+	use super::{AllocatedString, MiniMap, char_p_to_string, run_on_drop, with_cstr, with_cstr_ptr_array};
+	use crate::{Result, memory::Allocator, test_util::test_env};
 
 	#[test]
 	fn test_run_on_drop() {
@@ -310,9 +314,53 @@ mod tests {
 	}
 
 	#[test]
+	fn test_mini_map_entries() {
+		let mut map = MiniMap::<&'static str, u32>::default();
+		assert_eq!(*map.get_or_insert_with("a", || 1), 1);
+		*map.get_or_insert_with("a", || unreachable!()) += 10;
+		assert_eq!(map.get("a"), Some(&11));
+
+		*map.get_mut("a").expect("") += 1;
+		assert_eq!(map.get_mut("b"), None);
+		assert_eq!(format!("{map:?}"), r#"{"a": 12}"#);
+		assert_eq!(map.clone(), map);
+	}
+
+	#[test]
 	fn test_char_p_to_string() {
 		let s = CString::new("foo").unwrap_or_else(|_| unreachable!());
 		let ptr = s.as_c_str().as_ptr();
 		assert_eq!("foo", char_p_to_string(ptr).expect("failed to convert string"));
+
+		assert_eq!(char_p_to_string(ptr::null()).expect("null should convert to an empty string"), "");
+
+		let s = CString::new(vec![b'a', 0xff, b'b']).unwrap_or_else(|_| unreachable!());
+		assert_eq!(char_p_to_string(s.as_ptr()).expect("failed to convert string"), "a\u{fffd}b");
+	}
+
+	#[test]
+	fn test_allocated_string() -> Result<()> {
+		let _env = test_env();
+		let allocator = Allocator::default();
+		let alloc_str = |bytes: &[u8]| -> Result<*mut c_char> {
+			let block = allocator.alloc::<u8>(bytes.len() + 1)?;
+			let ptr = block.into_raw().cast::<u8>();
+			unsafe {
+				ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len());
+				*ptr.add(bytes.len()) = 0;
+			}
+			Ok(ptr.cast())
+		};
+
+		let s = unsafe { AllocatedString::from_ptr(alloc_str(b"hello")?, &allocator) }?;
+		assert_eq!(&*s, "hello");
+		drop(s);
+
+		let s = unsafe { AllocatedString::from_ptr(ptr::null(), &allocator) }?;
+		assert_eq!(&*s, "");
+		drop(s);
+
+		assert!(unsafe { AllocatedString::from_ptr(alloc_str(&[0xff, 0xfe])?, &allocator) }.is_err());
+		Ok(())
 	}
 }

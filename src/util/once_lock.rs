@@ -124,6 +124,14 @@ impl<T> Drop for OnceLock<T> {
 
 #[cfg(test)]
 mod tests {
+	use alloc::{sync::Arc, vec::Vec};
+	use core::{
+		panic::AssertUnwindSafe,
+		sync::atomic::{AtomicUsize, Ordering},
+		time::Duration
+	};
+	use std::{panic::catch_unwind, sync::Barrier, thread};
+
 	use super::OnceLock;
 
 	#[test]
@@ -137,5 +145,57 @@ mod tests {
 
 		assert!(!once.try_insert_with(|| called += 1));
 		assert_eq!(called, 1);
+	}
+
+	#[test]
+	fn test_once_try_insert() {
+		let once = OnceLock::new();
+		assert_eq!(once.get(), None);
+		assert!(once.try_insert_with(|| 1));
+		assert!(!once.try_insert_with(|| 2));
+		assert_eq!(once.get(), Some(&1));
+	}
+
+	#[test]
+	fn test_once_init_failure() {
+		let once = OnceLock::<u32>::new();
+		assert_eq!(once.get_or_try_init(|| Err("nope")), Err("nope"));
+		assert_eq!(once.get(), None);
+		assert_eq!(once.get_or_try_init(|| Ok::<_, ()>(5)), Ok(&5));
+		assert_eq!(once.get_or_try_init(|| Err("unused")), Ok(&5));
+	}
+
+	#[test]
+	fn test_once_init_panic() {
+		let once = OnceLock::<u32>::new();
+		let result = catch_unwind(AssertUnwindSafe(|| {
+			once.get_or_init(|| panic!("AHHH!!!!"));
+		}));
+		assert!(result.is_err());
+		assert_eq!(once.get(), None);
+		assert_eq!(*once.get_or_init(|| 7), 7);
+	}
+
+	#[test]
+	fn test_once_concurrent_init() {
+		let once = Arc::new(OnceLock::<usize>::new());
+		let calls = Arc::new(AtomicUsize::new(0));
+		let barrier = Arc::new(Barrier::new(8));
+		let threads: Vec<_> = (0..8)
+			.map(|i| {
+				let (once, calls, barrier) = (Arc::clone(&once), Arc::clone(&calls), Arc::clone(&barrier));
+				thread::spawn(move || {
+					barrier.wait();
+					*once.get_or_init(|| {
+						calls.fetch_add(1, Ordering::SeqCst);
+						thread::sleep(Duration::from_millis(20));
+						i
+					})
+				})
+			})
+			.collect();
+		let values: Vec<usize> = threads.into_iter().map(|t| t.join().expect("thread panicked")).collect();
+		assert_eq!(calls.load(Ordering::SeqCst), 1);
+		assert!(values.iter().all(|v| *v == values[0]));
 	}
 }

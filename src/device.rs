@@ -230,7 +230,7 @@ impl DeviceCompatibility {
 
 #[cfg(test)]
 mod tests {
-	use crate::{Result, session::Session, test_util::test_env};
+	use crate::{AsPointer, Result, memory::DeviceType, session::Session, test_util::test_env};
 
 	#[test]
 	fn test_session_devices() -> Result<()> {
@@ -249,5 +249,48 @@ mod tests {
 			.commit_from_file("tests/data/upsample.onnx")?;
 
 		Ok(())
+	}
+
+	#[test]
+	fn test_cpu_device() -> Result<()> {
+		let env = test_env();
+		let cpu = env
+			.devices()
+			.find(|d| d.ep().is_ok_and(|ep| ep == "CPUExecutionProvider"))
+			.expect("the CPU EP should always have a device");
+		assert!(!cpu.ptr().is_null());
+		assert_eq!(cpu.ep_vendor()?, "Microsoft");
+
+		let hardware = cpu.hardware_device();
+		assert!(!hardware.ptr().is_null());
+		assert_eq!(hardware.ty(), DeviceType::CPU);
+		let _ = hardware.id();
+		assert!(hardware.vendor().is_ok());
+		Ok(())
+	}
+
+	#[test]
+	#[cfg(feature = "api-24")]
+	fn test_compatibility_info_missing() -> Result<()> {
+		use super::CompatibilityInfo;
+		use crate::ep;
+
+		let _env = test_env();
+		assert!(CompatibilityInfo::<ep::CPU>::from_compiled_model_file("tests/data/upsample.onnx")?.is_none());
+		let model = std::fs::read("tests/data/upsample.onnx").expect("failed to read model");
+		assert!(CompatibilityInfo::<ep::CPU>::from_compiled_model_bytes(&model)?.is_none());
+		assert!(CompatibilityInfo::<ep::CPU>::from_compiled_model_bytes(b"not a model").is_err());
+		Ok(())
+	}
+
+	#[test]
+	#[cfg(feature = "api-23")]
+	fn test_device_compatibility_sanity() {
+		use super::DeviceCompatibility;
+
+		assert!(DeviceCompatibility::SupportedOptimal.is_supported());
+		assert!(DeviceCompatibility::SupportedPreferRecompilation.is_supported());
+		assert!(!DeviceCompatibility::Unsupported.is_supported());
+		assert!(!DeviceCompatibility::NotApplicable.is_supported());
 	}
 }

@@ -178,6 +178,44 @@ class Models:
 			producer_name='generate-models.py'
 		)
 
+	@model_factory
+	def kernel_info_tester():
+		input_x = G.make_tensor_value_info('x', onnx.TensorProto.FLOAT, [4])
+		output_y = G.make_tensor_value_info('y', onnx.TensorProto.FLOAT, [4])
+
+		w = make_tensor_from_np('w', np.array([1, 2, 3, 4], dtype=np.float32))
+
+		node = G.make_node(
+			'KernelInfoTester',
+			['x', 'w'],
+			['y'],
+			name='tester_node',
+			domain='test.customop',
+			float=2.5,
+			floats=[1.5, 2.5],
+			int=7,
+			ints=[4, 5, 6],
+			string='hello',
+			strings=['a', 'b', 'c', '42'],
+			tensor=make_tensor_from_np('a_tensor', np.array([[10, 20], [30, 40]], dtype=np.float32))
+		)
+
+		return G.ModelProto(
+			ir_version=10,
+			graph=G.make_graph(
+				nodes=[node],
+				inputs=[input_x],
+				outputs=[output_y],
+				initializer=[w],
+				name='kernel_info_tester'
+			),
+			opset_import=[
+				onnx.OperatorSetIdProto(domain='', version=19),
+				onnx.OperatorSetIdProto(domain='test.customop', version=1)
+			],
+			producer_name='generate-models.py'
+		)
+
 if __name__ == '__main__':
 	for model_factory in factories:
 		model_factory()

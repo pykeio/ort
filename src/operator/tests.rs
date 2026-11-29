@@ -1,13 +1,15 @@
-use alloc::sync::Arc;
-use core::sync::atomic::{AtomicBool, Ordering};
+use alloc::{boxed::Box, format, sync::Arc, vec, vec::Vec};
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use crate::{
 	Error, Result,
 	logging::LogLevel,
+	memory::MemoryInfo,
 	operator::{BoxedKernel, ComputeContext, Kernel, KernelContext, Operator, OperatorDomain, OperatorInput, OperatorOutput, ShapeInferenceContext},
 	session::Session,
 	test_util::test_env,
-	value::{Tensor, TensorElementType}
+	util::Mutex,
+	value::{Outlet, Tensor, TensorElementType, TensorRef, TensorValueType}
 };
 
 struct CustomOpOne;
@@ -34,12 +36,12 @@ impl Operator for CustomOpOne {
 			let logger = ctx.logger()?;
 			crate::log!(logger, Warning @ "$sentinel1$");
 
-			let x = ctx.input(0)?.ok_or_else(|| crate::Error::new("missing input"))?;
-			let y = ctx.input(1)?.ok_or_else(|| crate::Error::new("missing input"))?;
+			let x = ctx.input(0)?.ok_or_else(|| Error::new("missing input"))?;
+			let y = ctx.input(1)?.ok_or_else(|| Error::new("missing input"))?;
 			let (x_shape, x) = x.try_extract_tensor::<f32>()?;
 			let (y_shape, y) = y.try_extract_tensor::<f32>()?;
 
-			let mut z = ctx.output(0, x_shape.to_vec())?.ok_or_else(|| crate::Error::new("missing input"))?;
+			let mut z = ctx.output(0, x_shape.to_vec())?.ok_or_else(|| Error::new("missing input"))?;
 			let (_, z_ref) = z.try_extract_tensor_mut::<f32>()?;
 			for i in 0..y_shape.iter().copied().reduce(|acc, e| acc * e).unwrap_or(0) as usize {
 				if i % 2 == 0 {
@@ -72,14 +74,14 @@ impl Operator for CustomOpTwo {
 		[OperatorOutput::required(TensorElementType::Int32)]
 	}
 
-	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> crate::Result<Self::Kernel<'attr>> {
+	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
 		Ok(Box::new(|ctx: &ComputeContext| {
 			let logger = ctx.logger()?;
 			crate::log!(logger, Verbose @ "$sentinel2$");
 
-			let x = ctx.input(0)?.ok_or_else(|| crate::Error::new("missing input"))?;
+			let x = ctx.input(0)?.ok_or_else(|| Error::new("missing input"))?;
 			let (x_shape, x) = x.try_extract_tensor::<f32>()?;
-			let mut z = ctx.output(0, x_shape.to_vec())?.ok_or_else(|| crate::Error::new("missing input"))?;
+			let mut z = ctx.output(0, x_shape.to_vec())?.ok_or_else(|| Error::new("missing input"))?;
 			let (_, z_ref) = z.try_extract_tensor_mut::<i32>()?;
 			for i in 0..x_shape.iter().copied().reduce(|acc, e| acc * e).unwrap_or(0) as usize {
 				z_ref[i] = (x[i] * i as f32) as i32;
@@ -90,7 +92,7 @@ impl Operator for CustomOpTwo {
 }
 
 #[test]
-fn test_custom_ops() -> crate::Result<()> {
+fn test_custom_ops() -> Result<()> {
 	let logged_values = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
 	let model = std::fs::read("tests/data/custom_op_test.onnx").expect("");
 	let mut session = Session::builder(test_env())?
@@ -148,7 +150,7 @@ impl Operator for AttrTesterIntFloat {
 		[OperatorOutput::required(TensorElementType::Float32)]
 	}
 
-	fn infer_shape(&self, ctx: &mut super::ShapeInferenceContext) -> crate::Result<()> {
+	fn infer_shape(&self, ctx: &mut ShapeInferenceContext) -> Result<()> {
 		assert!(matches!(ctx.attr("a_int"), Ok(1_i64)));
 		assert!(matches!(ctx.attr("a_float"), Ok(2.0_f32)));
 		assert!(matches!(ctx.attr::<Vec<i64>>("ints").as_deref(), Ok(&[3, 4, 5])));
@@ -159,11 +161,11 @@ impl Operator for AttrTesterIntFloat {
 		Ok(())
 	}
 
-	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> crate::Result<Self::Kernel<'attr>> {
+	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
 		Ok(Box::new(|ctx: &ComputeContext| {
-			let x = ctx.input(0)?.ok_or_else(|| crate::Error::new("missing input"))?;
+			let x = ctx.input(0)?.ok_or_else(|| Error::new("missing input"))?;
 			let (x_shape, x) = x.try_extract_tensor::<f32>()?;
-			let mut z = ctx.output(0, x_shape.to_vec())?.ok_or_else(|| crate::Error::new("missing input"))?;
+			let mut z = ctx.output(0, x_shape.to_vec())?.ok_or_else(|| Error::new("missing input"))?;
 			let (_, z_ref) = z.try_extract_tensor_mut::<f32>()?;
 			for i in 0..x_shape.iter().copied().reduce(|acc, e| acc * e).unwrap_or(0) as usize {
 				z_ref[i] = x[i] * 2.;
@@ -192,7 +194,7 @@ impl Operator for AttrTesterString {
 		[OperatorOutput::required(TensorElementType::Float32)]
 	}
 
-	fn infer_shape(&self, ctx: &mut super::ShapeInferenceContext) -> crate::Result<()> {
+	fn infer_shape(&self, ctx: &mut ShapeInferenceContext) -> Result<()> {
 		assert!(matches!(ctx.attr::<String>("a_string").as_deref(), Ok("iamastring")));
 
 		ctx.set_output(0, &ctx.inputs()[0])?;
@@ -200,14 +202,14 @@ impl Operator for AttrTesterString {
 		Ok(())
 	}
 
-	fn create_kernel<'attr>(&self, ctx: &KernelContext<'attr>) -> crate::Result<Self::Kernel<'attr>> {
+	fn create_kernel<'attr>(&self, ctx: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
 		#[cfg(feature = "api-25")]
 		assert_eq!(ctx.get::<Vec<String>>("strings"), Some(vec![String::from("more"), String::from("strings")]));
 
 		Ok(Box::new(|ctx: &ComputeContext| {
-			let x = ctx.input(0)?.ok_or_else(|| crate::Error::new("missing input"))?;
+			let x = ctx.input(0)?.ok_or_else(|| Error::new("missing input"))?;
 			let (x_shape, x) = x.try_extract_tensor::<f32>()?;
-			let mut z = ctx.output(0, x_shape.to_vec())?.ok_or_else(|| crate::Error::new("missing input"))?;
+			let mut z = ctx.output(0, x_shape.to_vec())?.ok_or_else(|| Error::new("missing input"))?;
 			let (_, z_ref) = z.try_extract_tensor_mut::<f32>()?;
 			for i in 0..x_shape.iter().copied().reduce(|acc, e| acc * e).unwrap_or(0) as usize {
 				z_ref[i] = x[i] * 3.;
@@ -218,7 +220,7 @@ impl Operator for AttrTesterString {
 }
 
 #[test]
-fn test_op_attrs() -> crate::Result<()> {
+fn test_op_attrs() -> Result<()> {
 	let mut session = Session::builder(test_env())?
 		.with_operators(OperatorDomain::new("test.customop")?.add(AttrTesterIntFloat)?.add(AttrTesterString)?)?
 		.commit_from_file("tests/data/attr_tester.onnx")?;
@@ -248,7 +250,7 @@ impl Operator for CopyTensorArrayAllVariadic {
 		[OperatorOutput::variadic(1).homogenous(TensorElementType::Float32)]
 	}
 
-	fn infer_shape(&self, ctx: &mut super::ShapeInferenceContext) -> crate::Result<()> {
+	fn infer_shape(&self, ctx: &mut ShapeInferenceContext) -> Result<()> {
 		for (i, input) in ctx.inputs().into_iter().enumerate() {
 			ctx.set_output(i, &input)?;
 		}
@@ -256,7 +258,7 @@ impl Operator for CopyTensorArrayAllVariadic {
 		Ok(())
 	}
 
-	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> crate::Result<Self::Kernel<'attr>> {
+	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
 		Ok(CopyVariadic { start: 0 })
 	}
 }
@@ -266,12 +268,12 @@ struct CopyVariadic {
 }
 
 impl Kernel for CopyVariadic {
-	fn compute(&mut self, ctx: &ComputeContext) -> crate::Result<()> {
+	fn compute(&mut self, ctx: &ComputeContext) -> Result<()> {
 		for i in self.start..ctx.num_inputs()? {
-			let input = ctx.input(i)?.ok_or_else(|| crate::Error::new("missing input"))?;
+			let input = ctx.input(i)?.ok_or_else(|| Error::new("missing input"))?;
 			let mut output = ctx
 				.output(i, input.shape().clone())?
-				.ok_or_else(|| crate::Error::new(format!("failed to allocate output {i}")))?;
+				.ok_or_else(|| Error::new(format!("failed to allocate output {i}")))?;
 
 			output.try_extract_tensor_mut::<f32>()?.1.copy_from_slice(input.try_extract_tensor()?.1);
 		}
@@ -296,7 +298,7 @@ impl Operator for CopyTensorArrayCombined {
 		vec![OperatorOutput::optional(TensorElementType::Float32), OperatorOutput::variadic(0).homogenous(TensorElementType::Float32)]
 	}
 
-	fn infer_shape(&self, ctx: &mut super::ShapeInferenceContext) -> crate::Result<()> {
+	fn infer_shape(&self, ctx: &mut ShapeInferenceContext) -> Result<()> {
 		for (i, input) in ctx.inputs().into_iter().enumerate() {
 			ctx.set_output(i, &input)?;
 		}
@@ -304,7 +306,7 @@ impl Operator for CopyTensorArrayCombined {
 		Ok(())
 	}
 
-	fn create_kernel<'attr>(&self, _info: &KernelContext<'attr>) -> crate::Result<Self::Kernel<'attr>> {
+	fn create_kernel<'attr>(&self, _info: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
 		Ok(Box::new(move |ctx: &ComputeContext| {
 			if let Ok(Some(input)) = ctx.input(0) {
 				let mut output = ctx
@@ -320,7 +322,7 @@ impl Operator for CopyTensorArrayCombined {
 }
 
 #[test]
-fn test_variadic_io() -> crate::Result<()> {
+fn test_variadic_io() -> Result<()> {
 	let ops = Arc::new(
 		OperatorDomain::new("test.customop")?
 			.add(CopyTensorArrayAllVariadic)?
@@ -358,7 +360,7 @@ fn test_variadic_io() -> crate::Result<()> {
 
 /// Stands in for `CustomOpTwo`, recording the shape of the preallocated output it sees on each run.
 #[cfg(feature = "api-30")]
-struct PreallocatedOutputOp(Arc<crate::util::Mutex<alloc::vec::Vec<Option<alloc::vec::Vec<i64>>>>>);
+struct PreallocatedOutputOp(Arc<Mutex<Vec<Option<Vec<i64>>>>>);
 
 #[cfg(feature = "api-30")]
 impl Operator for PreallocatedOutputOp {
@@ -376,10 +378,10 @@ impl Operator for PreallocatedOutputOp {
 		[OperatorOutput::required(TensorElementType::Int32)]
 	}
 
-	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> crate::Result<Self::Kernel<'attr>> {
+	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
 		let seen = Arc::clone(&self.0);
 		Ok(Box::new(move |ctx: &ComputeContext| {
-			let x = ctx.input(0)?.ok_or_else(|| crate::Error::new("missing input"))?;
+			let x = ctx.input(0)?.ok_or_else(|| Error::new("missing input"))?;
 			let (x_shape, _) = x.try_extract_tensor::<f32>()?;
 
 			let preallocated = ctx.preallocated_output(0)?;
@@ -390,7 +392,7 @@ impl Operator for PreallocatedOutputOp {
 					assert_eq!(z.shape(), x_shape);
 					z
 				}
-				None => ctx.output(0, x_shape.to_vec())?.ok_or_else(|| crate::Error::new("missing output"))?
+				None => ctx.output(0, x_shape.to_vec())?.ok_or_else(|| Error::new("missing output"))?
 			};
 			let (_, z_ref) = z.try_extract_tensor_mut::<i32>()?;
 			for (i, z) in z_ref.iter_mut().enumerate() {
@@ -403,13 +405,13 @@ impl Operator for PreallocatedOutputOp {
 
 #[test]
 #[cfg(feature = "api-30")]
-fn test_preallocated_output() -> crate::Result<()> {
+fn test_preallocated_output() -> Result<()> {
 	use crate::{
 		memory::Allocator,
 		session::{OutputSelector, RunOptions}
 	};
 
-	let seen = Arc::new(crate::util::Mutex::new(alloc::vec::Vec::new()));
+	let seen = Arc::new(Mutex::new(Vec::new()));
 	let mut session = Session::builder(test_env())?
 		.with_operators(
 			OperatorDomain::new("test.customop")?
@@ -521,6 +523,196 @@ fn test_inplace_operator_does_not_alias() -> Result<()> {
 
 	assert!(checks_passed.load(Ordering::Acquire));
 	assert!(in_place.load(Ordering::Acquire));
+
+	Ok(())
+}
+
+type Outlets = Vec<(String, Option<TensorElementType>)>;
+
+#[derive(Debug, Default)]
+struct KernelInfoRecord {
+	float: Option<f32>,
+	floats: Option<Vec<f32>>,
+	int: Option<i64>,
+	ints: Option<Vec<i64>>,
+	string: Option<String>,
+	strings: Option<Vec<String>>,
+	tensor: Option<(Vec<i64>, Vec<f32>)>,
+	missing: Option<i64>,
+	wrong_type: Option<String>,
+	inputs: Outlets,
+	outputs: Outlets,
+	node_name: String,
+	cloned_node_name: String,
+	constant_w: Vec<f32>,
+	non_constant_x: bool,
+	out_of_bounds: bool,
+	allocator_cpu_accessible: bool,
+	logger_level: Option<LogLevel>,
+	num_inputs: usize,
+	num_outputs: usize,
+	par_for_sum: usize,
+	compute_allocator_cpu_accessible: bool,
+	stream_is_none: bool
+}
+
+struct KernelInfoTester(Arc<Mutex<KernelInfoRecord>>);
+
+impl Operator for KernelInfoTester {
+	type Kernel<'attr> = BoxedKernel<'attr>;
+
+	fn name(&self) -> &str {
+		"KernelInfoTester"
+	}
+
+	fn inputs(&self) -> impl IntoIterator<Item = OperatorInput> {
+		[OperatorInput::required(TensorElementType::Float32), OperatorInput::required(TensorElementType::Float32)]
+	}
+
+	fn outputs(&self) -> impl IntoIterator<Item = OperatorOutput> {
+		[OperatorOutput::required(TensorElementType::Float32)]
+	}
+
+	fn create_kernel<'attr>(&self, ctx: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+		let mut record = self.0.lock();
+		record.float = ctx.get::<f32>("float");
+		record.floats = ctx.get::<Vec<f32>>("floats");
+		record.int = ctx.get::<i64>("int");
+		record.ints = ctx.get::<Vec<i64>>("ints");
+		record.string = ctx.get::<String>("string");
+		record.strings = ctx.get::<Vec<String>>("strings");
+		record.tensor = ctx.get::<TensorRef<'attr, f32>>("tensor").map(|t| {
+			let (shape, data) = t.extract_tensor();
+			(shape.to_vec(), data.to_vec())
+		});
+		record.missing = ctx.get::<i64>("does_not_exist");
+		record.wrong_type = ctx.get::<String>("int");
+
+		let describe = |outlets: Vec<Outlet>| -> Outlets { outlets.into_iter().map(|o| (o.name().to_string(), o.dtype().tensor_type())).collect() };
+		record.inputs = describe(ctx.inputs()?);
+		record.outputs = describe(ctx.outputs()?);
+		record.node_name = ctx.node_name()?;
+		record.cloned_node_name = ctx.clone().node_name()?;
+
+		let w = ctx.constant_input::<TensorValueType<f32>>(1)?.extract_tensor().1.to_vec();
+		record.constant_w = w.clone();
+		record.non_constant_x = ctx.constant_input::<TensorValueType<f32>>(0).is_err();
+		record.out_of_bounds = ctx.constant_input::<TensorValueType<f32>>(5).is_err();
+
+		#[cfg(feature = "api-18")]
+		{
+			record.allocator_cpu_accessible = ctx.allocator(crate::memory::MemoryType::Default)?.memory_info().is_cpu_accessible();
+		}
+		record.logger_level = Some(ctx.logger()?.level());
+		drop(record);
+
+		let record = Arc::clone(&self.0);
+		Ok(Box::new(move |ctx: &ComputeContext| {
+			let mut record = record.lock();
+			record.num_inputs = ctx.num_inputs()?;
+			record.num_outputs = ctx.num_outputs()?;
+			record.compute_allocator_cpu_accessible = ctx.allocator(&MemoryInfo::default())?.memory_info().is_cpu_accessible();
+			record.stream_is_none = ctx.stream()?.is_none();
+
+			let sum = AtomicUsize::new(0);
+			ctx.par_for(10, 4, |i| {
+				sum.fetch_add(i, Ordering::Relaxed);
+			})?;
+			record.par_for_sum = sum.load(Ordering::Relaxed);
+
+			let x = ctx.input(0)?.ok_or_else(|| Error::new("missing input"))?;
+			let (x_shape, x) = x.try_extract_tensor::<f32>()?;
+			let mut y = ctx.output(0, x_shape.to_vec())?.ok_or_else(|| Error::new("missing output"))?;
+			let (_, y) = y.try_extract_tensor_mut::<f32>()?;
+			for ((y, x), w) in y.iter_mut().zip(x).zip(&w) {
+				*y = x * w;
+			}
+			Ok(())
+		}))
+	}
+}
+
+#[test]
+fn test_kernel_context() -> Result<()> {
+	let record = Arc::new(Mutex::new(KernelInfoRecord::default()));
+	let mut session = Session::builder(test_env())?
+		.with_operators(OperatorDomain::new("test.customop")?.add(KernelInfoTester(Arc::clone(&record)))?)?
+		.commit_from_file("tests/data/kernel_info_tester.onnx")?;
+
+	let x = Tensor::from_array(([4_usize], vec![1.0_f32, 1.0, 2.0, -1.0]))?;
+	let outputs = session.run(crate::inputs![&x])?;
+	assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [1.0, 2.0, 6.0, -4.0]);
+
+	let record = record.lock();
+	assert_eq!(record.float, Some(2.5));
+	assert_eq!(record.floats.as_deref(), Some([1.5, 2.5].as_slice()));
+	assert_eq!(record.int, Some(7));
+	assert_eq!(record.ints.as_deref(), Some([4, 5, 6].as_slice()));
+	assert_eq!(record.string.as_deref(), Some("hello"));
+	assert_eq!(record.strings.as_deref(), Some([String::from("a"), String::from("b"), String::from("c"), String::from("42")].as_slice()));
+	assert_eq!(record.tensor, Some((vec![2, 2], vec![10.0, 20.0, 30.0, 40.0])));
+	assert_eq!(record.missing, None);
+	assert_eq!(record.wrong_type, None);
+	assert_eq!(record.inputs, [(String::from("x"), Some(TensorElementType::Float32)), (String::from("w"), Some(TensorElementType::Float32))]);
+	assert_eq!(record.outputs, [(String::from("y"), Some(TensorElementType::Float32))]);
+	assert_eq!(record.node_name, "tester_node");
+	assert_eq!(record.cloned_node_name, "tester_node");
+	assert_eq!(record.constant_w, [1.0, 2.0, 3.0, 4.0]);
+	assert!(record.non_constant_x);
+	assert!(record.out_of_bounds);
+	#[cfg(feature = "api-18")]
+	assert!(record.allocator_cpu_accessible);
+	assert!(record.logger_level.is_some());
+	assert_eq!(record.num_inputs, 2);
+	assert_eq!(record.num_outputs, 1);
+	assert_eq!(record.par_for_sum, (0..10).sum());
+	assert!(record.compute_allocator_cpu_accessible);
+	assert!(record.stream_is_none);
+
+	Ok(())
+}
+
+struct FailingOp {
+	fail_creation: bool
+}
+
+impl Operator for FailingOp {
+	type Kernel<'attr> = BoxedKernel<'attr>;
+
+	fn name(&self) -> &str {
+		"KernelInfoTester"
+	}
+
+	fn inputs(&self) -> impl IntoIterator<Item = OperatorInput> {
+		[OperatorInput::required(TensorElementType::Float32), OperatorInput::required(TensorElementType::Float32)]
+	}
+
+	fn outputs(&self) -> impl IntoIterator<Item = OperatorOutput> {
+		[OperatorOutput::required(TensorElementType::Float32)]
+	}
+
+	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+		if self.fail_creation {
+			return Err(Error::new("$no kernel for you$"));
+		}
+		Ok(Box::new(|_: &ComputeContext| Err(Error::new("$kernel failed$"))))
+	}
+}
+
+#[test]
+fn test_kernel_errors() -> Result<()> {
+	let mut session = Session::builder(test_env())?
+		.with_operators(OperatorDomain::new("test.customop")?.add(FailingOp { fail_creation: false })?)?
+		.commit_from_file("tests/data/kernel_info_tester.onnx")?;
+	let x = Tensor::from_array(([4_usize], vec![1.0_f32; 4]))?;
+	let err = session.run(crate::inputs![&x]).expect_err("kernel should have failed");
+	assert!(err.message().contains("$kernel failed$"), "unexpected error: {err}");
+
+	let err = Session::builder(test_env())?
+		.with_operators(OperatorDomain::new("test.customop")?.add(FailingOp { fail_creation: true })?)?
+		.commit_from_file("tests/data/kernel_info_tester.onnx")
+		.expect_err("kernel creation should have failed");
+	assert!(err.message().contains("$no kernel for you$"), "unexpected error: {err}");
 
 	Ok(())
 }

@@ -694,3 +694,67 @@ pub fn init_from<P: AsRef<std::path::Path>>(path: P) -> Result<EnvironmentBuilde
 	crate::load_dynamic::init(path.as_ref())?;
 	Ok(EnvironmentBuilder::new())
 }
+
+#[cfg(all(test, feature = "std"))]
+mod tests {
+	use alloc::sync::Arc;
+	use core::sync::atomic::{AtomicUsize, Ordering};
+	use std::thread::{self, JoinHandle};
+
+	use super::ThreadManager;
+	use crate::{Error, Result, session::Session, test_util::test_env, value::Tensor};
+
+	enum Behavior {
+		FailCreate,
+		PanicOnCreate,
+		FailJoin
+	}
+
+	struct MisbehavingThreadManager {
+		behavior: Behavior,
+		joined: Arc<AtomicUsize>
+	}
+
+	impl ThreadManager for MisbehavingThreadManager {
+		type Thread = (JoinHandle<()>, Arc<AtomicUsize>);
+
+		fn create(&self, work: impl FnOnce() + Send + 'static) -> Result<Self::Thread> {
+			match self.behavior {
+				Behavior::FailCreate => Err(Error::new("no threads today")),
+				Behavior::PanicOnCreate => panic!("no threads today"),
+				Behavior::FailJoin => Ok((thread::spawn(work), Arc::clone(&self.joined)))
+			}
+		}
+
+		fn join((thread, joined): Self::Thread) -> Result<()> {
+			let _ = thread.join();
+			joined.fetch_add(1, Ordering::AcqRel);
+			Err(Error::new("joined but complaining about it"))
+		}
+	}
+
+	fn commit(behavior: Behavior, joined: &Arc<AtomicUsize>) -> Result<Session> {
+		Session::builder(test_env())?
+			.with_intra_threads(2)?
+			.with_thread_manager(MisbehavingThreadManager { behavior, joined: Arc::clone(joined) })?
+			.commit_from_file("tests/data/upsample.onnx")
+	}
+
+	#[test]
+	fn test_thread_manager_create_failure() {
+		let joined = Arc::new(AtomicUsize::new(0));
+		assert!(commit(Behavior::FailCreate, &joined).is_err());
+		assert!(commit(Behavior::PanicOnCreate, &joined).is_err());
+		assert_eq!(joined.load(Ordering::Acquire), 0);
+	}
+
+	#[test]
+	fn test_thread_manager_join_failure() -> Result<()> {
+		let joined = Arc::new(AtomicUsize::new(0));
+		let mut session = commit(Behavior::FailJoin, &joined)?;
+		session.run(crate::inputs![Tensor::<f32>::new(session.allocator(), [1_usize, 8, 8, 3])?])?;
+		drop(session);
+		assert_eq!(joined.load(Ordering::Acquire), 1);
+		Ok(())
+	}
+}

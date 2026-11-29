@@ -251,3 +251,16 @@ macro_rules! log {
 		);
 	}};
 }
+
+#[cfg(test)]
+mod tests {
+	use super::LogLevel;
+
+	#[test]
+	fn test_log_level_round_trip_sanity() {
+		for level in [LogLevel::Verbose, LogLevel::Info, LogLevel::Warning, LogLevel::Error, LogLevel::Fatal] {
+			assert_eq!(LogLevel::from(ort_sys::OrtLoggingLevel::from(level)), level);
+		}
+		assert!(LogLevel::Verbose < LogLevel::Fatal);
+	}
+}

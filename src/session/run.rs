@@ -568,15 +568,18 @@ impl Session {
 
 #[cfg(all(test, not(all(target_family = "wasm", target_os = "unknown"))))]
 mod tests {
+	use std::collections::HashMap;
+
 	use crate::{
-		Result,
+		ErrorCode, Result,
 		memory::{AllocationDevice, Allocator, AllocatorType, MemoryInfo, MemoryType},
-		session::{OutputSelector, RunOptions, Session},
+		session::{OutputSelector, RunOptions, Session, SessionInputValue, SessionOutputs},
 		test_util::test_env,
 		value::{DynTensorValueType, Tensor, TensorRef}
 	};
 
 	const PASSTHROUGH_MODEL: &str = "tests/data/passthrough.onnx";
+	const MUL_ADD_MODEL: &str = "tests/data/mul_add.onnx";
 
 	#[test]
 	fn test_passthrough_output_noalias() -> Result<()> {
@@ -706,6 +709,131 @@ mod tests {
 		assert_ne!(x.try_extract_tensor::<f32>()?.1.as_ptr(), input_ptr);
 		assert_eq!(x.try_extract_tensor::<f32>()?.1, [1.0, 2.0, 3.0]);
 
+		Ok(())
+	}
+
+	fn check_mul_add(outputs: &SessionOutputs<'_>) -> Result<()> {
+		assert_eq!(outputs.len(), 2);
+		assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
+		assert_eq!(outputs["z"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
+		Ok(())
+	}
+
+	#[test]
+	fn test_run_input_forms() -> Result<()> {
+		let mut session = Session::builder(test_env())?.commit_from_file(MUL_ADD_MODEL)?;
+		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
+		let options = RunOptions::new()?;
+
+		let slice: [SessionInputValue<'_>; 1] = [(&x).into()];
+		check_mul_add(&session.run(slice.as_slice())?)?;
+		check_mul_add(&session.run_with_options(slice.as_slice(), &options)?)?;
+
+		check_mul_add(&session.run(vec![("x", SessionInputValue::from(&x))])?)?;
+		check_mul_add(&session.run_with_options(vec![("x", SessionInputValue::from(x.view()))], &options)?)?;
+
+		let map: HashMap<&str, SessionInputValue<'_>> = HashMap::from([("x", (&x).into())]);
+		check_mul_add(&session.run(map)?)?;
+
+		check_mul_add(&session.run_with_options(crate::inputs!["x" => &x], &options)?)?;
+		Ok(())
+	}
+
+	#[test]
+	#[cfg(feature = "std")]
+	fn test_run_async_input_forms() -> Result<()> {
+		let mut session = Session::builder(test_env())?.with_intra_threads(2)?.commit_from_file(MUL_ADD_MODEL)?;
+		let x = || Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]));
+		let options = RunOptions::new()?;
+		let rt = tokio::runtime::Builder::new_current_thread()
+			.enable_all()
+			.build()
+			.expect("failed to build runtime");
+
+		let slice: [SessionInputValue<'static>; 1] = [x()?.into()];
+		check_mul_add(&rt.block_on(session.run_async(slice.as_slice(), &options)?)?)?;
+		check_mul_add(&rt.block_on(session.run_async(crate::inputs!["x" => x()?], &options)?)?)?;
+		check_mul_add(&rt.block_on(session.run_async(vec![("x", SessionInputValue::from(x()?))], &options)?)?)?;
+
+		let err = rt
+			.block_on(session.run_async(crate::inputs!["not_an_input" => x()?], &options)?)
+			.expect_err("unknown input should be rejected");
+		assert!(!err.message().is_empty());
+
+		assert!(session.run_async(crate::inputs!["x\0" => x()?], &options).is_err());
+
+		Ok(())
+	}
+
+	#[test]
+	fn test_run_rejects_bad_inputs() -> Result<()> {
+		let mut session = Session::builder(test_env())?.commit_from_file(MUL_ADD_MODEL)?;
+		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
+		let options = RunOptions::new()?;
+
+		let err = session.run(crate::inputs![&x, &x]).expect_err("extra inputs should be rejected");
+		assert_eq!(err.code(), ErrorCode::InvalidArgument);
+		let err = session
+			.run_with_options(crate::inputs![&x, &x], &options)
+			.expect_err("extra inputs should be rejected");
+		assert_eq!(err.code(), ErrorCode::InvalidArgument);
+
+		assert!(session.run(crate::inputs!["not_an_input" => &x]).is_err());
+
+		assert!(
+			session
+				.run(crate::inputs![Tensor::<i64>::from_array(([1_usize, 3], vec![1, 2, 3]))?])
+				.is_err()
+		);
+		assert!(
+			session
+				.run(crate::inputs![Tensor::<f32>::from_array(([1_usize, 4], vec![1.0; 4]))?])
+				.is_err()
+		);
+
+		check_mul_add(&session.run(crate::inputs![&x])?)?;
+
+		Ok(())
+	}
+
+	#[test]
+	fn test_run_with_selected_outputs() -> Result<()> {
+		let mut session = Session::builder(test_env())?.commit_from_file(MUL_ADD_MODEL)?;
+		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
+
+		let options = RunOptions::new()?.with_outputs(OutputSelector::no_default().with("z"));
+		let outputs = session.run_with_options(crate::inputs![&x], &options)?;
+		assert_eq!(outputs.len(), 1);
+		assert!(!outputs.contains_key("y"));
+		assert_eq!(outputs["z"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
+		drop(outputs);
+
+		let options = RunOptions::new()?.with_outputs(OutputSelector::default().without("y"));
+		let outputs = session.run_with_options(crate::inputs![&x], &options)?;
+		assert_eq!(outputs.keys().collect::<Vec<_>>(), ["z"]);
+		drop(outputs);
+
+		let options = RunOptions::new()?.with_outputs(OutputSelector::no_default().with("does_not_exist"));
+		assert!(session.run_with_options(crate::inputs![&x], &options).is_err());
+
+		Ok(())
+	}
+
+	#[test]
+	fn test_run_binding_with_options() -> Result<()> {
+		let mut session = Session::builder(test_env())?.commit_from_file(MUL_ADD_MODEL)?;
+		let cpu = MemoryInfo::default();
+		let mut binding = session.create_binding()?;
+		binding.bind_input("x", Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?)?;
+		binding.bind_output_to_device("y", &cpu)?;
+		binding.bind_output_to_device("z", &cpu)?;
+
+		let mut options = RunOptions::new()?;
+		options.set_tag("bound run")?;
+		check_mul_add(&session.run_binding_with_options(&binding, &options)?)?;
+
+		binding.clear_outputs();
+		assert!(session.run_binding(&binding).is_err());
 		Ok(())
 	}
 }

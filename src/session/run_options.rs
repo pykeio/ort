@@ -485,13 +485,7 @@ impl<O: SelectedOutputMarker> AsPointer for RunOptions<O> {
 #[cfg(test)]
 mod tests {
 	use super::RunOptions;
-	use crate::{
-		Result,
-		logging::LogLevel,
-		session::{OutputSelector, Session},
-		test_util::test_env,
-		value::Tensor
-	};
+	use crate::{Result, logging::LogLevel, session::Session, test_util::test_env, value::Tensor};
 
 	#[test]
 	fn test_log_level() -> Result<()> {
@@ -530,7 +524,7 @@ mod tests {
 
 	#[test]
 	#[cfg(feature = "api-23")]
-	fn test_config_entries() -> crate::Result<()> {
+	fn test_config_entries() -> Result<()> {
 		let _env = crate::test_util::test_env(); // overwriting an entry logs a warning which expects an environment to be active
 
 		let mut options = RunOptions::new()?;

@@ -151,3 +151,24 @@ impl Deref for SymbolicDimensions {
 		&self.0
 	}
 }
+
+#[cfg(test)]
+mod tests {
+	use super::Shape;
+
+	#[test]
+	fn test_shape_conversions() {
+		let expected = Shape::new([2_i64, 3]);
+		assert_eq!(Shape::from(vec![2_usize, 3]), expected);
+		assert_eq!(Shape::from(vec![2_i64, 3]), expected);
+		assert_eq!(Shape::from([2_usize, 3].as_slice()), expected);
+		assert_eq!(Shape::from([2_i64, 3].as_slice()), expected);
+		assert_eq!(Shape::from([2_usize, 3]), expected);
+		assert_eq!(Shape::from([2_i64, 3]), expected);
+		assert_eq!([2_usize, 3].into_iter().collect::<Shape>(), expected);
+		assert_eq!(expected.to_string(), "[2, 3]");
+		assert_eq!(format!("{expected:?}"), "[2, 3]");
+		assert_eq!(expected.num_elements(), Some(6));
+		assert_eq!(Shape::new([-1_i64, 3]).num_elements(), None);
+	}
+}

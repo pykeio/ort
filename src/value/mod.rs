@@ -457,10 +457,17 @@ impl<Type: ValueTypeMarker + ?Sized> AsPointer for Value<Type> {
 
 #[cfg(test)]
 mod tests {
-	use super::{DynTensorValueType, Map, Sequence, Tensor, TensorRef, TensorRefMut, TensorValueType};
+	use core::f32;
+	use std::collections::HashMap;
+
+	use super::{
+		DynMapValueType, DynSequenceValueType, DynTensorValueType, DynValue, DynValueTypeMarker, Map, MapValueType, Sequence, SequenceValueType, Shape,
+		SymbolicDimensions, Tensor, TensorElementType, TensorRef, TensorRefMut, TensorValueType, ValueType, format_value_type
+	};
+	use crate::{ErrorCode, Result, test_util::test_env};
 
 	#[test]
-	fn test_casting_tensor() -> crate::Result<()> {
+	fn test_casting_tensor() -> Result<()> {
 		let tensor: Tensor<i32> = Tensor::from_array((vec![5], vec![1, 2, 3, 4, 5]))?;
 
 		let dyn_tensor = tensor.into_dyn();
@@ -508,16 +515,160 @@ mod tests {
 	}
 
 	#[test]
-	fn test_sequence_map() -> crate::Result<()> {
-		let map_contents = [("meaning".to_owned(), 42.0), ("pi".to_owned(), core::f32::consts::PI)];
+	fn test_sequence_map() -> Result<()> {
+		let map_contents = [("meaning".to_owned(), 42.0), ("pi".to_owned(), f32::consts::PI)];
 		let value = Sequence::new([Map::<String, f32>::new(map_contents)?])?;
 
 		for map in value.extract_sequence() {
-			let map = map.extract_key_values().into_iter().collect::<std::collections::HashMap<_, _>>();
+			let map = map.extract_key_values().into_iter().collect::<HashMap<_, _>>();
 			assert_eq!(map["meaning"], 42.0);
-			assert_eq!(map["pi"], core::f32::consts::PI);
+			assert_eq!(map["pi"], f32::consts::PI);
 		}
 
 		Ok(())
+	}
+
+	#[test]
+	fn test_value_type_names() {
+		assert_eq!(format_value_type::<DynValueTypeMarker>().to_string(), "DynValue");
+		assert_eq!(format_value_type::<DynTensorValueType>().to_string(), "DynTensor");
+		assert_eq!(format_value_type::<TensorValueType<f32>>().to_string(), "Tensor<f32>");
+		assert_eq!(format_value_type::<TensorValueType<String>>().to_string(), "Tensor<String>");
+		assert_eq!(format_value_type::<DynMapValueType>().to_string(), "DynMap");
+		assert_eq!(format_value_type::<MapValueType<i64, f32>>().to_string(), "Map<i64, f32>");
+		assert_eq!(format_value_type::<DynSequenceValueType>().to_string(), "DynSequence");
+		assert_eq!(format_value_type::<SequenceValueType<TensorValueType<u8>>>().to_string(), "Sequence<Tensor<u8>>");
+		assert_eq!(format_value_type::<SequenceValueType<MapValueType<String, f64>>>().to_string(), "Sequence<Map<String, f64>>");
+	}
+
+	#[test]
+	fn test_downcast_mismatch() -> Result<()> {
+		let _env = test_env();
+
+		let typed = Tensor::from_array(([2_usize], vec![1_i32, 2]))?;
+
+		let err = typed
+			.clone()
+			.into_dyn()
+			.downcast::<TensorValueType<f32>>()
+			.expect_err("i know they look kind of similar but i32 is not f32");
+		assert_eq!(err.code(), ErrorCode::InvalidArgument);
+		assert!(err.message().contains("Tensor<f32>"), "{err}");
+
+		assert!(typed.clone().into_dyn().downcast::<DynMapValueType>().is_err());
+		assert!(typed.clone().into_dyn().downcast::<DynSequenceValueType>().is_err());
+		let tensor: DynValue = typed.into();
+		assert!(tensor.is_tensor());
+		assert!(tensor.view().downcast::<MapValueType<i64, f32>>().is_err());
+		assert!(tensor.view().downcast::<SequenceValueType<TensorValueType<i32>>>().is_err());
+
+		let map = Map::<i64, f32>::new([(1, 1.0), (2, 2.0)])?.into_dyn();
+		assert!(!map.is_tensor());
+		assert!(map.view().downcast::<DynMapValueType>().is_ok());
+		assert!(map.view().downcast::<MapValueType<i64, f32>>().is_ok());
+		assert!(map.view().downcast::<MapValueType<i64, f64>>().is_err());
+		assert!(map.view().downcast::<MapValueType<String, f32>>().is_err());
+		assert!(map.view().downcast::<DynTensorValueType>().is_err());
+		assert!(map.view().downcast::<DynSequenceValueType>().is_err());
+
+		let sequence: DynValue = Sequence::new([Tensor::from_array(([1_usize], vec![1.0_f32]))?])?.into_dyn();
+		assert!(sequence.view().downcast::<DynSequenceValueType>().is_ok());
+		assert!(sequence.view().downcast::<SequenceValueType<TensorValueType<f32>>>().is_ok());
+		assert!(sequence.view().downcast::<SequenceValueType<TensorValueType<i64>>>().is_err());
+		assert!(sequence.view().downcast::<SequenceValueType<DynMapValueType>>().is_err());
+		assert!(sequence.view().downcast::<DynMapValueType>().is_err());
+		Ok(())
+	}
+
+	#[test]
+	fn test_map_extract() -> Result<()> {
+		let _env = test_env();
+
+		let mut map = Map::<i64, f32>::new([(1, 1.5), (2, 2.5)])?;
+		let mut pairs = map.extract_key_values();
+		pairs.sort_by_key(|(k, _)| *k);
+		assert_eq!(pairs, [(1, 1.5), (2, 2.5)]);
+		assert_eq!(map.iter().len(), 2);
+		assert_eq!(map.extract_map()[&2], 2.5);
+
+		assert_eq!(map.upcast_ref().try_extract_map::<i64, f32>()?[&1], 1.5);
+		assert_eq!(map.upcast_mut().try_extract_key_values::<i64, f32>()?.len(), 2);
+
+		let dyn_map = map.upcast();
+		let err = dyn_map.try_extract_key_values::<i32, f32>().expect_err("keys are i64");
+		assert!(err.message().contains("Map<i32, f32>"), "{err}");
+		assert!(dyn_map.try_extract_key_values::<i64, f64>().is_err());
+		assert!(dyn_map.try_extract_key_values::<String, f32>().is_err());
+
+		let mut collected = dyn_map.into_dyn().downcast::<MapValueType<i64, f32>>()?.into_iter().collect::<Vec<_>>();
+		collected.sort_by_key(|(k, _)| *k);
+		assert_eq!(collected, [(1, 1.5), (2, 2.5)]);
+
+		let keys = Tensor::from_string_array(([2_usize], [String::from("a"), String::from("b")].as_slice()))?;
+		let values = Tensor::from_array(([2_usize], vec![10_i64, 20]))?;
+		let map = Map::<String, i64>::new_kv(keys, values)?;
+		assert_eq!(map.extract_map()["b"], 20);
+		assert!(map.upcast_ref().try_extract_key_values::<i64, i64>().is_err());
+
+		let tensor = Tensor::from_array(([1_usize], vec![1_i64]))?.into_dyn();
+		let err = tensor.try_extract_key_values::<i64, i64>().expect_err("not a map");
+		assert!(err.message().contains("from Tensor<i64>"), "{err}");
+		assert!(tensor.view().downcast::<DynMapValueType>().is_err());
+
+		Ok(())
+	}
+
+	#[test]
+	fn test_sequence_extract() -> Result<()> {
+		let _env = test_env();
+
+		let mut sequence = Sequence::new([Tensor::from_array(([1_usize], vec![1.0_f32]))?, Tensor::from_array(([2_usize], vec![2.0_f32, 3.0]))?])?;
+		assert_eq!(sequence.len(), 2);
+		assert!(sequence.get(2).is_none());
+		assert_eq!(sequence.get(1).expect("").extract_tensor().1, [2.0, 3.0]);
+
+		assert_eq!(sequence.upcast_ref().try_extract_sequence::<TensorValueType<f32>>()?.len(), 2);
+		assert_eq!(sequence.upcast_mut().try_extract_sequence::<DynValueTypeMarker>()?.len(), 2);
+		let err = sequence
+			.upcast_ref()
+			.try_extract_sequence::<TensorValueType<i64>>()
+			.expect_err("els are f32 tensors");
+		assert!(err.message().contains("Sequence<Tensor<i64>>"), "{err}");
+		assert!(sequence.upcast_ref().try_extract_sequence::<DynMapValueType>().is_err());
+
+		let dyn_sequence = sequence.upcast();
+		let sequence = dyn_sequence.into_dyn().downcast::<SequenceValueType<TensorValueType<f32>>>()?;
+		assert_eq!(sequence.into_iter().map(|t| t.extract_tensor().1.len()).collect::<Vec<_>>(), [1, 2]);
+
+		let map = Map::<i64, f32>::new([(1, 1.0)])?.into_dyn();
+		let err = map.try_extract_sequence::<DynValueTypeMarker>().expect_err("not a sequence");
+		assert!(err.message().contains("from Map<i64, f32>"), "{err}");
+
+		let mixed = [Tensor::from_array(([1_usize], vec![1.0_f32]))?.into_dyn(), Tensor::from_array(([1_usize], vec![1_i64]))?.into_dyn()];
+		assert!(Sequence::new(mixed).is_err());
+
+		Ok(())
+	}
+
+	#[test]
+	fn test_value_type_display() {
+		let ty = ValueType::Tensor {
+			ty: TensorElementType::Int64,
+			shape: Shape::new([-1, -1, 3]),
+			dimension_symbols: SymbolicDimensions::new([String::from("batch"), String::new(), String::new()])
+		};
+		assert_eq!(ty.to_string(), "Tensor<i64>(batch, dyn, 3)");
+		assert_eq!(ty.tensor_shape().map(|s| s.len()), Some(3));
+		assert_eq!(ty.tensor_type(), Some(TensorElementType::Int64));
+		assert!(!ty.is_map() && !ty.is_sequence());
+
+		let ty = ValueType::Optional(Box::new(ValueType::Sequence(Box::new(ValueType::Map {
+			key: TensorElementType::String,
+			value: TensorElementType::Float32
+		}))));
+		assert_eq!(ty.to_string(), "Option<Sequence<Map<String, f32>>>");
+		assert_eq!(ty.tensor_shape(), None);
+		assert_eq!(ty.tensor_type(), None);
+		assert!(!ty.is_tensor() && !ty.is_map() && !ty.is_sequence());
 	}
 }

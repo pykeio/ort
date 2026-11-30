@@ -391,13 +391,14 @@ impl Drop for IdentitySessionHandle<'_> {
 #[cfg(test)]
 mod tests {
 	use crate::{
+		Result,
 		memory::{AllocationDevice, Allocator},
 		test_util::test_env,
 		value::Tensor
 	};
 
 	#[test]
-	fn test_clone_tensor() -> crate::Result<()> {
+	fn test_clone_tensor() -> Result<()> {
 		let _env = test_env();
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 		let clone = tensor.clone();
@@ -406,7 +407,7 @@ mod tests {
 	}
 
 	#[test]
-	fn test_tensor_to_cpu() -> crate::Result<()> {
+	fn test_tensor_to_cpu() -> Result<()> {
 		let _env = test_env();
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 
@@ -418,7 +419,17 @@ mod tests {
 	}
 
 	#[test]
-	fn test_bad_copy_into() -> crate::Result<()> {
+	fn test_tensor_to_unsupported_device() -> Result<()> {
+		let _env = test_env();
+		let tensor = Tensor::<f32>::from_array(([2], vec![1.0, 2.0]))?;
+		let err = tensor.to(AllocationDevice::new("NotARealDevice"), 0).expect_err("its not a real device!");
+		assert!(err.message().contains("NotARealDevice"), "{err}");
+		assert!(tensor.to_async(AllocationDevice::new("NotARealDevice"), 0).is_err());
+		Ok(())
+	}
+
+	#[test]
+	fn test_bad_copy_into() -> Result<()> {
 		let _env = test_env();
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 
@@ -433,7 +444,7 @@ mod tests {
 
 	#[test]
 	#[cfg(feature = "cuda")]
-	fn test_copy_cuda() -> crate::Result<()> {
+	fn test_copy_cuda() -> Result<()> {
 		let _env = test_env();
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 
@@ -452,7 +463,7 @@ mod tests {
 
 	#[test]
 	#[cfg(feature = "cuda")]
-	fn test_copy_cuda_async() -> crate::Result<()> {
+	fn test_copy_cuda_async() -> Result<()> {
 		let _env = test_env();
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 
@@ -464,8 +475,32 @@ mod tests {
 	}
 
 	#[test]
+	fn test_copy_into_cpu() -> Result<()> {
+		let _env = test_env();
+		let tensor = Tensor::<f32>::from_array(([2, 2], vec![1.0, 2.0, 3.0, 4.0]))?;
+
+		let mut target = Tensor::<f32>::new(&Allocator::default(), [2_usize, 2])?;
+		tensor.copy_into(&mut target)?;
+		assert_eq!(target.extract_tensor().1, [1.0, 2.0, 3.0, 4.0]);
+
+		let tensor = Tensor::<f32>::from_array(([2, 2], vec![5.0, 6.0, 7.0, 8.0]))?;
+		tensor.copy_into(target.view_mut())?;
+		assert_eq!(target.extract_tensor().1, [5.0, 6.0, 7.0, 8.0]);
+		let tensor = Tensor::<f32>::from_array(([2, 2], vec![9.0, 10.0, 11.0, 12.0]))?;
+		tensor.copy_into(target.clone())?;
+
+		let mut target = Tensor::<f32>::new(&Allocator::default(), [2_usize, 2])?;
+		tensor.copy_into_async(&mut target)?;
+		assert_eq!(target.extract_tensor().1, [9.0, 10.0, 11.0, 12.0]);
+
+		let mut target_bad_shape = Tensor::<f32>::new(&Allocator::default(), [4_usize])?;
+		assert!(tensor.copy_into_async(&mut target_bad_shape).is_err());
+		Ok(())
+	}
+
+	#[test]
 	#[cfg(feature = "cuda")]
-	fn test_copy_into_cuda() -> crate::Result<()> {
+	fn test_copy_into_cuda() -> Result<()> {
 		use crate::{
 			ep,
 			memory::{AllocatorType, MemoryInfo, MemoryType},
@@ -489,7 +524,7 @@ mod tests {
 
 	#[test]
 	#[cfg(feature = "cuda")]
-	fn test_copy_into_async_cuda() -> crate::Result<()> {
+	fn test_copy_into_async_cuda() -> Result<()> {
 		use crate::{
 			ep,
 			memory::{AllocatorType, MemoryInfo, MemoryType},

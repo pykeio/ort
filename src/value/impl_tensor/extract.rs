@@ -474,12 +474,14 @@ mod tests {
 	use std::panic::catch_unwind;
 
 	use crate::{
-		memory::Allocator,
-		value::{Shape, Tensor}
+		ErrorCode, Result,
+		memory::{AllocationDevice, Allocator, AllocatorType, MemoryInfo, MemoryType},
+		test_util::test_env,
+		value::{Map, Shape, Tensor, TensorRefMut}
 	};
 
 	#[test]
-	fn test_extract_scalar() -> crate::Result<()> {
+	fn test_extract_scalar() -> Result<()> {
 		let tensor = Tensor::<f32>::new(&Allocator::default(), Shape::new([2i64]))?;
 		assert!(tensor.try_extract_scalar::<f32>().is_err());
 
@@ -492,7 +494,7 @@ mod tests {
 	}
 
 	#[test]
-	fn test_bad_extract() -> crate::Result<()> {
+	fn test_bad_extract() -> Result<()> {
 		let tensor = Tensor::<f32>::new(&Allocator::default(), Shape::new([5i64]))?;
 		assert!(tensor.try_extract_scalar::<f64>().is_err());
 		Ok(())
@@ -500,7 +502,7 @@ mod tests {
 
 	#[test]
 	#[cfg(feature = "ndarray")]
-	fn test_extract_oversized_empty_array() -> crate::Result<()> {
+	fn test_extract_oversized_empty_array() -> Result<()> {
 		let Ok(mut tensor) = Tensor::<f32>::new(&Allocator::default(), Shape::new([0, i64::MAX / 2, i64::MAX / 2])) else {
 			return Ok(());
 		};
@@ -511,7 +513,7 @@ mod tests {
 	}
 
 	#[test]
-	fn test_extract_invalid_bool() -> crate::Result<()> {
+	fn test_extract_invalid_bool() -> Result<()> {
 		let mut tensor = Tensor::<bool>::new(&Allocator::default(), Shape::new([4i64]))?;
 		assert_eq!(tensor.try_extract_tensor::<bool>()?.1, [false; 4]);
 		tensor[[1]] = true;
@@ -528,6 +530,35 @@ mod tests {
 		let scalar = Tensor::<bool>::new(&Allocator::default(), Shape::default())?;
 		assert!(!scalar.try_extract_scalar::<bool>()?);
 
+		Ok(())
+	}
+
+	#[test]
+	fn test_extract_non_tensor() -> Result<()> {
+		let _env = test_env();
+		let map = Map::<i64, f32>::new([(1, 1.0)])?.into_dyn();
+		let err = map.try_extract_tensor::<f32>().expect_err("a map isnt a tensor");
+		assert_eq!(err.code(), ErrorCode::InvalidArgument);
+		assert!(err.message().contains("from Map<i64, f32>"), "{err}");
+		assert!(map.try_extract_strings().is_err());
+		Ok(())
+	}
+
+	#[test]
+	fn test_extract_non_cpu_tensor() -> Result<()> {
+		// yes onnxruntime this is totally cuda data nothing to see here
+		let mut data = [0.0_f32; 4];
+		let mut tensor = unsafe {
+			TensorRefMut::<f32>::from_raw(
+				MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?,
+				data.as_mut_ptr().cast(),
+				Shape::new([4])
+			)?
+		};
+		let err = tensor.try_extract_tensor::<f32>().expect_err("CUDA memory is not CPU accessible");
+		assert!(err.message().contains("not CPU accessible"), "{err}");
+		assert!(tensor.try_extract_tensor_mut::<f32>().is_err());
+		assert!(catch_unwind(AssertUnwindSafe(|| tensor[[0]])).is_err());
 		Ok(())
 	}
 }

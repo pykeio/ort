@@ -485,10 +485,16 @@ impl<O: SelectedOutputMarker> AsPointer for RunOptions<O> {
 #[cfg(test)]
 mod tests {
 	use super::RunOptions;
-	use crate::logging::LogLevel;
+	use crate::{
+		Result,
+		logging::LogLevel,
+		session::{OutputSelector, Session},
+		test_util::test_env,
+		value::Tensor
+	};
 
 	#[test]
-	fn test_log_level() -> crate::Result<()> {
+	fn test_log_level() -> Result<()> {
 		let mut options = RunOptions::new()?;
 		assert!(options.log_level().is_none());
 
@@ -496,6 +502,88 @@ mod tests {
 			options.set_log_level(level)?;
 			assert_eq!(options.log_level(), Some(level));
 		}
+		Ok(())
+	}
+
+	#[test]
+	fn test_log_verbosity() -> Result<()> {
+		let mut options = RunOptions::new()?;
+		options.set_log_verbosity(3)?;
+		assert_eq!(options.log_verbosity(), 3);
+		Ok(())
+	}
+
+	#[test]
+	fn test_tag() -> Result<()> {
+		let options = RunOptions::new()?;
+		assert_eq!(options.tag()?, "");
+
+		let mut options = options.with_tag("first")?;
+		assert_eq!(options.tag()?, "first");
+		options.set_tag("second")?;
+		assert_eq!(options.tag()?, "second");
+
+		assert!(options.set_tag("nul\0byte").is_err());
+
+		Ok(())
+	}
+
+	#[test]
+	#[cfg(feature = "api-23")]
+	fn test_config_entries() -> crate::Result<()> {
+		let _env = crate::test_util::test_env(); // overwriting an entry logs a warning which expects an environment to be active
+
+		let mut options = RunOptions::new()?;
+		assert_eq!(options.get("foobar"), None);
+		options.set("foobar", "123")?;
+		assert_eq!(options.get("foobar").as_deref(), Some("123"));
+		options.set("foobar", "456")?;
+		assert_eq!(options.get("foobar").as_deref(), Some("456"));
+
+		options.disable_device_sync()?;
+		assert_eq!(options.get("disable_synchronize_execution_providers").as_deref(), Some("1"));
+
+		assert!(options.set("bad\0key", "1").is_err());
+		assert_eq!(options.get("bad\0key"), None);
+
+		Ok(())
+	}
+
+	#[test]
+	fn test_terminate() -> Result<()> {
+		let mut session = Session::builder(test_env())?.commit_from_file("tests/data/mul_add.onnx")?;
+		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
+
+		let options = RunOptions::new()?;
+		options.terminate()?;
+		assert!(session.run_with_options(crate::inputs![&x], &options).is_err());
+
+		options.unterminate()?;
+		assert!(session.run_with_options(crate::inputs![&x], &options).is_ok());
+
+		Ok(())
+	}
+
+	#[test]
+	#[cfg(feature = "api-25")]
+	fn test_run_profiling() -> Result<()> {
+		use std::fs;
+
+		let dir = std::env::temp_dir().join(format!("ort-run-profiling-{}", std::process::id()));
+		fs::create_dir_all(&dir).expect("failed to create profiling dir");
+
+		let mut session = Session::builder(test_env())?.commit_from_file("tests/data/mul_add.onnx")?;
+		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
+
+		let mut options = RunOptions::new()?;
+		options.enable_profiling(dir.join("run"))?;
+		session.run_with_options(crate::inputs![&x], &options)?;
+		options.disable_profiling()?;
+		session.run_with_options(crate::inputs![&x], &options)?;
+
+		let profiles = fs::read_dir(&dir).expect("failed to read profiling dir").count();
+		let _ = fs::remove_dir_all(&dir);
+		assert_eq!(profiles, 1, "expected exactly one profile tp be generated");
 		Ok(())
 	}
 }

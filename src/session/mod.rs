@@ -462,3 +462,52 @@ pub(crate) mod io {
 		Ok(Outlet::new(name, dtype))
 	}
 }
+
+#[cfg(test)]
+mod tests {
+	use std::{env, fs, path::PathBuf, process};
+
+	use super::Session;
+	use crate::{Result, test_util::test_env, value::Tensor};
+
+	#[test]
+	fn test_profiling() -> Result<()> {
+		let dir = env::temp_dir().join(format!("ort-session-profiling-{}", process::id()));
+		fs::create_dir_all(&dir).expect("failed to create profiling directory");
+
+		let mut session = Session::builder(test_env())?
+			.with_profiling(dir.join("session"))?
+			.commit_from_file("tests/data/mul_add.onnx")?;
+		assert!(session.profiling_start_ns()? > 0);
+		session.run(crate::inputs![Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?])?;
+
+		let profile = PathBuf::from(session.end_profiling()?);
+		let contents = fs::read_to_string(&profile).expect("failed to read profile");
+		let _ = fs::remove_dir_all(&dir);
+		assert!(profile.starts_with(&dir), "{profile:?} should be in {dir:?}");
+		assert!(contents.contains("model_run"), "profile should have run data");
+
+		Ok(())
+	}
+
+	#[test]
+	fn test_profiling_disabled() -> Result<()> {
+		let session = Session::builder(test_env())?.commit_from_file("tests/data/mul_add.onnx")?;
+		assert_eq!(session.profiling_start_ns()?, 0);
+		Ok(())
+	}
+
+	#[test]
+	#[cfg(feature = "api-20")]
+	fn test_set_workload_type() -> Result<()> {
+		use super::WorkloadType;
+
+		let mut session = Session::builder(test_env())?.commit_from_file("tests/data/mul_add.onnx")?;
+		session.set_workload_type(WorkloadType::Efficient)?;
+		session.set_workload_type(WorkloadType::default())?;
+		let outputs = session.run(crate::inputs![Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?])?;
+		assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
+
+		Ok(())
+	}
+}

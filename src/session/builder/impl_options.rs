@@ -645,3 +645,33 @@ impl From<AutoDevicePolicy> for ort_sys::OrtExecutionProviderDevicePolicy {
 		}
 	}
 }
+
+#[cfg(test)]
+mod tests {
+	use std::fs;
+
+	use super::PrepackedWeights;
+	use crate::{Result, session::Session, test_util::test_env, value::Tensor};
+
+	#[test]
+	fn test_prepacked_weights() -> Result<()> {
+		let weights = PrepackedWeights::new();
+
+		let mut from_file = Session::builder(test_env())?
+			.with_prepacked_weights(&weights)?
+			.commit_from_file("tests/data/mul_add.onnx")?;
+		let model = fs::read("tests/data/mul_add.onnx").expect("failed to read model");
+		let mut from_memory = Session::builder(test_env())?
+			.with_prepacked_weights(&weights)?
+			.commit_from_memory(&model)?;
+		drop(weights);
+
+		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
+		for session in [&mut from_file, &mut from_memory] {
+			let outputs = session.run(crate::inputs![&x])?;
+			assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
+		}
+
+		Ok(())
+	}
+}

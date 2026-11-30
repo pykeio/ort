@@ -493,7 +493,7 @@ mod tests {
 	#[cfg(feature = "ndarray")]
 	use crate::test_util::{download_model, mnist, test_env};
 	use crate::{
-		Result,
+		ErrorCode, Result,
 		memory::{AllocationDevice, Allocator, AllocatorType, MemoryInfo, MemoryType},
 		session::Session,
 		value::Tensor
@@ -712,6 +712,39 @@ mod tests {
 		assert_eq!(second_data, [-2.0, -2.0]);
 		assert_eq!(third.try_extract_tensor::<f32>()?.1, [-3.0, -3.0]);
 
+		Ok(())
+	}
+
+	#[test]
+	fn test_binding_errors_and_sync() -> Result<()> {
+		let mut session = Session::builder(test_env())?.commit_from_file("tests/data/mul_add.onnx")?;
+		let mut binding = session.create_binding()?;
+
+		let err = binding.input_mut("x").expect_err("nothing bound to x yet");
+		assert_eq!(err.code(), ErrorCode::InvalidArgument);
+		assert!(binding.input("x").is_none());
+
+		let err = binding
+			.bind_output("y", Tensor::<f32>::from_array(([1_usize, 3], vec![0.0; 3]))?)
+			.expect_err("backed tensors cant be bound to outputs");
+		assert_eq!(err.code(), ErrorCode::InvalidArgument);
+
+		binding.bind_input("x", Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?)?;
+		binding.bind_output("y", Tensor::<f32>::new(&Allocator::default(), [1_usize, 3])?)?;
+		binding.bind_output_to_device("z", &MemoryInfo::default())?;
+		binding.synchronize()?;
+
+		binding.input_mut("x")?.try_extract_tensor_mut::<f32>()?.1[0] = 10.0;
+		{
+			let outputs = session.run_binding(&binding)?;
+			assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [20.0, 4.0, 6.0]);
+			assert_eq!(outputs["z"].try_extract_tensor::<f32>()?.1, [11.0, 4.0, 6.0]);
+		}
+		binding.synchronize_outputs()?;
+
+		binding.clear();
+		assert!(binding.input("x").is_none());
+		assert!(session.run_binding(&binding).is_err());
 		Ok(())
 	}
 }

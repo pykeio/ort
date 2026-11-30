@@ -300,36 +300,46 @@ mod tests {
 
 	use super::TensorElementType;
 	use crate::{
-		memory::Allocator,
-		value::{DynTensor, Shape, SymbolicDimensions, TensorRef, TensorValueType, ValueType, r#type::extract_data_type_from_tensor_info}
+		Result,
+		value::{Shape, SymbolicDimensions, TensorRef, TensorValueType, ValueType, r#type::extract_data_type_from_tensor_info}
 	};
 
-	#[test]
-	fn test_value_types() -> crate::Result<()> {
+	const ALL_TYPES: [TensorElementType; 27] = {
 		use TensorElementType::*;
-		for ty in [
-			Bool,
-			Float8E4M3FN,
-			Float8E4M3FNUZ,
-			Float8E5M2,
-			Float8E5M2FNUZ,
-			Bfloat16,
-			Float16,
+		[
 			Float32,
-			Float64,
+			Uint8,
 			Int8,
+			Uint16,
 			Int16,
 			Int32,
 			Int64,
-			Uint8,
-			Uint16,
+			String,
+			Bool,
+			Float16,
+			Float64,
 			Uint32,
 			Uint64,
 			Complex64,
 			Complex128,
-			Undefined,
-			String
-		] {
+			Bfloat16,
+			Float8E4M3FN,
+			Float8E4M3FNUZ,
+			Float8E5M2,
+			Float8E5M2FNUZ,
+			Uint4,
+			Int4,
+			Float4E2M1,
+			Uint2,
+			Int2,
+			Float8E8M0,
+			Undefined
+		]
+	};
+
+	#[test]
+	fn test_value_types() -> Result<()> {
+		for ty in ALL_TYPES {
 			let value_type = ValueType::Tensor {
 				ty,
 				shape: Shape::default(),
@@ -341,17 +351,7 @@ mod tests {
 	}
 
 	#[test]
-	fn test_4bit_byte_size() -> crate::Result<()> {
-		for ty in [TensorElementType::Int4, TensorElementType::Uint4] {
-			let tensor = DynTensor::new(&Allocator::default(), ty, [3_usize])?;
-			assert_eq!(ty.byte_size(3), Some(2));
-			assert_eq!(tensor.size(), ty.byte_size(3));
-		}
-		Ok(())
-	}
-
-	#[test]
-	fn test_create_extract_types() -> crate::Result<()> {
+	fn test_create_extract_types() -> Result<()> {
 		use TensorElementType::*;
 
 		macro_rules! do_test {
@@ -392,5 +392,56 @@ mod tests {
 		}
 
 		Ok(())
+	}
+
+	#[test]
+	fn test_element_type_round_trip() {
+		for ty in ALL_TYPES {
+			assert_eq!(TensorElementType::from(ort_sys::ONNXTensorElementDataType::from(ty)), ty);
+		}
+	}
+
+	#[test]
+	fn test_element_type_display() {
+		let mut names = ALL_TYPES[..ALL_TYPES.len() - 1].iter().map(|ty| ty.to_string()).collect::<Vec<_>>();
+		assert!(names.iter().all(|n| !n.is_empty()));
+		names.sort();
+		names.dedup();
+		assert_eq!(names.len(), ALL_TYPES.len() - 1, "element types should have unique displays");
+
+		assert_eq!(TensorElementType::Float32.to_string(), "f32");
+		assert_eq!(TensorElementType::Uint2.to_string(), "u2");
+		assert_eq!(TensorElementType::Float8E4M3FN.to_string(), "f8_e4m3fn");
+	}
+
+	#[test]
+	fn test_byte_size() {
+		use TensorElementType::*;
+		for (ty, size) in [
+			(Uint2, Some(2)),
+			(Int2, Some(2)),
+			(Uint4, Some(3)),
+			(Float4E2M1, Some(3)),
+			(Bool, Some(5)),
+			(Uint8, Some(5)),
+			(Float8E5M2, Some(5)),
+			(Float8E8M0, Some(5)),
+			(Int16, Some(10)),
+			(Float16, Some(10)),
+			(Bfloat16, Some(10)),
+			(Uint32, Some(20)),
+			(Float32, Some(20)),
+			(Int64, Some(40)),
+			(Float64, Some(40)),
+			(Complex64, Some(40)),
+			(Complex128, Some(80)),
+			(String, None),
+			(Undefined, None)
+		] {
+			assert_eq!(ty.byte_size(5), size, "{ty}");
+		}
+		assert_eq!(Int64.byte_size(usize::MAX), None);
+		assert_eq!(Complex128.byte_size(usize::MAX / 8), None);
+		assert_eq!(Uint2.byte_size(usize::MAX), Some(usize::MAX.div_ceil(4)));
 	}
 }

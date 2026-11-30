@@ -296,12 +296,13 @@ impl Utf8Data for Arc<str> {
 
 #[cfg(test)]
 mod tests {
+	use alloc::{borrow::Cow, sync::Arc};
 	use core::ptr::NonNull;
 
 	use super::TensorElementType;
 	use crate::{
 		Result,
-		value::{Shape, SymbolicDimensions, TensorRef, TensorValueType, ValueType, r#type::extract_data_type_from_tensor_info}
+		value::{Shape, SymbolicDimensions, Tensor, TensorRef, TensorValueType, ValueType, r#type::extract_data_type_from_tensor_info}
 	};
 
 	const ALL_TYPES: [TensorElementType; 27] = {
@@ -443,5 +444,22 @@ mod tests {
 		assert_eq!(Int64.byte_size(usize::MAX), None);
 		assert_eq!(Complex128.byte_size(usize::MAX / 8), None);
 		assert_eq!(Uint2.byte_size(usize::MAX), Some(usize::MAX.div_ceil(4)));
+	}
+
+	#[test]
+	fn test_utf8_data() -> Result<()> {
+		let expected = ["a", "bc"];
+
+		let strs = Tensor::from_string_array(([2_usize], expected.as_slice()))?;
+		assert_eq!(strs.try_extract_strings()?.1, expected);
+
+		let cows = [Cow::Borrowed("a"), Cow::Owned("bc".to_string())];
+		let cows = Tensor::from_string_array(([2_usize], cows.as_slice()))?;
+		assert_eq!(cows.try_extract_strings()?.1, expected);
+
+		let arcs: [Arc<str>; 2] = [Arc::from("a"), Arc::from("bc")];
+		let arcs = Tensor::from_string_array(([2_usize], arcs.as_slice()))?;
+		assert_eq!(arcs.try_extract_strings()?.1, expected);
+		Ok(())
 	}
 }

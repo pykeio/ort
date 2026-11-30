@@ -290,11 +290,13 @@ impl SessionBuilder {
 
 #[cfg(all(test, feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
 mod tests {
-	use crate::{Result, session::Session, test_util::test_env, value::Tensor};
+	use std::fs;
+
+	use crate::{ErrorCode, Result, session::Session, test_util::test_env, value::Tensor};
 
 	#[test]
 	fn test_commit_from_memory_copies() -> Result<()> {
-		let mut model_bytes = std::fs::read("tests/data/add_constant.ort").expect("failed to read model");
+		let mut model_bytes = fs::read("tests/data/add_constant.ort").expect("failed to read model");
 		let input = Tensor::<f32>::from_array(([64_usize], vec![1.0; 64]))?;
 
 		let mut session = Session::builder(test_env())?
@@ -308,6 +310,42 @@ mod tests {
 		let expected = (1..=64).map(|x| x as f32).collect::<Vec<_>>();
 		assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, expected);
 
+		Ok(())
+	}
+
+	#[test]
+	fn test_commit_missing_file() -> Result<()> {
+		let err = Session::builder(test_env())?
+			.commit_from_file("tests/data/does_not_exist.onnx")
+			.expect_err("committing a missing file should fail");
+		assert_eq!(err.code(), ErrorCode::NoSuchFile);
+		Ok(())
+	}
+
+	#[test]
+	fn test_commit_invalid_model() -> Result<()> {
+		let mut builder = Session::builder(test_env())?;
+		assert!(builder.commit_from_memory(b"definitely not a model").is_err());
+		assert!(builder.commit_from_memory_directly(b"definitely not a model").is_err());
+		let model = fs::read("tests/data/upsample.onnx").expect("failed to read model");
+		builder.commit_from_memory(&model)?;
+		Ok(())
+	}
+
+	#[test]
+	#[cfg(feature = "api-22")]
+	fn test_commit_canceled() -> Result<()> {
+		let builder = Session::builder(test_env())?;
+		let canceler = builder.canceler();
+		canceler.cancel()?;
+		let err = builder
+			.clone()
+			.commit_from_file("tests/data/upsample.onnx")
+			.expect_err("commit should have been canceled");
+		assert_eq!(err.code(), ErrorCode::ModelLoadCanceled);
+
+		drop(builder);
+		canceler.cancel()?;
 		Ok(())
 	}
 }

@@ -599,10 +599,14 @@ impl Drop for MemoryInfo<'_> {
 
 #[cfg(test)]
 mod tests {
-	use super::{AllocationDevice, AllocatorType, MemoryInfo, MemoryType};
+	use core::hash::BuildHasher;
+	use std::collections::hash_map::RandomState;
+
+	use super::{AllocationDevice, Allocator, AllocatorType, DeviceType, MemoryInfo, MemoryType};
+	use crate::{ErrorCode, Result};
 
 	#[test]
-	fn test_memory_info_eq() -> crate::Result<()> {
+	fn test_memory_info_eq() -> Result<()> {
 		let a = MemoryInfo::new(AllocationDevice::CUDA, 1, AllocatorType::Device, MemoryType::Default)?;
 		let b = MemoryInfo::new(AllocationDevice::CUDA, 1, AllocatorType::Device, MemoryType::Default)?;
 		assert_eq!(a, b);
@@ -613,14 +617,77 @@ mod tests {
 	}
 
 	#[test]
-	#[cfg(feature = "cuda")]
-	fn test_cpu_accessible() -> crate::Result<()> {
+	fn test_cpu_accessible() -> Result<()> {
 		let mem = MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::Default)?;
 		assert!(mem.is_cpu_accessible());
 		let mem = MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?;
 		assert!(!mem.is_cpu_accessible());
 		let mem = MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::Default)?;
 		assert!(mem.is_cpu_accessible());
+		Ok(())
+	}
+
+	#[test]
+	fn test_memory_info_getters() -> Result<()> {
+		for memory_type in [MemoryType::CPUInput, MemoryType::CPUOutput, MemoryType::Default] {
+			for allocator_type in [AllocatorType::Device, AllocatorType::Arena] {
+				let info = MemoryInfo::new(AllocationDevice::CPU, 0, allocator_type, memory_type)?;
+				assert_eq!(info.memory_type(), memory_type);
+				assert_eq!(info.allocator_type(), allocator_type);
+				assert_eq!(info.allocation_device(), AllocationDevice::CPU);
+				assert_eq!(info.device_type(), DeviceType::CPU);
+				assert!(info.is_cpu_accessible());
+				assert_eq!(info.clone(), info);
+			}
+		}
+
+		let cuda = MemoryInfo::new(AllocationDevice::CUDA, 2, AllocatorType::Device, MemoryType::Default)?;
+		assert_eq!(cuda.device_id(), 2);
+		assert_eq!(cuda.device_type(), DeviceType::GPU);
+		assert!(!cuda.is_cpu_accessible());
+		assert_eq!(MemoryInfo::default(), MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::Default)?);
+		Ok(())
+	}
+
+	#[test]
+	fn test_memory_info_hash() -> Result<()> {
+		let state = RandomState::new();
+		let hash = |info: &MemoryInfo| state.hash_one(info);
+
+		let a = MemoryInfo::new(AllocationDevice::CUDA, 1, AllocatorType::Device, MemoryType::Default)?;
+		let b = MemoryInfo::new(AllocationDevice::CUDA, 1, AllocatorType::Device, MemoryType::Default)?;
+		let c = MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?;
+		assert_eq!(hash(&a), hash(&b));
+		assert_ne!(hash(&a), hash(&c));
+		Ok(())
+	}
+
+	#[test]
+	fn test_enum_conversions() {
+		for ty in [MemoryType::CPUInput, MemoryType::CPUOutput, MemoryType::Default] {
+			assert_eq!(MemoryType::from(ort_sys::OrtMemType::from(ty)), ty);
+		}
+		for ty in [DeviceType::CPU, DeviceType::GPU, DeviceType::FPGA, DeviceType::NPU] {
+			assert_eq!(DeviceType::from(ort_sys::OrtMemoryInfoDeviceType::from(ty)), ty);
+		}
+		assert_eq!(ort_sys::OrtAllocatorType::from(AllocatorType::ReadOnly), ort_sys::OrtAllocatorType::OrtReadOnlyAllocator);
+		assert_eq!(MemoryType::CPU, MemoryType::CPUOutput);
+	}
+
+	#[test]
+	fn test_allocated_block() -> Result<()> {
+		let allocator = Allocator::default();
+		let mut block = allocator.alloc::<u32>(4)?;
+		assert!(!block.as_ptr().is_null());
+		assert_eq!(block.as_mut_ptr().cast_const(), block.as_ptr());
+		assert_eq!(block.allocator().memory_info(), allocator.memory_info());
+		unsafe { *block.as_mut_ptr().cast::<u32>() = 0 };
+		drop(block);
+
+		let Err(err) = allocator.alloc::<u64>(usize::MAX) else {
+			panic!("allocation size should overflow");
+		};
+		assert_eq!(err.code(), ErrorCode::InvalidArgument);
 		Ok(())
 	}
 }

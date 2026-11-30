@@ -91,20 +91,24 @@ class Models:
 		mul = G.make_node('Mul', ['x', 'weight'], ['y'])
 		add = G.make_node('Add', ['x', 'bias'], ['z'])
 
-		return G.ModelProto(
+		model = G.ModelProto(
 			ir_version=13,
 			graph=G.make_graph(
 				nodes=[mul, add],
 				inputs=[input_x],
 				outputs=[output_y, output_z],
 				initializer=[add_bias, mul_weight],
-				name='mul_add'
+				name='mul_add',
+				doc_string='multiplies & adds'
 			),
 			opset_import=[onnx.OperatorSetIdProto(domain=None, version=13)],
 			domain='io.pyke.ort',
 			model_version=42,
-			producer_name='generate-models.py'
+			producer_name='generate-models.py',
+			doc_string='for testing'
 		)
+		G.set_model_props(model, {'author': 'pyke', 'license': 'WTFPL'})
+		return model
 
 	@model_factory
 	def passthrough():

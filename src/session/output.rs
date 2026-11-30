@@ -409,10 +409,13 @@ mod tests {
 	use smallvec::smallvec;
 
 	use super::SessionOutputs;
-	use crate::{AsPointer, value::Tensor};
+	use crate::{
+		AsPointer, Result,
+		value::{DynValue, Tensor}
+	};
 
 	#[test]
-	fn test_iter_after_remove() -> crate::Result<()> {
+	fn test_iter_after_remove() -> Result<()> {
 		let tensor = || Tensor::from_array(([1_usize], vec![0.0_f32])).map(|t| t.into_dyn());
 		let mut outputs = SessionOutputs::new(smallvec!["a", "b", "c"], smallvec![tensor()?, tensor()?, tensor()?]);
 		outputs.remove("b");
@@ -428,7 +431,7 @@ mod tests {
 	}
 
 	#[test]
-	fn test_remove_actually_removes() -> crate::Result<()> {
+	fn test_remove_actually_removes() -> Result<()> {
 		let tensor = || Tensor::from_array(([1_usize], vec![0.0_f32])).map(|t| t.into_dyn());
 		let mut outputs = SessionOutputs::new(smallvec!["a", "b"], smallvec![tensor()?, tensor()?]);
 		let mut b = outputs.remove("b").expect("");
@@ -447,5 +450,73 @@ mod tests {
 		let _ = &mut outputs[0];
 		assert_eq!(outputs.iter().count(), 1);
 		Ok(())
+	}
+
+	#[test]
+	fn test_access() -> Result<()> {
+		let tensor = |x: f32| Tensor::from_array(([1_usize], vec![x])).map(|t| t.into_dyn());
+		let mut outputs = SessionOutputs::new(smallvec!["a", "b", "c"], smallvec![tensor(1.0)?, tensor(2.0)?, tensor(3.0)?]);
+
+		assert!(outputs.contains_key("a"));
+		assert!(!outputs.contains_key("d"));
+		assert!(outputs.get("d").is_none());
+		assert_eq!(outputs.keys().collect::<Vec<_>>(), ["a", "b", "c"]);
+		assert_eq!(outputs.keys().len(), 3);
+
+		let read = |v: &DynValue| v.try_extract_tensor::<f32>().map(|(_, d)| d[0]);
+		assert_eq!(read(&outputs[String::from("b")])?, 2.0);
+		assert_eq!(read(&outputs[2])?, 3.0);
+
+		outputs["a"].try_extract_tensor_mut::<f32>()?.1[0] = 10.0;
+		outputs[String::from("b")].try_extract_tensor_mut::<f32>()?.1[0] = 20.0;
+		outputs[2].try_extract_tensor_mut::<f32>()?.1[0] = 30.0;
+		outputs.get_mut("c").expect("c should be an output").try_extract_tensor_mut::<f32>()?.1[0] += 1.0;
+
+		let mut seen = Vec::new();
+		for (key, value) in &outputs {
+			seen.push((key, value.try_extract_tensor::<f32>()?.1[0]));
+		}
+		assert_eq!(seen, [("a", 10.0), ("b", 20.0), ("c", 31.0)]);
+
+		for (_, mut value) in &mut outputs {
+			value.try_extract_tensor_mut::<f32>()?.1[0] *= 2.0;
+		}
+		let values = outputs
+			.values()
+			.map(|v| v.try_extract_tensor::<f32>().map(|(_, d)| d[0]))
+			.collect::<Result<Vec<_>>>()?;
+		assert_eq!(values, [20.0, 40.0, 62.0]);
+
+		outputs.remove("b");
+		assert_eq!(outputs.keys().len(), 2);
+		assert_eq!(outputs.values().len(), 2);
+		assert_eq!(outputs.values_mut().len(), 2);
+		assert_eq!(outputs.iter().len(), 2);
+		assert_eq!(outputs.iter_mut().len(), 2);
+		assert_eq!(outputs.keys().collect::<Vec<_>>(), ["a", "c"]);
+
+		let mut into_iter = outputs.into_iter();
+		assert_eq!(into_iter.len(), 2);
+		assert_eq!(into_iter.next().map(|(k, _)| k), Some("a"));
+		assert_eq!(into_iter.len(), 1);
+		assert_eq!(into_iter.next().map(|(k, _)| k), Some("c"));
+		assert!(into_iter.next().is_none());
+		Ok(())
+	}
+
+	#[test]
+	fn test_empty() {
+		let outputs = SessionOutputs::new_empty();
+		assert_eq!(outputs.len(), 0);
+		assert_eq!(outputs.iter().count(), 0);
+		assert!(catch_unwind(AssertUnwindSafe(|| outputs[0].ptr())).is_err());
+		assert!(catch_unwind(AssertUnwindSafe(|| outputs[String::from("a")].ptr())).is_err());
+	}
+
+	#[test]
+	#[should_panic = "output name cannot be empty"]
+	fn test_empty_key() {
+		let outputs = SessionOutputs::new_empty();
+		outputs.contains_key("");
 	}
 }

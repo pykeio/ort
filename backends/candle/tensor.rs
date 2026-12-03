@@ -167,7 +167,16 @@ impl Tensor {
 				let bytes = &bytes[start * elem_size..end * elem_size];
 				debug_assert_eq!(bytes.len(), *byte_len);
 
-				unsafe { ptr::copy_nonoverlapping(bytes.as_ptr(), ptr.cast(), bytes.len()) };
+				if self.dtype != ONNXTensorElementDataType::ONNX_TENSOR_ELEMENT_DATA_TYPE_BOOL {
+					unsafe { ptr::copy_nonoverlapping(bytes.as_ptr(), ptr.cast(), bytes.len()) };
+				} else {
+					for (i, o) in bytes
+						.iter()
+						.zip(unsafe { slice::from_raw_parts_mut(ptr.cast::<u8>(), bytes.len()) }.iter())
+					{
+						*o = (*i != 0) as u8;
+					}
+				}
 			}
 			TensorData::Device(tensor) => {
 				*tensor = src.to_device(tensor.device()).and_then(|t| t.copy()).map_err(candle_error)?;

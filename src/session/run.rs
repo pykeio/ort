@@ -1,6 +1,6 @@
-#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
-use alloc::sync::Arc;
 use alloc::{ffi::CString, format};
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+use alloc::{sync::Arc, vec::Vec};
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 use core::ffi::c_void;
 use core::{

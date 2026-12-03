@@ -137,7 +137,8 @@ impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized + 'static> Value<Se
 			inner: ValueInner::new(
 				value_ptr,
 				// 1. `CreateValue` enforces that we have at least 1 value
-				// 2. `CreateValue` internally uses the first value to determine the element type, so we do the same here
+				// 2. `CreateValue` internally uses the first value to determine the element type, so we do the same
+				//    here
 				ValueType::Sequence(Box::new(values[0].inner.dtype.clone())),
 				None,
 				None,

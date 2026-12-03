@@ -59,7 +59,8 @@ pub fn fetch_file(source_url: &str, is_mirror: bool) -> Result<BodyReader<'stati
 	.call()?;
 
 	match resp.status() {
-		StatusCode::OK => Ok(resp.into_body()
+		StatusCode::OK => Ok(resp
+			.into_body()
 			.into_with_config()
 			.limit(1_073_741_824) // 1 GiB
 			.reader()),

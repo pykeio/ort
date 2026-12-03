@@ -330,7 +330,8 @@ impl fmt::Display for ValueType {
 pub struct Outlet {
 	name: String,
 	dtype: ValueType,
-	// Outlet is used for many things, but a ValueInfo can only be created if the Model Editor API is available, which it sometimes may not be.
+	// Outlet is used for many things, but a ValueInfo can only be created if the Model Editor API is available, which
+	// it sometimes may not be.
 	value_info: Option<NonNull<ort_sys::OrtValueInfo>>,
 	drop: bool
 }

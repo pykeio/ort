@@ -326,8 +326,8 @@ impl<'s> IdentitySessionHandle<'s> {
 				model_bytes[604] = tensor_type as u8;
 
 				let (source_ep, target_ep) = (
-					// We enable `.error_on_failure()` here since `IoBinding::bind_output_to_device` will silently fall back to binding to CPU if the target
-					// device doesn't have an EP registered.
+					// We enable `.error_on_failure()` here since `IoBinding::bind_output_to_device` will silently fall
+					// back to binding to CPU if the target device doesn't have an EP registered.
 					ep_for_device(&src_memory_info.allocation_device(), src_memory_info.device_id())?.error_on_failure(),
 					ep_for_device(target_device, target_device_id)?.error_on_failure()
 				);

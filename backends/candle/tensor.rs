@@ -172,7 +172,7 @@ impl Tensor {
 				} else {
 					for (i, o) in bytes
 						.iter()
-						.zip(unsafe { slice::from_raw_parts_mut(ptr.cast::<u8>(), bytes.len()) }.iter())
+						.zip(unsafe { slice::from_raw_parts_mut(ptr.cast::<u8>(), bytes.len()) }.iter_mut())
 					{
 						*o = (*i != 0) as u8;
 					}

@@ -14,6 +14,8 @@ use crate::{
 	value::{DynValue, ValueFlags}
 };
 
+pub(crate) struct SequenceBacking(pub(crate) Vec<Arc<ValueInner>>);
+
 pub trait SequenceValueTypeMarker: ValueTypeMarker {
 	private_trait!();
 }
@@ -143,7 +145,7 @@ impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized + 'static> Value<Se
 				None,
 				None,
 				ValueFlags::DROP | ValueFlags::UPGRADABLE,
-				Some(Box::new(values))
+				Some(Box::new(SequenceBacking(values.into_iter().map(|x| x.inner).collect())))
 			),
 			_markers: PhantomData
 		})

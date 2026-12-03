@@ -24,7 +24,7 @@ use super::{
 	run_options::NoSelectedOutputs
 };
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-use crate::value::{DynTensor, ValueInner};
+use crate::value::{DynTensor, ValueInner, ValueType};
 use crate::{
 	AsPointer,
 	error::{Error, ErrorCode, Result},
@@ -36,22 +36,51 @@ use crate::{
 /// Ensures each output doesn't share its data with an input or another output.
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 pub(super) struct OutputAliasGuard {
-	seen: SmallVec<[*const c_void; STACK_SESSION_INPUTS]>
+	seen: SmallVec<[*const c_void; STACK_SESSION_INPUTS]>,
+	// sequence elements cant be accessed without copying them so we cant tell if an output aliases an input sequence
+	// (the concern with that isnt mutability but UAF when we drop the original elements' backings)
+	sequences: Vec<Arc<ValueInner>>
 }
 
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 impl OutputAliasGuard {
 	pub fn new() -> Self {
-		Self { seen: SmallVec::new() }
-	}
-
-	pub(crate) fn add(&mut self, value: &ValueInner) {
-		if let Some(data_ptr) = value.data_ptr() {
-			self.seen.push(data_ptr);
+		Self {
+			seen: SmallVec::new(),
+			sequences: Vec::new()
 		}
 	}
 
-	pub(crate) fn unalias(&mut self, output: DynValue) -> Result<DynValue> {
+	pub(crate) fn add(&mut self, value: &Arc<ValueInner>) {
+		if let Some(data_ptr) = value.data_ptr() {
+			self.seen.push(data_ptr);
+		}
+
+		if value.has_borrowed_elements() {
+			value.for_each_data_ptr(&mut |data_ptr| self.seen.push(data_ptr));
+			self.sequences.push(Arc::clone(value));
+		}
+	}
+
+	pub(crate) fn unalias(&mut self, mut output: DynValue) -> Result<DynValue> {
+		if let ValueType::Sequence(el_ty) = &output.inner.dtype {
+			output.set_sequence_backing(
+				self.sequences
+					.iter()
+					.filter(|i| match &i.dtype {
+						// retain any elements which could conceivably be aliased
+						ValueType::Sequence(inp_el_ty) => match (&**el_ty, &**inp_el_ty) {
+							(ValueType::Tensor { ty, .. }, ValueType::Tensor { ty: input_ty, .. }) => ty == input_ty,
+							_ => true
+						},
+						_ => false
+					})
+					.cloned()
+					.collect()
+			);
+			return Ok(output);
+		}
+
 		let Some(data_ptr) = output.inner.data_ptr() else {
 			return Ok(output);
 		};
@@ -572,6 +601,8 @@ impl Session {
 
 #[cfg(all(test, not(all(target_family = "wasm", target_os = "unknown"))))]
 mod tests {
+	use alloc::sync::Arc;
+	use core::hint::black_box;
 	use std::collections::HashMap;
 
 	use crate::{
@@ -579,10 +610,11 @@ mod tests {
 		memory::{AllocationDevice, Allocator, AllocatorType, MemoryInfo, MemoryType},
 		session::{OutputSelector, RunOptions, Session, SessionInputValue, SessionOutputs},
 		test_util::test_env,
-		value::{DynTensorValueType, Tensor, TensorRef}
+		value::{DynTensorValueType, DynValue, Sequence, SequenceValueType, Tensor, TensorRef, TensorValueType}
 	};
 
 	const PASSTHROUGH_MODEL: &str = "tests/data/passthrough.onnx";
+	const SEQUENCE_PASSTHROUGH_MODEL: &str = "tests/data/sequence_passthrough.onnx";
 	const MUL_ADD_MODEL: &str = "tests/data/mul_add.onnx";
 
 	#[test]
@@ -838,6 +870,104 @@ mod tests {
 
 		binding.clear_outputs();
 		assert!(session.run_binding(&binding).is_err());
+		Ok(())
+	}
+
+	fn sequence_input() -> Result<Sequence<TensorValueType<f32>>> {
+		Sequence::new([Tensor::<f32>::from_array(([2_usize], vec![1.0, 2.0]))?, Tensor::<f32>::from_array(([3_usize], vec![3.0, 4.0, 5.0]))?])
+	}
+
+	fn churn() {
+		for _ in 0..64 {
+			black_box([vec![f32::NAN; 2], vec![f32::NAN; 3]]);
+		}
+	}
+
+	fn check_sequence_outputs(x: &DynValue, y: &DynValue) -> Result<()> {
+		let x = x.view().downcast::<SequenceValueType<TensorValueType<f32>>>()?;
+		let x: Vec<Vec<f32>> = x.iter().map(|t| t.extract_tensor().1.to_vec()).collect();
+		assert_eq!(x, [vec![1.0, 2.0], vec![3.0, 4.0, 5.0]]);
+		let y = y.view().downcast::<SequenceValueType<TensorValueType<f32>>>()?;
+		let y: Vec<Vec<f32>> = y.iter().map(|t| t.extract_tensor().1.to_vec()).collect();
+		assert_eq!(y, [vec![1.0, 2.0]]);
+		Ok(())
+	}
+
+	#[test]
+	fn test_sequence_passthrough_keepalive() -> Result<()> {
+		let mut session = Session::builder(test_env())?.commit_from_file(SEQUENCE_PASSTHROUGH_MODEL)?;
+
+		let input = sequence_input()?;
+		let input_inner = Arc::downgrade(&input.inner);
+		let (x, y) = {
+			let mut outputs = session.run(crate::inputs![input])?;
+			(outputs.remove("x").expect(""), outputs.remove("y").expect(""))
+		};
+
+		assert!(input_inner.upgrade().is_some());
+		churn();
+		check_sequence_outputs(&x, &y)?;
+		drop(x);
+		churn();
+		assert_eq!(
+			y.view()
+				.downcast::<SequenceValueType<TensorValueType<f32>>>()?
+				.get(0)
+				.expect("")
+				.extract_tensor()
+				.1,
+			[1.0, 2.0]
+		);
+		drop(y);
+		assert!(input_inner.upgrade().is_none());
+
+		Ok(())
+	}
+
+	#[test]
+	fn test_bound_sequence_passthrough_keepalive() -> Result<()> {
+		let mut session = Session::builder(test_env())?.commit_from_file(SEQUENCE_PASSTHROUGH_MODEL)?;
+
+		let cpu = MemoryInfo::default();
+		let mut binding = session.create_binding()?;
+		binding.bind_input("x", sequence_input()?)?;
+		binding.bind_output_to_device("x", &cpu)?;
+		binding.bind_output_to_device("y", &cpu)?;
+
+		let (x, y) = {
+			let mut outputs = session.run_binding(&binding)?;
+			(outputs.remove("x").expect(""), outputs.remove("y").expect(""))
+		};
+		drop(binding);
+		churn();
+		check_sequence_outputs(&x, &y)
+	}
+
+	#[test]
+	#[cfg(feature = "std")]
+	fn test_async_sequence_passthrough_keepalive() -> Result<()> {
+		let mut session = Session::builder(test_env())?
+			.with_intra_threads(2)?
+			.commit_from_file(SEQUENCE_PASSTHROUGH_MODEL)?;
+
+		let input = sequence_input()?;
+		let input_inner = Arc::downgrade(&input.inner);
+		let options = RunOptions::new()?;
+		let rt = tokio::runtime::Builder::new_current_thread()
+			.enable_all()
+			.build()
+			.expect("failed to build runtime");
+		let (x, y) = {
+			let mut outputs = rt.block_on(session.run_async(crate::inputs![input], &options)?)?;
+			(outputs.remove("x").expect(""), outputs.remove("y").expect(""))
+		};
+
+		assert!(input_inner.upgrade().is_some());
+		churn();
+		check_sequence_outputs(&x, &y)?;
+		drop((x, y));
+		assert!(input_inner.upgrade().is_none());
+
 		Ok(())
 	}
 }

@@ -343,8 +343,8 @@ impl IoBinding {
 		}
 	}
 
-	pub(crate) fn bound_inputs(&self) -> impl Iterator<Item = &ValueInner> {
-		self.held_inputs.iter().map(|(_, input)| &*input.inner)
+	pub(crate) fn bound_inputs(&self) -> impl Iterator<Item = &Arc<ValueInner>> {
+		self.held_inputs.iter().map(|(_, input)| &input.inner)
 	}
 
 	pub(crate) fn rebind_dirty_inputs(&self) -> Result<()> {

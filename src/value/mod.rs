@@ -53,7 +53,8 @@ use crate::{
 	error::{Error, ErrorCode, Result},
 	memory::{Allocator, AllocatorHandle, MemoryInfo},
 	ortsys,
-	session::SharedSessionInner
+	session::SharedSessionInner,
+	value::impl_sequence::SequenceBacking
 };
 
 #[derive(Default, Debug)]
@@ -136,6 +137,28 @@ impl ValueInner {
 		let mut data_ptr: *mut c_void = ptr::null_mut();
 		ortsys![@ort: unsafe GetTensorMutableData(self.ptr().cast_mut(), &mut data_ptr) as Result].ok()?;
 		if !data_ptr.is_null() { Some(data_ptr.cast_const()) } else { None }
+	}
+
+	pub(crate) fn has_borrowed_elements(&self) -> bool {
+		matches!(self.dtype, ValueType::Sequence(_)) && self.is_backed()
+	}
+
+	/// Recursively iterates through a sequence's elements' data ptrs.
+	#[allow(clippy::only_used_in_recursion)] // dude
+	pub(crate) fn for_each_data_ptr(&self, f: &mut dyn FnMut(*const c_void)) {
+		if !self.has_borrowed_elements() {
+			return;
+		}
+
+		let Some(backing) = self._backing.as_deref() else {
+			return;
+		};
+
+		if let Some(SequenceBacking(values)) = backing.downcast_ref::<SequenceBacking>() {
+			for value in values {
+				value.for_each_data_ptr(f);
+			}
+		}
 	}
 }
 
@@ -381,6 +404,15 @@ impl<Type: ValueTypeMarker + ?Sized> Value<Type> {
 			Some(own_handle) => Arc::new((own_handle, other_handle)),
 			None => other_handle
 		});
+	}
+
+	pub(crate) fn set_sequence_backing(&mut self, values: Vec<Arc<ValueInner>>) {
+		if values.is_empty() {
+			return;
+		}
+		let inner = Arc::get_mut(&mut self.inner).expect("value should not be shared yet");
+		assert!(inner._backing.is_none(), "value should not have a backing yet");
+		inner._backing = Some(Box::new(SequenceBacking(values)));
 	}
 
 	/// Create a view of this value's data.

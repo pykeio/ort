@@ -127,6 +127,24 @@ class Models:
 			producer_name='generate-models.py'
 		)
 
+	@model_factory
+	def sequence_passthrough():
+		seq_type = G.make_sequence_type_proto(G.make_tensor_type_proto(onnx.TensorProto.FLOAT, ['n']))
+		input_x = G.make_value_info('x', seq_type)
+		output_y = G.make_value_info('y', seq_type)
+
+		return G.ModelProto(
+			ir_version=13,
+			graph=G.make_graph(
+				nodes=[G.make_node('SequenceErase', ['x'], ['y'])],
+				inputs=[input_x],
+				outputs=[input_x, output_y],
+				name='sequence_passthrough'
+			),
+			opset_import=[onnx.OperatorSetIdProto(domain=None, version=13)],
+			producer_name='generate-models.py'
+		)
+
 	@misc_factory
 	def add_constant_ort():
 		import os, tempfile

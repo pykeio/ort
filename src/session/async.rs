@@ -169,8 +169,7 @@ fn async_callback_inner(ctx: Box<AsyncInferenceContext<'_>>, user_data: *mut c_v
 	for value in ctx
 		._input_inner_holders
 		.iter()
-		.map(|input| &**input)
-		.chain(ctx.output_values.iter().flatten().map(|output| &*output.inner))
+		.chain(ctx.output_values.iter().flatten().map(|output| &output.inner))
 	{
 		alias_guard.add(value);
 	}

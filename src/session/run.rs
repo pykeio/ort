@@ -35,7 +35,7 @@ use crate::{
 
 /// Ensures each output doesn't share its data with an input or another output.
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-pub(super) struct OutputAliasGuard {
+pub(crate) struct OutputAliasGuard {
 	seen: SmallVec<[*const c_void; STACK_SESSION_INPUTS]>,
 	// sequence elements cant be accessed without copying them so we cant tell if an output aliases an input sequence
 	// (the concern with that isnt mutability but UAF when we drop the original elements' backings)

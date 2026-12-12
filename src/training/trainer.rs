@@ -19,7 +19,7 @@ use crate::{
 	error::{Error, Result},
 	memory::{Allocator, MemoryInfo},
 	ortsys,
-	session::{SessionInputValue, SessionInputs, SessionOutputs, builder::SessionBuilder},
+	session::{OutputAliasGuard, SessionInputValue, SessionInputs, SessionOutputs, builder::SessionBuilder},
 	util::{char_p_to_string, run_on_drop, with_cstr_ptr_array},
 	value::{IntoTensorElementType, Tensor, Value, ValueFlags, ValueInner, ValueType}
 };
@@ -192,6 +192,7 @@ impl Trainer {
 		inputs: &SessionInputs<'i1, 'v1, N1>,
 		labels: &SessionInputs<'i2, 'v2, N2>
 	) -> Result<SessionOutputs<'s>> {
+		let mut alias_guard = OutputAliasGuard::new();
 		let (input_names, output_names) = match step {
 			Step::Train => (&self.train_input_names, &self.train_output_names),
 			Step::Eval => (&self.eval_input_names, &self.eval_output_names)
@@ -199,6 +200,9 @@ impl Trainer {
 		let input_ort_values: Vec<*const ort_sys::OrtValue> = resolve_inputs(input_names, inputs)?
 			.into_iter()
 			.chain(resolve_inputs(input_names, labels)?)
+			.inspect(|inp| {
+				alias_guard.add(&inp.inner);
+			})
 			.map(|v| v.ptr())
 			.collect();
 		let mut output_tensor_ptrs: Vec<*mut ort_sys::OrtValue> = vec![ptr::null_mut(); output_names.len()];
@@ -232,12 +236,12 @@ impl Trainer {
 
 				let (memory_info, dtype) = unsafe { (Some(MemoryInfo::from_tensor_value(ptr)), ValueType::from_tensor_value(ptr)) };
 
-				Value {
+				alias_guard.unalias(Value {
 					inner: ValueInner::new(ptr, dtype, memory_info, Some(self.inner.clone() as Arc<_>), ValueFlags::DROP | ValueFlags::UPGRADABLE, None),
 					_markers: PhantomData
-				}
+				})
 			})
-			.collect();
+			.collect::<Result<_>>()?;
 
 		Ok(SessionOutputs::new(output_names.iter().map(String::as_str).collect(), outputs))
 	}

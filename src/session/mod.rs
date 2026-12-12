@@ -55,6 +55,8 @@ pub use self::adapter::Adapter;
 pub use self::r#async::InferenceFut;
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 pub use self::io_binding::{BindableInput, BindableOutput, IoBinding};
+#[cfg(feature = "training")]
+pub(crate) use self::run::OutputAliasGuard;
 use self::{builder::SessionBuilder, run_options::UntypedRunOptions};
 pub use self::{
 	input::{SessionInputValue, SessionInputs},

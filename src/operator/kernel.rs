@@ -19,7 +19,7 @@ use smallvec::SmallVec;
 
 use super::attribute::FromKernelContext;
 use crate::{
-	AsPointer, ErrorCode,
+	AsPointer,
 	ep::ExecutionProviderResource,
 	error::{Error, Result},
 	logging::Logger,
@@ -208,6 +208,7 @@ impl<T> Drop for ScratchBuffer<T> {
 pub struct ComputeContext {
 	ptr: NonNull<ort_sys::OrtKernelContext>,
 	in_use: RefCell<SmallVec<[InUseValue; 4]>>,
+	#[cfg(feature = "api-18")]
 	aliased_outputs: SmallVec<[usize; 1]>
 }
 
@@ -218,10 +219,11 @@ struct InUseValue {
 }
 
 impl ComputeContext {
-	pub(crate) fn new(ctx: *mut ort_sys::OrtKernelContext, aliased_outputs: SmallVec<[usize; 1]>) -> Self {
+	pub(crate) fn new(ctx: *mut ort_sys::OrtKernelContext, #[cfg(feature = "api-18")] aliased_outputs: SmallVec<[usize; 1]>) -> Self {
 		Self {
 			ptr: NonNull::from(unsafe { &mut *ctx }),
 			in_use: RefCell::new(SmallVec::new()),
+			#[cfg(feature = "api-18")]
 			aliased_outputs
 		}
 	}
@@ -285,7 +287,12 @@ impl ComputeContext {
 		let mut value_ptr: *mut ort_sys::OrtValue = ptr::null_mut();
 		let shape = shape.into();
 		ortsys![unsafe KernelContext_GetOutput(self.ptr.as_ptr(), idx, shape.as_ptr(), shape.len(), &mut value_ptr)?];
-		if !self.aliased_outputs.contains(&idx) {
+
+		#[cfg(feature = "api-18")]
+		let aliased = self.aliased_outputs.contains(&idx);
+		#[cfg(not(feature = "api-18"))]
+		let aliased = false;
+		if !aliased {
 			NonNull::new(value_ptr)
 				.map(|c| self.track_output(idx, unsafe { Value::from_ptr_nodrop(c, None) }))
 				.transpose()

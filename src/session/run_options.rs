@@ -19,7 +19,7 @@ use crate::{
 	ortsys,
 	session::Outlet,
 	util::{MiniMap, STACK_SESSION_OUTPUTS, with_cstr},
-	value::{DynValue, Value, ValueTypeMarker}
+	value::{DefiniteTensorValueTypeMarker, DynValue, Value}
 };
 
 /// Allows selecting/deselecting/preallocating the outputs of a [`Session`] inference call.
@@ -126,7 +126,7 @@ impl OutputSelector {
 	/// # 	Ok(())
 	/// # }
 	/// ```
-	pub fn preallocate<T: ValueTypeMarker>(mut self, name: impl Into<String>, value: Value<T>) -> Self {
+	pub fn preallocate<T: DefiniteTensorValueTypeMarker>(mut self, name: impl Into<String>, value: Value<T>) -> Self {
 		self.preallocated_outputs.insert(name.into(), value.into_dyn());
 		self
 	}

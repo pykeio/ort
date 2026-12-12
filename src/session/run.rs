@@ -415,10 +415,12 @@ impl Session {
 					};
 					if let BoundOutput::Value(bound_value) = bound_value {
 						value.share_allocator_of(bound_value);
+					} else if !value.is_tensor() {
+						return Err(Error::new_with_code(ErrorCode::InvalidArgument, "`bind_output_to_device` only supports tensor outputs"));
 					}
-					value
+					Ok(value)
 				})
-				.collect();
+				.collect::<Result<_>>()?;
 			let output_values = if unalias_outputs {
 				let mut alias_guard = OutputAliasGuard::new();
 				for input in binding.bound_inputs() {
@@ -922,25 +924,6 @@ mod tests {
 		assert!(input_inner.upgrade().is_none());
 
 		Ok(())
-	}
-
-	#[test]
-	fn test_bound_sequence_passthrough_keepalive() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(SEQUENCE_PASSTHROUGH_MODEL)?;
-
-		let cpu = MemoryInfo::default();
-		let mut binding = session.create_binding()?;
-		binding.bind_input("x", sequence_input()?)?;
-		binding.bind_output_to_device("x", &cpu)?;
-		binding.bind_output_to_device("y", &cpu)?;
-
-		let (x, y) = {
-			let mut outputs = session.run_binding(&binding)?;
-			(outputs.remove("x").expect(""), outputs.remove("y").expect(""))
-		};
-		drop(binding);
-		churn();
-		check_sequence_outputs(&x, &y)
 	}
 
 	#[test]

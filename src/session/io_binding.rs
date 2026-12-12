@@ -19,7 +19,7 @@ use crate::{
 	ortsys,
 	session::{Session, SharedSessionInner},
 	util::{MiniMap, STACK_SESSION_OUTPUTS, with_cstr},
-	value::{DynValueRef, DynValueRefMut, Value, ValueInner, ValueRef, ValueRefMut, ValueTypeMarker}
+	value::{DefiniteTensorValueTypeMarker, DynValueRef, DynValueRefMut, Value, ValueInner, ValueRef, ValueRefMut, ValueTypeMarker}
 };
 
 /// Enables binding of session inputs and/or outputs to pre-allocated memory.
@@ -172,7 +172,7 @@ impl<Type: ValueTypeMarker + ?Sized> BindableInput for ValueRefMut<'static, Type
 /// A value which can be bound to a session output via [`IoBinding::bind_output`].
 #[diagnostic::on_unimplemented(
 	message = "`{Self}` cannot be bound as an output",
-	note = "only owned values or (unsafe) 'static mutable views can be bound"
+	note = "only owned tensor values or (unsafe) 'static mutable tensor views can be bound"
 )]
 pub trait BindableOutput {
 	#[doc(hidden)]
@@ -182,7 +182,7 @@ pub trait BindableOutput {
 	private_trait!();
 }
 
-impl<Type: ValueTypeMarker + ?Sized> BindableOutput for Value<Type> {
+impl<Type: DefiniteTensorValueTypeMarker + ?Sized> BindableOutput for Value<Type> {
 	#[allow(private_interfaces)]
 	fn into_bound_output(self) -> Arc<ValueInner> {
 		self.inner
@@ -191,7 +191,7 @@ impl<Type: ValueTypeMarker + ?Sized> BindableOutput for Value<Type> {
 	private_impl!();
 }
 
-impl<Type: ValueTypeMarker + ?Sized> BindableOutput for ValueRefMut<'static, Type> {
+impl<Type: DefiniteTensorValueTypeMarker + ?Sized> BindableOutput for ValueRefMut<'static, Type> {
 	#[allow(private_interfaces)]
 	fn into_bound_output(self) -> Arc<ValueInner> {
 		self.inner.inner
@@ -365,7 +365,7 @@ impl IoBinding {
 		self.synchronize_inputs().is_ok()
 	}
 
-	/// Bind a session output to a pre-allocated [`Value`].
+	/// Bind a session output to a pre-allocated tensor [`Value`].
 	///
 	/// This allows for the pre-allocation and reuse of memory in the session output (see [`Tensor::new`]). Any
 	/// subsequent runs via [`Session::run_binding`] will reuse the same tensor to store the output instead of creating
@@ -404,7 +404,7 @@ impl IoBinding {
 	}
 
 	/// Bind a session output to a device which is specified by `mem_info`. Used when the shape of the output is
-	/// unknown.
+	/// unknown. Only tensor outputs are supported.
 	///
 	/// The same output buffer is reused across runs, as long as the output returned by the previous run has been
 	/// dropped by the time the next one starts. If it hasn't, the next run allocates a new buffer for the output

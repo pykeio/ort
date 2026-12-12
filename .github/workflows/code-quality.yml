@@ -86,7 +86,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@nightly
         with:
-          toolchain: nightly-2026-12-01
+          toolchain: nightly-2026-12-11
           targets: wasm32-unknown-unknown
       - name: Install cargo-docs-rs
         uses: dtolnay/install@cargo-docs-rs

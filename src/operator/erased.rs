@@ -112,8 +112,11 @@ pub(super) fn erase<O: Operator + 'static>(operator: O) -> Result<ErasedOperator
 		Ok(()).into_status()
 	}
 
-	unsafe extern "system" fn compute_kernel(kernel_ptr: *mut ort_sys::c_void, context: *mut ort_sys::OrtKernelContext) -> ort_sys::OrtStatusPtr {
-		let context = ComputeContext::new(context);
+	unsafe extern "system" fn compute_kernel<O: Operator + ?Sized>(
+		kernel_ptr: *mut ort_sys::c_void,
+		context: *mut ort_sys::OrtKernelContext
+	) -> ort_sys::OrtStatusPtr {
+		let context = ComputeContext::new(context, O::ALIASES.iter().map(|(_, o)| *o as usize).collect());
 		unsafe { &mut *kernel_ptr.cast::<Box<dyn Kernel>>() }.compute(&context).into_status()
 	}
 
@@ -323,7 +326,7 @@ pub(super) fn erase<O: Operator + 'static>(operator: O) -> Result<ErasedOperator
 			GetVariadicOutputMinArity: Some(get_variadic_output_min_arity),
 			InferOutputShapeFn: Some(infer_output_shape),
 			KernelCompute: None,
-			KernelComputeV2: Some(compute_kernel),
+			KernelComputeV2: Some(compute_kernel::<O>),
 			KernelDestroy: Some(destroy_kernel),
 			#[cfg(feature = "api-18")]
 			GetMayInplace: Some(get_may_inplace::<O>),

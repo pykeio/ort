@@ -527,6 +527,61 @@ fn test_inplace_operator_does_not_alias() -> Result<()> {
 	Ok(())
 }
 
+struct IdentityAddOne {
+	check_passed: Arc<AtomicBool>
+}
+
+impl Operator for IdentityAddOne {
+	type Kernel<'attr> = BoxedKernel<'attr>;
+
+	const ALIASES: &[(u32, u32)] = &[(0, 0)];
+
+	fn name(&self) -> &str {
+		"AddOne"
+	}
+
+	fn inputs(&self) -> impl IntoIterator<Item = OperatorInput> {
+		[OperatorInput::required(TensorElementType::Float32)]
+	}
+
+	fn outputs(&self) -> impl IntoIterator<Item = OperatorOutput> {
+		[OperatorOutput::required(TensorElementType::Float32)]
+	}
+
+	fn infer_shape(&self, ctx: &mut ShapeInferenceContext) -> Result<()> {
+		let input = ctx.inputs().remove(0);
+		ctx.set_output(0, &input)
+	}
+
+	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+		let check_passed = Arc::clone(&self.check_passed);
+		Ok(Box::new(move |ctx: &ComputeContext| {
+			let missing = || Error::new("missing input/output");
+			let shape = ctx.input(0)?.ok_or_else(missing)?.shape().to_vec();
+			let output = ctx.output(0, shape.clone())?;
+			check_passed.store(output.is_none(), Ordering::Release);
+			Ok(())
+		}))
+	}
+}
+
+#[test]
+fn test_output_none_for_aliased_input() -> Result<()> {
+	let check_passed = Arc::new(AtomicBool::new(false));
+	let mut session = Session::builder(test_env())?
+		.with_operators(OperatorDomain::new("test.customop")?.add(IdentityAddOne {
+			check_passed: Arc::clone(&check_passed)
+		})?)?
+		.commit_from_file("tests/data/custom_op_inplace.onnx")?;
+
+	let outputs = session.run(crate::inputs![Tensor::<f32>::from_array(([4_usize], vec![1.0, 2.0, 3.0, 4.0]))?])?;
+	assert_eq!(outputs[0].try_extract_tensor::<f32>()?.1, [1.0, 2.0, 3.0, 4.0]);
+
+	assert!(check_passed.load(Ordering::Acquire));
+
+	Ok(())
+}
+
 type Outlets = Vec<(String, Option<TensorElementType>)>;
 
 #[derive(Debug, Default)]

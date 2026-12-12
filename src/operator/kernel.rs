@@ -19,7 +19,7 @@ use smallvec::SmallVec;
 
 use super::attribute::FromKernelContext;
 use crate::{
-	AsPointer,
+	AsPointer, ErrorCode,
 	ep::ExecutionProviderResource,
 	error::{Error, Result},
 	logging::Logger,
@@ -207,7 +207,8 @@ impl<T> Drop for ScratchBuffer<T> {
 
 pub struct ComputeContext {
 	ptr: NonNull<ort_sys::OrtKernelContext>,
-	in_use: RefCell<SmallVec<[InUseValue; 4]>>
+	in_use: RefCell<SmallVec<[InUseValue; 4]>>,
+	aliased_outputs: SmallVec<[usize; 1]>
 }
 
 struct InUseValue {
@@ -217,10 +218,11 @@ struct InUseValue {
 }
 
 impl ComputeContext {
-	pub(crate) fn new(ctx: *mut ort_sys::OrtKernelContext) -> Self {
+	pub(crate) fn new(ctx: *mut ort_sys::OrtKernelContext, aliased_outputs: SmallVec<[usize; 1]>) -> Self {
 		Self {
 			ptr: NonNull::from(unsafe { &mut *ctx }),
-			in_use: RefCell::new(SmallVec::new())
+			in_use: RefCell::new(SmallVec::new()),
+			aliased_outputs
 		}
 	}
 
@@ -283,9 +285,13 @@ impl ComputeContext {
 		let mut value_ptr: *mut ort_sys::OrtValue = ptr::null_mut();
 		let shape = shape.into();
 		ortsys![unsafe KernelContext_GetOutput(self.ptr.as_ptr(), idx, shape.as_ptr(), shape.len(), &mut value_ptr)?];
-		NonNull::new(value_ptr)
-			.map(|c| self.track_output(idx, unsafe { Value::from_ptr_nodrop(c, None) }))
-			.transpose()
+		if !self.aliased_outputs.contains(&idx) {
+			NonNull::new(value_ptr)
+				.map(|c| self.track_output(idx, unsafe { Value::from_ptr_nodrop(c, None) }))
+				.transpose()
+		} else {
+			Ok(None)
+		}
 	}
 
 	/// Returns the value already allocated for output `idx`, or `None` if the output has not been allocated.

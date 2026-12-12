@@ -427,6 +427,9 @@ impl SessionBuilder {
 			}
 
 			let group = device.ep().expect("invalid utf-8");
+			if group.len() >= group_prefix.len() {
+				return Err(Error::new("that EP name probably isn't right").with_recover(self));
+			}
 			group_prefix[..group.len()].copy_from_slice(group.as_bytes());
 			group_prefix[group.len()] = b'.';
 			let group_prefix = unsafe { core::str::from_utf8_unchecked(core::slice::from_raw_parts(group_prefix.as_ptr(), group.len() + 1)) };

@@ -1,8 +1,10 @@
-use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
+use alloc::{borrow::ToOwned, boxed::Box, format, string::String, vec::Vec};
 use core::{
+	any::Any,
 	ffi::{CStr, c_char},
 	mem::ManuallyDrop,
 	ops::Deref,
+	panic::UnwindSafe,
 	ptr
 };
 
@@ -147,6 +149,13 @@ impl<F: FnOnce()> Drop for RunOnDrop<F> {
 #[allow(unused)]
 pub(crate) fn run_on_drop<F: FnOnce()>(f: F) -> RunOnDrop<F> {
 	RunOnDrop { runner: ManuallyDrop::new(f) }
+}
+
+pub(crate) fn catch_unwind<F: FnOnce() -> R + UnwindSafe, R>(f: F) -> Result<R, Box<dyn Any + Send + 'static>> {
+	#[cfg(feature = "std")]
+	return std::panic::catch_unwind(f);
+	#[cfg(not(feature = "std"))]
+	Ok(f())
 }
 
 pub(crate) fn char_p_to_string(raw: *const c_char) -> Result<String> {

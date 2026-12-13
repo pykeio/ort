@@ -404,13 +404,13 @@ impl FusedIterator for IntoIter<'_> {}
 mod tests {
 	use alloc::sync::Arc;
 	use core::panic::AssertUnwindSafe;
-	use std::panic::catch_unwind;
 
 	use smallvec::smallvec;
 
 	use super::SessionOutputs;
 	use crate::{
 		AsPointer, Result,
+		util::catch_unwind,
 		value::{DynValue, Tensor}
 	};
 

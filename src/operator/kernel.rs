@@ -11,6 +11,7 @@ use core::{
 	cell::{RefCell, RefMut},
 	ffi::{c_char, c_void},
 	marker::PhantomData,
+	panic::AssertUnwindSafe,
 	ptr::{self, NonNull},
 	slice
 };
@@ -25,7 +26,7 @@ use crate::{
 	logging::Logger,
 	memory::{Allocator, MemoryInfo, MemoryType},
 	ortsys,
-	util::with_cstr,
+	util::{catch_unwind, with_cstr},
 	value::{DowncastableTarget, DynValue, IntoShape, Outlet, Value, ValueInner, ValueRef, ValueRefMut, ValueType}
 };
 
@@ -406,5 +407,7 @@ impl AsPointer for ComputeContext {
 
 extern "C" fn parallel_for_cb(user_data: *mut c_void, iterator: usize) {
 	let executor = unsafe { &*user_data.cast::<Box<dyn Fn(usize) + Sync + Send>>() };
-	executor(iterator)
+	if catch_unwind(AssertUnwindSafe(|| executor(iterator))).is_err() {
+		crate::error!("Panicked while running `par_for`");
+	}
 }

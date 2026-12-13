@@ -2,6 +2,7 @@ use alloc::{ffi::CString, sync::Arc};
 use core::{
 	ffi::{c_char, c_void},
 	future::Future,
+	panic::AssertUnwindSafe,
 	pin::Pin,
 	ptr::NonNull,
 	task::{Context, Poll, Waker}
@@ -11,10 +12,10 @@ use std::sync::Condvar;
 use smallvec::SmallVec;
 
 use crate::{
-	Error,
+	Error, ErrorCode,
 	error::Result,
 	session::{SessionOutputs, SharedSessionInner, UntypedRunOptions, run::OutputAliasGuard},
-	util::{Mutex, STACK_SESSION_INPUTS, STACK_SESSION_OUTPUTS, run_on_drop},
+	util::{Mutex, STACK_SESSION_INPUTS, STACK_SESSION_OUTPUTS, catch_unwind, run_on_drop},
 	value::{DynValue, ValueInner}
 };
 
@@ -152,7 +153,11 @@ pub(crate) extern "C" fn async_callback(user_data: *mut c_void, _: *mut *mut ort
 	// ctx needs to be dropped before gate since it holds the output values. we cant define gate before ctx for obvious
 	// reasons, and we partially move out of ctx so we cant explicitly drop(ctx). best we can do then is move the
 	// whole ctx into another function's scope which gets dropped before ours
-	async_callback_inner(ctx, user_data, status);
+	// (plus we can do a convenient panic guard)
+	let inner = Arc::clone(&ctx.inner);
+	if catch_unwind(AssertUnwindSafe(|| async_callback_inner(ctx, user_data, status))).is_err() {
+		inner.complete(Err(Error::new_with_code(ErrorCode::RuntimeException, "Panicked while receiving the results of an async run")));
+	}
 }
 
 fn async_callback_inner(ctx: Box<AsyncInferenceContext<'_>>, user_data: *mut c_void, status: ort_sys::OrtStatusPtr) {

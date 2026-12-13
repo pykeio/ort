@@ -130,9 +130,10 @@ mod tests {
 		sync::atomic::{AtomicUsize, Ordering},
 		time::Duration
 	};
-	use std::{panic::catch_unwind, sync::Barrier, thread};
+	use std::{sync::Barrier, thread};
 
 	use super::OnceLock;
+	use crate::util::catch_unwind;
 
 	#[test]
 	fn test_once() {

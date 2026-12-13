@@ -471,12 +471,12 @@ mut_methods! {
 #[cfg(test)]
 mod tests {
 	use core::panic::AssertUnwindSafe;
-	use std::panic::catch_unwind;
 
 	use crate::{
 		ErrorCode, Result,
 		memory::{AllocationDevice, Allocator, AllocatorType, MemoryInfo, MemoryType},
 		test_util::test_env,
+		util::catch_unwind,
 		value::{Map, Shape, Tensor, TensorRefMut}
 	};
 

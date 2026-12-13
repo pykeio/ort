@@ -51,6 +51,7 @@ use core::{
 	ffi::c_void,
 	fmt,
 	mem::forget,
+	panic::AssertUnwindSafe,
 	ptr::{self, NonNull},
 	sync::atomic::{AtomicBool, Ordering}
 };
@@ -60,12 +61,12 @@ use std::path::Path;
 use smallvec::SmallVec;
 
 use crate::{
-	AsPointer,
+	AsPointer, ErrorCode,
 	ep::ExecutionProviderDispatch,
 	error::{Error, Result},
 	logging::{LogLevel, LoggerFunction},
 	ortsys,
-	util::{Mutex, OnceLock, STACK_EXECUTION_PROVIDERS, run_on_drop, with_cstr}
+	util::{Mutex, OnceLock, STACK_EXECUTION_PROVIDERS, catch_unwind, run_on_drop, with_cstr}
 };
 
 static CURRENT_ENV: OnceLock<Weak<EnvironmentInner>> = OnceLock::new();
@@ -397,10 +398,7 @@ pub(crate) unsafe extern "C" fn thread_create<T: ThreadManager + Any>(
 			unsafe { (ort_thread_worker_fn)(p.0) }
 		})
 	};
-	#[cfg(not(feature = "std"))]
-	let res = Result::<_, crate::Error>::Ok(runner()); // dumb hack
-	#[cfg(feature = "std")]
-	let res = std::panic::catch_unwind(core::panic::AssertUnwindSafe(runner));
+	let res = catch_unwind(AssertUnwindSafe(runner));
 	match res {
 		Ok(Ok(thread)) => (Box::leak(Box::new(ManagedThread { thread, finished })) as *mut ManagedThread<<T as ThreadManager>::Thread>)
 			.cast_const()
@@ -421,7 +419,10 @@ pub(crate) unsafe extern "C" fn thread_create<T: ThreadManager + Any>(
 pub(crate) unsafe extern "C" fn thread_join<T: ThreadManager + Any>(ort_custom_thread_handle: ort_sys::OrtCustomThreadHandle) {
 	let handle = unsafe { Box::from_raw(ort_custom_thread_handle.cast_mut().cast::<ManagedThread<<T as ThreadManager>::Thread>>()) };
 	let ManagedThread { thread, finished } = *handle;
-	if let Err(e) = <T as ThreadManager>::join(thread) {
+
+	if let Err(e) = catch_unwind(AssertUnwindSafe(|| <T as ThreadManager>::join(thread)))
+		.map_err(|_| Error::new_with_code(ErrorCode::RuntimeException, "Panicked while trying to join thread"))
+	{
 		crate::error!("Failed to join thread using manager: {e}");
 		let _ = e;
 	}

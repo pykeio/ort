@@ -15,6 +15,7 @@ use ureq::{
 
 use crate::{error::Error, log, vars};
 
+pub mod cache;
 mod extract;
 mod resolve;
 mod verify;

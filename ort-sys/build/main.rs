@@ -119,11 +119,9 @@ note: rerun the build with `cargo build -vv | grep ort-sys` to see debug message
 			}
 		};
 
-		let mut bin_extract_dir = internal::dirs::cache_dir()
-			.expect("could not determine cache directory")
-			.join("dfbin")
-			.join(target)
-			.join(dist.hash);
+		let dfbin = internal::dirs::cache_dir().expect("could not determine cache directory").join("dfbin");
+		let mut bin_extract_dir = dfbin.join(&target).join(dist.hash);
+		let mut in_cache = true;
 		if !bin_extract_dir.exists() {
 			let mut url = dist.url.to_string();
 			let mut is_mirror = false;
@@ -172,11 +170,10 @@ note: rerun the build with `cargo build -vv | grep ort-sys` to see debug message
 				.parent()
 				.unwrap()
 				.join(format!("tmp.{}_{}", self::internal::random_identifier(), dist.hash));
-			let mut should_rename = true;
 			if fs::create_dir_all(&temp_extract_dir).is_err() {
 				temp_extract_dir = env::var("OUT_DIR").unwrap().into();
 				bin_extract_dir = temp_extract_dir.clone();
-				should_rename = false;
+				in_cache = false;
 			}
 			if let Err(e) = self::download::extract_tgz(&mut bin.as_slice(), &temp_extract_dir.canonicalize().expect("failed to canonicalize cache directory"))
 			{
@@ -184,7 +181,7 @@ note: rerun the build with `cargo build -vv | grep ort-sys` to see debug message
 				return;
 			}
 
-			if should_rename {
+			if in_cache {
 				match fs::rename(&temp_extract_dir, &bin_extract_dir) {
 					Ok(()) => {}
 					Err(e) => {
@@ -196,6 +193,11 @@ note: rerun the build with `cargo build -vv | grep ort-sys` to see debug message
 					}
 				}
 			}
+		}
+
+		if in_cache {
+			download::cache::mark_used(&bin_extract_dir);
+			download::cache::prune(&dfbin, &target, dist.hash);
 		}
 
 		static_link::static_link_prerequisites(BinariesSource::Pyke { feature_set: dist.features });

@@ -15,18 +15,24 @@ impl Distribution {
 	}
 }
 
-fn parse_dist_table(target: &str) -> impl Iterator<Item = Distribution> + '_ {
+fn dist_table() -> impl Iterator<Item = Vec<&'static str>> {
 	include_str!("dist.tsv")
 		.split('\n')
 		.skip(1)
 		.filter(|c| !c.is_empty() && !c.starts_with('#'))
 		.map(|c| c.split('\t').collect::<Vec<_>>())
-		.filter(move |c| c[0] == target)
-		.map(|c| Distribution {
-			features: if c[1] == "none" { HashSet::new() } else { c[1].split(',').collect() },
-			url: c[2],
-			hash: c[3]
-		})
+}
+
+pub fn dist_hashes() -> HashSet<&'static str> {
+	dist_table().map(|c| c[3]).collect()
+}
+
+fn dists_for_target(target: &str) -> impl Iterator<Item = Distribution> {
+	dist_table().filter(move |c| c[0] == target).map(|c| Distribution {
+		features: if c[1] == "none" { HashSet::new() } else { c[1].split(',').collect() },
+		url: c[2],
+		hash: c[3]
+	})
 }
 
 fn features_str(set: &HashSet<&'static str>) -> String {
@@ -97,7 +103,7 @@ pub fn resolve_dist() -> Result<Distribution, (String, Vec<Distribution>)> {
 	let features_str = features_str(&feature_set);
 	log::debug!("looking for prebuilt binaries matching feature set: {}", features_str);
 
-	let mut candidates: Vec<_> = parse_dist_table(&target)
+	let mut candidates: Vec<_> = dists_for_target(&target)
 		.map(|c| {
 			let common_features = c.features.intersection(&feature_set).count();
 			(c, common_features)

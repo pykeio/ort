@@ -11,9 +11,7 @@ use std::path::Path;
 
 use smallvec::SmallVec;
 
-#[cfg(feature = "api-22")]
-use super::EditableSession;
-use super::SessionBuilder;
+use super::{EditableSession, SessionBuilder};
 #[cfg(any(all(target_family = "wasm", target_os = "unknown"), feature = "std"))]
 use crate::error::{Error, ErrorCode};
 #[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
@@ -64,12 +62,11 @@ impl SessionBuilder {
 		self.commit_finalize(session_ptr, true)
 	}
 
-	/// Load an ONNX graph directly from memory and commit the session.
+	/// Load an ONNX graph from memory and commit the session
+	/// For `.ort` models, we enable `session.use_ort_model_bytes_directly`.
+	/// For more information, check [Load ORT format model from an in-memory byte array](https://onnxruntime.ai/docs/performance/model-optimizations/ort-format-models.html#load-ort-format-model-from-an-in-memory-byte-array).
 	///
-	/// For models in the `.ort` format, `session.use_ort_model_bytes_directly` is enabled, so no copy is performed. For
-	/// more information, see [the ONNX Runtime docs](https://onnxruntime.ai/docs/performance/model-optimizations/ort-format-models.html#load-ort-format-model-from-an-in-memory-byte-array).
-	///
-	/// If you need to store the model bytes and the [`InMemorySession`] in the same struct, there are crates that can
+	/// If you wish to store the model bytes and the [`InMemorySession`] in the same struct, look for crates that
 	/// facilitate creating self-referential structs, such as [`ouroboros`](https://github.com/joshua-maros/ouroboros).
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 	pub fn commit_from_memory_directly<'m>(&mut self, model_bytes: &'m [u8]) -> Result<InMemorySession<'m>> {
@@ -160,7 +157,7 @@ impl SessionBuilder {
 
 	pub(crate) fn pre_commit(&mut self) -> Result<()> {
 		if !self.no_env_eps {
-			let env = self.environment.clone();
+			let env = Arc::clone(&self.environment); // dumb borrowck hack
 			apply_execution_providers(self, env.execution_providers(), "environment")?;
 		}
 
@@ -244,8 +241,8 @@ impl SessionBuilder {
 		extras
 	}
 
-	#[cfg(all(feature = "std", feature = "api-22"))]
-	#[cfg_attr(docsrs, doc(cfg(all(feature = "std", feature = "api-22"))))]
+	#[cfg(feature = "std")]
+	#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 	pub fn edit_from_file<P>(&mut self, model_filepath: P) -> Result<EditableSession<'_>>
 	where
 		P: AsRef<Path>
@@ -266,8 +263,6 @@ impl SessionBuilder {
 		EditableSession::new(session_ptr, self)
 	}
 
-	#[cfg(feature = "api-22")]
-	#[cfg_attr(docsrs, doc(cfg(feature = "api-22")))]
 	pub fn edit_from_memory(&mut self, model_bytes: &[u8]) -> Result<EditableSession<'_>> {
 		self.copy_model_bytes()?;
 
@@ -292,14 +287,14 @@ impl SessionBuilder {
 mod tests {
 	use std::fs;
 
-	use crate::{ErrorCode, Result, session::Session, test_util::test_env, value::Tensor};
+	use crate::{ErrorCode, Result, session::Session, value::Tensor};
 
 	#[test]
 	fn test_commit_from_memory_copies() -> Result<()> {
 		let mut model_bytes = fs::read("tests/data/add_constant.ort").expect("failed to read model");
 		let input = Tensor::<f32>::from_array(([64_usize], vec![1.0; 64]))?;
 
-		let mut session = Session::builder(test_env())?
+		let mut session = Session::builder()?
 			.with_config_entry("session.use_ort_model_bytes_directly", "1")?
 			.with_config_entry("session.use_ort_model_bytes_for_initializers", "1")?
 			.commit_from_memory(&model_bytes)?;
@@ -315,7 +310,7 @@ mod tests {
 
 	#[test]
 	fn test_commit_missing_file() -> Result<()> {
-		let err = Session::builder(test_env())?
+		let err = Session::builder()?
 			.commit_from_file("tests/data/does_not_exist.onnx")
 			.expect_err("committing a missing file should fail");
 		assert_eq!(err.code(), ErrorCode::NoSuchFile);
@@ -324,7 +319,7 @@ mod tests {
 
 	#[test]
 	fn test_commit_invalid_model() -> Result<()> {
-		let mut builder = Session::builder(test_env())?;
+		let mut builder = Session::builder()?;
 		assert!(builder.commit_from_memory(b"definitely not a model").is_err());
 		assert!(builder.commit_from_memory_directly(b"definitely not a model").is_err());
 		let model = fs::read("tests/data/upsample.onnx").expect("failed to read model");
@@ -333,9 +328,8 @@ mod tests {
 	}
 
 	#[test]
-	#[cfg(feature = "api-22")]
 	fn test_commit_canceled() -> Result<()> {
-		let builder = Session::builder(test_env())?;
+		let builder = Session::builder()?;
 		let canceler = builder.canceler();
 		canceler.cancel()?;
 		let err = builder

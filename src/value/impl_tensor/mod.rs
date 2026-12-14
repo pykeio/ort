@@ -95,7 +95,7 @@ impl DynTensor {
 	/// ```no_run
 	/// # use ort::{memory::{Allocator, MemoryInfo, MemoryType, AllocationDevice, AllocatorType}, session::Session, value::{DynTensor, TensorElementType}};
 	/// # fn main() -> ort::Result<()> {
-	/// # let session = Session::builder(ort_test_util::test_env())?.commit_from_file("tests/data/upsample.onnx")?;
+	/// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let allocator = Allocator::new(
 	/// 	&session,
 	/// 	MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::CPUInput)?
@@ -229,7 +229,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	/// assert_eq!(tensor.memory_info().allocation_device(), AllocationDevice::CPU);
 	///
 	/// # if false {
-	/// # let session = Session::builder(ort_test_util::test_env())?.commit_from_file("tests/data/upsample.onnx")?;
+	/// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let cuda_allocator = Allocator::new(
 	/// 	&session,
 	/// 	MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?
@@ -396,7 +396,6 @@ mod tests {
 	use crate::{
 		ErrorCode, Result,
 		memory::{AllocationDevice, Allocator, AllocatorType, MemoryInfo, MemoryType},
-		test_util::test_env,
 		value::{DynTensor, DynTensorRef, DynTensorValueType, DynValue, TensorRef, TensorRefMut, TensorValueType, ValueType}
 	};
 
@@ -575,8 +574,6 @@ mod tests {
 
 	#[test]
 	fn test_tensor_into_dyn_value() -> Result<()> {
-		let _env = test_env();
-
 		let tensor = Tensor::from_array(([2_usize], vec![1_u8, 2]))?;
 		let value: DynValue = tensor.clone().into();
 		assert_eq!(value.try_extract_tensor::<u8>()?.1, [1, 2]);

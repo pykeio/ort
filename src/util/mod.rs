@@ -220,7 +220,7 @@ mod tests {
 	};
 
 	use super::{AllocatedString, MiniMap, char_p_to_string, run_on_drop, with_cstr, with_cstr_ptr_array};
-	use crate::{Result, memory::Allocator, test_util::test_env};
+	use crate::{Result, memory::Allocator};
 
 	#[test]
 	fn test_run_on_drop() {
@@ -349,7 +349,6 @@ mod tests {
 
 	#[test]
 	fn test_allocated_string() -> Result<()> {
-		let _env = test_env();
 		let allocator = Allocator::default();
 		let alloc_str = |bytes: &[u8]| -> Result<*mut c_char> {
 			let block = allocator.alloc::<u8>(bytes.len() + 1)?;

@@ -8,9 +8,7 @@ use alloc::{
 use core::ops::{Deref, DerefMut};
 
 use crate::{
-	Error, OnceLock, Result,
-	environment::Environment,
-	ep,
+	Error, OnceLock, Result, ep,
 	memory::{AllocationDevice, AllocatorType, MemoryInfo, MemoryType},
 	session::{IoBinding, NoSelectedOutputs, RunOptions, Session, builder::GraphOptimizationLevel},
 	util::{MiniMap, Mutex, MutexGuard},
@@ -98,9 +96,8 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	/// ```
 	/// # use ort::{memory::{Allocator, AllocatorType, AllocationDevice, MemoryInfo, MemoryType}, session::Session, value::Tensor};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
 	/// # if false {
-	/// # let session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+	/// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let cuda_allocator = Allocator::new(
 	/// 	&session,
 	/// 	MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?
@@ -142,7 +139,6 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	/// ```
 	/// # use ort::{memory::{Allocator, AllocatorType, AllocationDevice, MemoryInfo, MemoryType}, session::Session, value::Tensor};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
 	/// # let tensor = Tensor::<f32>::new(&Allocator::default(), [1_usize, 3, 224, 224])?;
 	/// # if false {
 	/// let cuda_tensor = tensor.to_async(AllocationDevice::CUDA, 0)?;
@@ -179,9 +175,8 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	/// ```
 	/// # use ort::{memory::{Allocator, AllocatorType, AllocationDevice, MemoryInfo, MemoryType}, session::Session, value::Tensor};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
 	/// # if false {
-	/// # let session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+	/// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let cuda_allocator = Allocator::new(
 	/// 	&session,
 	/// 	MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?
@@ -224,10 +219,9 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	/// ```
 	/// # use ort::{memory::{Allocator, AllocatorType, AllocationDevice, MemoryInfo, MemoryType}, session::Session, value::Tensor};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
 	/// let cpu_tensor = Tensor::<f32>::new(&Allocator::default(), [1_usize, 3, 224, 224])?;;
 	/// # if false {
-	/// # let session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+	/// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let cuda_allocator = Allocator::new(
 	/// 	&session,
 	/// 	MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?
@@ -276,7 +270,6 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Clone for Value<Type> {
 	/// ```
 	/// # use ort::{value::Tensor, AsPointer};
 	/// # fn main() -> ort::Result<()> {
-	/// # let _env = ort_test_util::test_env().clone();
 	/// let array = vec![1_i64, 2, 3, 4, 5];
 	/// let tensor = Tensor::from_array(([array.len()], array.into_boxed_slice()))?;
 	///
@@ -332,9 +325,7 @@ impl<'s> IdentitySessionHandle<'s> {
 					ep_for_device(target_device, target_device_id)?.error_on_failure()
 				);
 
-				let env = Environment::current().ok_or_else(|| Error::new("an environment must be active to copy tensors"))?;
-
-				let mut builder = Session::builder(&env)?
+				let mut builder = Session::builder()?
 					.with_optimization_level(GraphOptimizationLevel::Level3)?
 					// since these sessions are persistent for the lifetime of the program, keep them as lean as possible
 					// by disabling threading & memory optimizations (there's only 1 operation in the graph anyway)
@@ -393,13 +384,11 @@ mod tests {
 	use crate::{
 		Result,
 		memory::{AllocationDevice, Allocator},
-		test_util::test_env,
 		value::Tensor
 	};
 
 	#[test]
 	fn test_clone_tensor() -> Result<()> {
-		let _env = test_env();
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 		let clone = tensor.clone();
 		assert_eq!(tensor.extract_tensor(), clone.extract_tensor());
@@ -408,7 +397,6 @@ mod tests {
 
 	#[test]
 	fn test_tensor_to_cpu() -> Result<()> {
-		let _env = test_env();
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 
 		let tensor2 = tensor.to_async(AllocationDevice::CPU, 0)?;
@@ -420,7 +408,6 @@ mod tests {
 
 	#[test]
 	fn test_tensor_to_unsupported_device() -> Result<()> {
-		let _env = test_env();
 		let tensor = Tensor::<f32>::from_array(([2], vec![1.0, 2.0]))?;
 		let err = tensor.to(AllocationDevice::new("NotARealDevice"), 0).expect_err("its not a real device!");
 		assert!(err.message().contains("NotARealDevice"), "{err}");
@@ -430,7 +417,6 @@ mod tests {
 
 	#[test]
 	fn test_bad_copy_into() -> Result<()> {
-		let _env = test_env();
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 
 		let mut target_bad_shape = Tensor::<f32>::new(&Allocator::default(), [3i64])?;
@@ -445,7 +431,6 @@ mod tests {
 	#[test]
 	#[cfg(feature = "cuda")]
 	fn test_copy_cuda() -> Result<()> {
-		let _env = test_env();
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 
 		let cuda_tensor = tensor.to(AllocationDevice::CUDA, 0)?;
@@ -464,7 +449,6 @@ mod tests {
 	#[test]
 	#[cfg(feature = "cuda")]
 	fn test_copy_cuda_async() -> Result<()> {
-		let _env = test_env();
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 
 		let cuda_tensor = tensor.to_async(AllocationDevice::CUDA, 0)?;
@@ -476,7 +460,6 @@ mod tests {
 
 	#[test]
 	fn test_copy_into_cpu() -> Result<()> {
-		let _env = test_env();
 		let tensor = Tensor::<f32>::from_array(([2, 2], vec![1.0, 2.0, 3.0, 4.0]))?;
 
 		let mut target = Tensor::<f32>::new(&Allocator::default(), [2_usize, 2])?;
@@ -507,7 +490,7 @@ mod tests {
 			session::Session
 		};
 
-		let dummy_session = Session::builder(test_env())?
+		let dummy_session = Session::builder()?
 			.with_execution_providers([ep::CUDA::default().build()])?
 			.commit_from_file("tests/data/upsample.ort")?;
 
@@ -531,7 +514,7 @@ mod tests {
 			session::Session
 		};
 
-		let dummy_session = Session::builder(test_env())?
+		let dummy_session = Session::builder()?
 			.with_execution_providers([ep::CUDA::default().build()])?
 			.commit_from_file("tests/data/upsample.ort")?;
 

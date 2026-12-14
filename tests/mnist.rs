@@ -13,9 +13,9 @@ use ort_test_util::download_model;
 fn mnist_5() -> ort::Result<()> {
 	const IMAGE_TO_LOAD: &str = "mnist_5.jpg";
 
-	let env = ort::init().with_name("integration_test").build()?;
+	ort::init().with_name("integration_test").commit();
 
-	let mut session = Session::builder(&env)?
+	let mut session = Session::builder()?
 		.with_optimization_level(GraphOptimizationLevel::Level1)?
 		.with_intra_threads(1)?
 		.commit_from_file(download_model("https://cdn.pyke.io/0/pyke:ort-rs/example-models@0.0.0/mnist.onnx")?)

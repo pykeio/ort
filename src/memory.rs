@@ -20,8 +20,7 @@ use crate::{AsPointer, Error, ErrorCode, error::Result, ortsys, session::Session
 /// ```no_run
 /// # use ort::{memory::{Allocator, MemoryInfo, MemoryType, AllocationDevice, AllocatorType}, session::Session, value::Tensor};
 /// # fn main() -> ort::Result<()> {
-/// # let env = ort_test_util::test_env().clone();
-/// # let session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+/// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 /// let allocator = Allocator::new(
 /// 	&session,
 /// 	MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?
@@ -50,8 +49,7 @@ use crate::{AsPointer, Error, ErrorCode, error::Result, ortsys, session::Session
 /// ```no_run
 /// # use ort::{memory::{Allocator, MemoryInfo, MemoryType, AllocationDevice, AllocatorType}, session::Session, value::Tensor};
 /// # fn main() -> ort::Result<()> {
-/// # let env = ort_test_util::test_env().clone();
-/// # let session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+/// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 /// let allocator = Allocator::new(
 /// 	&session,
 /// 	MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::CPUInput)?
@@ -413,8 +411,7 @@ impl MemoryInfo<'static> {
 	/// ```no_run
 	/// # use ort::{memory::{Allocator, MemoryInfo, MemoryType, AllocationDevice, AllocatorType}, session::Session, value::Tensor};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
-	/// # let session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+	/// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let allocator = Allocator::new(
 	/// 	&session,
 	/// 	MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?

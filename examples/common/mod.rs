@@ -1,8 +1,7 @@
-use ort::environment::Environment;
 #[allow(unused)]
 use ort::ep::*;
 
-pub fn get_env() -> ort::Result<Environment> {
+pub fn init() -> ort::Result<()> {
 	#[cfg(feature = "backend-candle")]
 	unsafe {
 		ort::set_api(ort_candle::api())
@@ -52,5 +51,7 @@ pub fn get_env() -> ort::Result<Environment> {
 			#[cfg(feature = "webgpu")]
 			WebGPU::default().build()
 		])
-		.build()
+		.commit();
+
+	Ok(())
 }

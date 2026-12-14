@@ -10,14 +10,15 @@ use core::{
 
 use smallvec::SmallVec;
 
-#[cfg(feature = "api-20")]
-use crate::session::adapter::{Adapter, AdapterInner};
 use crate::{
 	AsPointer, Error, ErrorCode,
 	error::Result,
 	logging::LogLevel,
 	ortsys,
-	session::Outlet,
+	session::{
+		Outlet,
+		adapter::{Adapter, AdapterInner}
+	},
 	util::{MiniMap, STACK_SESSION_OUTPUTS, with_cstr},
 	value::{DefiniteTensorValueTypeMarker, DynValue, Value}
 };
@@ -28,8 +29,7 @@ use crate::{
 /// # use std::sync::Arc;
 /// # use ort::{session::{Session, RunOptions, OutputSelector}, memory::Allocator, value::Tensor};
 /// # fn main() -> ort::Result<()> {
-/// # let env = ort_test_util::test_env().clone();
-/// let mut session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+/// let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 /// let input = Tensor::<f32>::new(&Allocator::default(), [1_usize, 64, 64, 3])?;
 ///
 /// let output0 = session.outputs()[0].name();
@@ -112,8 +112,7 @@ impl OutputSelector {
 	/// # use std::sync::Arc;
 	/// # use ort::{session::{Session, RunOptions, OutputSelector}, memory::Allocator, value::Tensor};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
-	/// let mut session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+	/// let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let input = Tensor::<f32>::new(&Allocator::default(), [1_usize, 64, 64, 3])?;
 	///
 	/// let output0 = session.outputs()[0].name();
@@ -183,7 +182,6 @@ impl SelectedOutputMarker for HasSelectedOutputs {}
 pub(crate) struct UntypedRunOptions {
 	pub(crate) ptr: NonNull<ort_sys::OrtRunOptions>,
 	pub(crate) outputs: OutputSelector,
-	#[cfg(feature = "api-20")]
 	adapters: Vec<Arc<AdapterInner>>
 }
 
@@ -249,7 +247,6 @@ impl RunOptions {
 			inner: Arc::new(UntypedRunOptions {
 				ptr,
 				outputs: OutputSelector::default(),
-				#[cfg(feature = "api-20")]
 				adapters: Vec::new()
 			}),
 			_marker: PhantomData
@@ -266,8 +263,7 @@ impl<O: SelectedOutputMarker> RunOptions<O> {
 	/// # use std::sync::Arc;
 	/// # use ort::{session::{Session, RunOptions, OutputSelector}, memory::Allocator, value::Tensor};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
-	/// let mut session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+	/// let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let input = Tensor::<f32>::new(&Allocator::default(), [1_usize, 64, 64, 3])?;
 	///
 	/// let output0 = session.outputs()[0].name();
@@ -322,7 +318,7 @@ impl<O: SelectedOutputMarker> RunOptions<O> {
 	/// # use std::sync::Arc;
 	/// # use ort::{session::{Session, RunOptions, OutputSelector}, value::Value};
 	/// # fn main() -> ort::Result<()> {
-	/// # 	let mut session = Session::builder(ort_test_util::test_env())?.commit_from_file("tests/data/upsample.onnx")?;
+	/// # 	let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// # 	let input = Value::from_array(ndarray::Array4::<f32>::zeros((1, 64, 64, 3)))?;
 	/// let run_options = Arc::new(RunOptions::new()?);
 	///
@@ -350,7 +346,7 @@ impl<O: SelectedOutputMarker> RunOptions<O> {
 	/// # use std::sync::Arc;
 	/// # use ort::{session::{Session, RunOptions, OutputSelector}, value::Value};
 	/// # fn main() -> ort::Result<()> {
-	/// # 	let mut session = Session::builder(ort_test_util::test_env())?.commit_from_file("tests/data/upsample.onnx")?;
+	/// # 	let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// # 	let input = Value::from_array(ndarray::Array4::<f32>::zeros((1, 64, 64, 3)))?;
 	/// let run_options = Arc::new(RunOptions::new()?);
 	///
@@ -414,8 +410,6 @@ impl<O: SelectedOutputMarker> RunOptions<O> {
 		Some(unsafe { CStr::from_ptr(cstr.as_ptr()) }.to_str().ok()?.to_string())
 	}
 
-	#[cfg(feature = "api-20")]
-	#[cfg_attr(docsrs, doc(cfg(feature = "api-20")))]
 	pub fn add_adapter(&mut self, adapter: &Adapter) -> Result<()> {
 		let Some(inner) = Arc::get_mut(&mut self.inner) else {
 			panic!("Expected RunOptions to have exclusive access");
@@ -485,7 +479,7 @@ impl<O: SelectedOutputMarker> AsPointer for RunOptions<O> {
 #[cfg(test)]
 mod tests {
 	use super::RunOptions;
-	use crate::{Result, logging::LogLevel, session::Session, test_util::test_env, value::Tensor};
+	use crate::{Result, logging::LogLevel, session::Session, value::Tensor};
 
 	#[test]
 	fn test_log_level() -> Result<()> {
@@ -525,7 +519,7 @@ mod tests {
 	#[test]
 	#[cfg(feature = "api-23")]
 	fn test_config_entries() -> Result<()> {
-		let _env = crate::test_util::test_env(); // overwriting an entry logs a warning which expects an environment to be active
+		ort::init().commit();
 
 		let mut options = RunOptions::new()?;
 		assert_eq!(options.get("foobar"), None);
@@ -545,7 +539,7 @@ mod tests {
 
 	#[test]
 	fn test_terminate() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file("tests/data/mul_add.onnx")?;
+		let mut session = Session::builder()?.commit_from_file("tests/data/mul_add.onnx")?;
 		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
 
 		let options = RunOptions::new()?;
@@ -566,7 +560,7 @@ mod tests {
 		let dir = std::env::temp_dir().join(format!("ort-run-profiling-{}", std::process::id()));
 		fs::create_dir_all(&dir).expect("failed to create profiling dir");
 
-		let mut session = Session::builder(test_env())?.commit_from_file("tests/data/mul_add.onnx")?;
+		let mut session = Session::builder()?.commit_from_file("tests/data/mul_add.onnx")?;
 		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
 
 		let mut options = RunOptions::new()?;

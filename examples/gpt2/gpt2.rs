@@ -30,14 +30,14 @@ fn main() -> ort::Result<()> {
 		.with(tracing_subscriber::fmt::layer())
 		.init();
 
-	// Create our environment, registering EPs based on feature flags; you can also simply do `ort::init().build()?`
-	let env = common::get_env()?;
+	// Register EPs based on feature flags - this isn't crucial for usage and can be removed.
+	common::init()?;
 
 	let mut stdout: io::Stdout = io::stdout();
 	let mut rng = rand::rng();
 
 	// Load our model
-	let mut session = Session::builder(&env)?
+	let mut session = Session::builder()?
 		.with_optimization_level(GraphOptimizationLevel::Level1)?
 		.with_intra_threads(1)?
 		.commit_from_file(ort_test_util::download_model("https://cdn.pyke.io/0/pyke:ort-rs/example-models@0.0.0/gpt2.onnx")?)?;

@@ -127,8 +127,6 @@ impl<'ctx> KernelContext<'ctx> {
 		Ok(CString::from_vec_with_nul(name)?.into_string()?)
 	}
 
-	#[cfg(feature = "api-18")]
-	#[cfg_attr(docsrs, doc(cfg(feature = "api-18")))]
 	pub fn allocator(&self, mem_type: MemoryType) -> Result<Allocator> {
 		let mut ptr: *mut ort_sys::OrtAllocator = ptr::null_mut();
 		ortsys![unsafe KernelInfoGetAllocator(self.ptr.as_ptr(), mem_type.into(), &mut ptr)?; nonNull(ptr)];
@@ -209,7 +207,6 @@ impl<T> Drop for ScratchBuffer<T> {
 pub struct ComputeContext {
 	ptr: NonNull<ort_sys::OrtKernelContext>,
 	in_use: RefCell<SmallVec<[InUseValue; 4]>>,
-	#[cfg(feature = "api-18")]
 	aliased_outputs: SmallVec<[usize; 1]>
 }
 
@@ -220,11 +217,10 @@ struct InUseValue {
 }
 
 impl ComputeContext {
-	pub(crate) fn new(ctx: *mut ort_sys::OrtKernelContext, #[cfg(feature = "api-18")] aliased_outputs: SmallVec<[usize; 1]>) -> Self {
+	pub(crate) fn new(ctx: *mut ort_sys::OrtKernelContext, aliased_outputs: SmallVec<[usize; 1]>) -> Self {
 		Self {
 			ptr: NonNull::from(unsafe { &mut *ctx }),
 			in_use: RefCell::new(SmallVec::new()),
-			#[cfg(feature = "api-18")]
 			aliased_outputs
 		}
 	}
@@ -289,11 +285,7 @@ impl ComputeContext {
 		let shape = shape.into();
 		ortsys![unsafe KernelContext_GetOutput(self.ptr.as_ptr(), idx, shape.as_ptr(), shape.len(), &mut value_ptr)?];
 
-		#[cfg(feature = "api-18")]
-		let aliased = self.aliased_outputs.contains(&idx);
-		#[cfg(not(feature = "api-18"))]
-		let aliased = false;
-		if !aliased {
+		if !self.aliased_outputs.contains(&idx) {
 			NonNull::new(value_ptr)
 				.map(|c| self.track_output(idx, unsafe { Value::from_ptr_nodrop(c, None) }))
 				.transpose()

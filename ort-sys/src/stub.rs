@@ -1661,7 +1661,6 @@ unsafe extern "system" fn SessionOptionsAppendExecutionProvider_OpenVINO_V2(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-18")]
 unsafe extern "system" fn SessionOptionsAppendExecutionProvider_VitisAI(
 	options: *mut OrtSessionOptions,
 	provider_options_keys: *const *const ::core::ffi::c_char,
@@ -1671,7 +1670,6 @@ unsafe extern "system" fn SessionOptionsAppendExecutionProvider_VitisAI(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-18")]
 unsafe extern "system" fn KernelContext_GetScratchBuffer(
 	context: *const OrtKernelContext,
 	mem_info: *const OrtMemoryInfo,
@@ -1681,12 +1679,10 @@ unsafe extern "system" fn KernelContext_GetScratchBuffer(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-18")]
 unsafe extern "system" fn KernelInfoGetAllocator(info: *const OrtKernelInfo, mem_type: OrtMemType, out: *mut *mut OrtAllocator) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-18")]
 unsafe extern "system" fn AddExternalInitializersFromMemory(
 	options: *mut OrtSessionOptions,
 	external_initializer_file_names: *const *const os_char,
@@ -1697,12 +1693,10 @@ unsafe extern "system" fn AddExternalInitializersFromMemory(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-20")]
 unsafe extern "system" fn CreateLoraAdapter(adapter_file_path: *const os_char, allocator: *mut OrtAllocator, out: *mut *mut OrtLoraAdapter) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-20")]
 unsafe extern "system" fn CreateLoraAdapterFromArray(
 	bytes: *const ::core::ffi::c_void,
 	num_bytes: usize,
@@ -1712,15 +1706,12 @@ unsafe extern "system" fn CreateLoraAdapterFromArray(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-20")]
 unsafe extern "system" fn ReleaseLoraAdapter(input: *mut OrtLoraAdapter) {}
 
-#[cfg(feature = "api-20")]
 unsafe extern "system" fn RunOptionsAddActiveLoraAdapter(options: *mut OrtRunOptions, adapter: *const OrtLoraAdapter) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-20")]
 unsafe extern "system" fn SetEpDynamicOptions(
 	sess: *mut OrtSession,
 	keys: *const *const ::core::ffi::c_char,
@@ -1730,34 +1721,26 @@ unsafe extern "system" fn SetEpDynamicOptions(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn ReleaseValueInfo(input: *mut OrtValueInfo) {}
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn ReleaseNode(input: *mut OrtNode) {}
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn ReleaseGraph(input: *mut OrtGraph) {}
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn ReleaseModel(input: *mut OrtModel) {}
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn GetValueInfoName(value_info: *const OrtValueInfo, name: *mut *const ::core::ffi::c_char) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn GetValueInfoTypeInfo(value_info: *const OrtValueInfo, type_info: *mut *const OrtTypeInfo) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn GetModelEditorApi() -> *const OrtModelEditorApi {
 	ptr::null()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn CreateTensorWithDataAndDeleterAsOrtValue(
 	deleter: *mut OrtAllocator,
 	p_data: *mut ::core::ffi::c_void,
@@ -1770,30 +1753,24 @@ unsafe extern "system" fn CreateTensorWithDataAndDeleterAsOrtValue(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn SessionOptionsSetLoadCancellationFlag(options: *mut OrtSessionOptions, cancel: bool) -> OrtStatusPtr {
 	OrtStatusPtr::default()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn GetCompileApi() -> *const OrtCompileApi {
 	ptr::null_mut()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn CreateKeyValuePairs(out: *mut *mut OrtKeyValuePairs) {
 	unsafe { *out = ptr::null_mut() };
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn AddKeyValuePair(kvps: *mut OrtKeyValuePairs, key: *const ::core::ffi::c_char, value: *const ::core::ffi::c_char) {}
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn GetKeyValue(kvps: *const OrtKeyValuePairs, key: *const ::core::ffi::c_char) -> *const ::core::ffi::c_char {
 	ptr::null()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn GetKeyValuePairs(
 	kvps: *const OrtKeyValuePairs,
 	keys: *mut *const *const ::core::ffi::c_char,
@@ -1802,13 +1779,10 @@ unsafe extern "system" fn GetKeyValuePairs(
 ) {
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn RemoveKeyValuePair(kvps: *mut OrtKeyValuePairs, key: *const ::core::ffi::c_char) {}
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn ReleaseKeyValuePairs(input: *mut OrtKeyValuePairs) {}
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn RegisterExecutionProviderLibrary(
 	env: *mut OrtEnv,
 	registration_name: *const ::core::ffi::c_char,
@@ -1817,17 +1791,14 @@ unsafe extern "system" fn RegisterExecutionProviderLibrary(
 	OrtStatusPtr::default()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn UnregisterExecutionProviderLibrary(env: *mut OrtEnv, registration_name: *const ::core::ffi::c_char) -> OrtStatusPtr {
 	OrtStatusPtr::default()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn GetEpDevices(env: *const OrtEnv, ep_devices: *mut *const *const OrtEpDevice, num_ep_devices: *mut usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn SessionOptionsAppendExecutionProvider_V2(
 	session_options: *mut OrtSessionOptions,
 	env: *mut OrtEnv,
@@ -1840,7 +1811,6 @@ unsafe extern "system" fn SessionOptionsAppendExecutionProvider_V2(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn SessionOptionsSetEpSelectionPolicy(
 	session_options: *mut OrtSessionOptions,
 	policy: OrtExecutionProviderDevicePolicy
@@ -1848,7 +1818,6 @@ unsafe extern "system" fn SessionOptionsSetEpSelectionPolicy(
 	OrtStatusPtr::default()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn SessionOptionsSetEpSelectionPolicyDelegate(
 	session_options: *mut OrtSessionOptions,
 	delegate: EpSelectionDelegate,
@@ -1857,74 +1826,60 @@ unsafe extern "system" fn SessionOptionsSetEpSelectionPolicyDelegate(
 	OrtStatusPtr::default()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn HardwareDevice_Type(device: *const OrtHardwareDevice) -> OrtHardwareDeviceType {
 	OrtHardwareDeviceType::OrtHardwareDeviceType_CPU
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn HardwareDevice_VendorId(device: *const OrtHardwareDevice) -> u32 {
 	0
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn HardwareDevice_Vendor(device: *const OrtHardwareDevice) -> *const ::core::ffi::c_char {
 	ptr::null()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn HardwareDevice_DeviceId(device: *const OrtHardwareDevice) -> u32 {
 	0
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn HardwareDevice_Metadata(device: *const OrtHardwareDevice) -> *const OrtKeyValuePairs {
 	ptr::null()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn EpDevice_EpName(ep_device: *const OrtEpDevice) -> *const ::core::ffi::c_char {
 	ptr::null()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn EpDevice_EpVendor(ep_device: *const OrtEpDevice) -> *const ::core::ffi::c_char {
 	ptr::null()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn EpDevice_EpMetadata(ep_device: *const OrtEpDevice) -> *const OrtKeyValuePairs {
 	ptr::null()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn EpDevice_EpOptions(ep_device: *const OrtEpDevice) -> *const OrtKeyValuePairs {
 	ptr::null()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn EpDevice_Device(ep_device: *const OrtEpDevice) -> *const OrtHardwareDevice {
 	ptr::null()
 }
 
-#[cfg(feature = "api-22")]
 unsafe extern "system" fn GetEpApi() -> *const OrtEpApi {
 	ptr::null()
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn GetTensorSizeInBytes(ort_value: *const OrtValue, size: *mut usize) -> OrtStatusPtr {
 	unsafe { *size = 0 };
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn AllocatorGetStats(ort_allocator: *const OrtAllocator, out: *mut *mut OrtKeyValuePairs) -> OrtStatusPtr {
 	unsafe { *out = ptr::null_mut() };
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn CreateMemoryInfo_V2(
 	name: *const c_char,
 	device_type: OrtMemoryInfoDeviceType,
@@ -1939,17 +1894,14 @@ unsafe extern "system" fn CreateMemoryInfo_V2(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn MemoryInfoGetDeviceMemType(ptr: *const OrtMemoryInfo) -> OrtDeviceMemoryType {
 	OrtDeviceMemoryType::OrtDeviceMemoryType_HOST_ACCESSIBLE
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn MemoryInfoGetVendorId(ptr: *const OrtMemoryInfo) -> u32 {
 	0
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ValueInfo_GetValueProducer(
 	value_info: *const OrtValueInfo,
 	producer_node: *mut *const OrtNode,
@@ -1958,12 +1910,10 @@ unsafe extern "system" fn ValueInfo_GetValueProducer(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ValueInfo_GetValueNumConsumers(value_info: *const OrtValueInfo, num_consumers: *mut usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ValueInfo_GetValueConsumers(
 	value_info: *const OrtValueInfo,
 	nodes: *mut *const OrtNode,
@@ -1973,62 +1923,50 @@ unsafe extern "system" fn ValueInfo_GetValueConsumers(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ValueInfo_GetInitializerValue(value_info: *const OrtValueInfo, initializer_value: *mut *const OrtValue) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ValueInfo_GetExternalInitializerInfo(value_info: *const OrtValueInfo, info: *mut *mut OrtExternalInitializerInfo) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ValueInfo_IsRequiredGraphInput(value_info: *const OrtValueInfo, is_required_graph_input: *mut bool) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ValueInfo_IsOptionalGraphInput(value_info: *const OrtValueInfo, is_optional_graph_input: *mut bool) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ValueInfo_IsGraphOutput(value_info: *const OrtValueInfo, is_graph_output: *mut bool) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ValueInfo_IsConstantInitializer(value_info: *const OrtValueInfo, is_constant_initializer: *mut bool) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ValueInfo_IsFromOuterScope(value_info: *const OrtValueInfo, is_from_outer_scope: *mut bool) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetName(graph: *const OrtGraph, graph_name: *mut *const c_char) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetModelPath(graph: *const OrtGraph, model_path: *mut *const os_char) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetOnnxIRVersion(graph: *const OrtGraph, onnx_ir_version: *mut i64) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetNumOperatorSets(graph: *const OrtGraph, num_operator_sets: *mut usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetOperatorSets(
 	graph: *const OrtGraph,
 	domains: *mut *const c_char,
@@ -2038,52 +1976,42 @@ unsafe extern "system" fn Graph_GetOperatorSets(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetNumInputs(graph: *const OrtGraph, num_inputs: *mut usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetInputs(graph: *const OrtGraph, inputs: *mut *const OrtValueInfo, num_inputs: usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetNumOutputs(graph: *const OrtGraph, num_outputs: *mut usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetOutputs(graph: *const OrtGraph, outputs: *mut *const OrtValueInfo, num_outputs: usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetNumInitializers(graph: *const OrtGraph, num_initializers: *mut usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetInitializers(graph: *const OrtGraph, initializers: *mut *const OrtValueInfo, num_initializers: usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetNumNodes(graph: *const OrtGraph, num_nodes: *mut usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetNodes(graph: *const OrtGraph, nodes: *mut *const OrtNode, num_nodes: usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetParentNode(graph: *const OrtGraph, node: *mut *const OrtNode) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetGraphView(
 	src_graph: *const OrtGraph,
 	nodes: *mut *const OrtNode,
@@ -2093,97 +2021,78 @@ unsafe extern "system" fn Graph_GetGraphView(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetId(node: *const OrtNode, node_id: *mut usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetName(node: *const OrtNode, node_name: *mut *const c_char) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetOperatorType(node: *const OrtNode, operator_type: *mut *const c_char) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetDomain(node: *const OrtNode, domain_name: *mut *const c_char) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetSinceVersion(node: *const OrtNode, since_version: *mut i32) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetNumInputs(node: *const OrtNode, num_inputs: *mut usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetInputs(node: *const OrtNode, inputs: *mut *const OrtValueInfo, num_inputs: usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetNumOutputs(node: *const OrtNode, num_outputs: *mut usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetOutputs(node: *const OrtNode, outputs: *mut *const OrtValueInfo, num_outputs: usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetNumImplicitInputs(node: *const OrtNode, num_implicit_inputs: *mut usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetImplicitInputs(node: *const OrtNode, implicit_inputs: *mut *const OrtValueInfo, num_implicit_inputs: usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetNumAttributes(node: *const OrtNode, num_attributes: *mut usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetAttributes(node: *const OrtNode, attributes: *mut *const OrtOpAttr, num_attributes: usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetAttributeByName(node: *const OrtNode, attribute_name: *const c_char, attribute: *mut *const OrtOpAttr) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn OpAttr_GetTensorAttributeAsOrtValue(attribute: *const OrtOpAttr, attr_tensor: *mut *mut OrtValue) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn OpAttr_GetType(attribute: *const OrtOpAttr, r#type: *mut OrtOpAttrType) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn OpAttr_GetName(attribute: *const OrtOpAttr, name: *mut *const c_char) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetNumSubgraphs(node: *const OrtNode, num_subgraphs: *mut usize) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetSubgraphs(
 	node: *const OrtNode,
 	subgraphs: *mut *const OrtGraph,
@@ -2193,45 +2102,36 @@ unsafe extern "system" fn Node_GetSubgraphs(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetGraph(node: *const OrtNode, graph: *mut *const OrtGraph) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Node_GetEpName(node: *const OrtNode, out: *mut *const c_char) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ReleaseExternalInitializerInfo(value: *mut OrtExternalInitializerInfo) {}
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ExternalInitializerInfo_GetFilePath(info: *const OrtExternalInitializerInfo) -> *const os_char {
 	ptr::null()
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ExternalInitializerInfo_GetFileOffset(info: *const OrtExternalInitializerInfo) -> i64 {
 	0
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ExternalInitializerInfo_GetByteSize(info: *const OrtExternalInitializerInfo) -> usize {
 	0
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn GetRunConfigEntry(options: *const OrtRunOptions, config_key: *const c_char) -> *const c_char {
 	ptr::null()
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn EpDevice_MemoryInfo(ep_device: *const OrtEpDevice, memory_type: OrtDeviceMemoryType) -> *const OrtMemoryInfo {
 	ptr::null()
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn CreateSharedAllocator(
 	env: *mut OrtEnv,
 	ep_device: *const OrtEpDevice,
@@ -2243,27 +2143,22 @@ unsafe extern "system" fn CreateSharedAllocator(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn GetSharedAllocator(env: *mut OrtEnv, mem_info: *const OrtMemoryInfo, allocator: *mut *mut OrtAllocator) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ReleaseSharedAllocator(env: *mut OrtEnv, ep_device: *const OrtEpDevice, mem_type: OrtDeviceMemoryType) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn GetTensorData(value: *const OrtValue, out: *mut *const c_void) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn GetSessionOptionsConfigEntries(options: *const OrtSessionOptions, out: *mut *mut OrtKeyValuePairs) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn SessionGetMemoryInfoForInputs(
 	session: *const OrtSession,
 	inputs_memory_info: *mut *const OrtMemoryInfo,
@@ -2272,7 +2167,6 @@ unsafe extern "system" fn SessionGetMemoryInfoForInputs(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn SessionGetMemoryInfoForOutputs(
 	session: *const OrtSession,
 	outputs_memory_info: *mut *const OrtMemoryInfo,
@@ -2281,7 +2175,6 @@ unsafe extern "system" fn SessionGetMemoryInfoForOutputs(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn SessionGetEpDeviceForInputs(
 	session: *const OrtSession,
 	inputs_ep_devices: *mut *const OrtEpDevice,
@@ -2290,7 +2183,6 @@ unsafe extern "system" fn SessionGetEpDeviceForInputs(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn CreateSyncStreamForEpDevice(
 	ep_device: *const OrtEpDevice,
 	stream_options: *const OrtKeyValuePairs,
@@ -2299,15 +2191,12 @@ unsafe extern "system" fn CreateSyncStreamForEpDevice(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn SyncStream_GetHandle(stream: *mut OrtSyncStream) -> *mut c_void {
 	ptr::null_mut()
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn ReleaseSyncStream(value: *mut OrtSyncStream) {}
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn CopyTensors(
 	env: *mut OrtEnv,
 	src_tensors: *const *const OrtValue,
@@ -2318,12 +2207,10 @@ unsafe extern "system" fn CopyTensors(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn Graph_GetModelMetadata(graph: *mut OrtGraph, out: *mut *mut OrtModelMetadata) -> OrtStatusPtr {
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn GetModelCompatibilityForEpDevices(
 	ep_devices: *const *const OrtEpDevice,
 	num_ep_devices: usize,
@@ -2333,7 +2220,6 @@ unsafe extern "system" fn GetModelCompatibilityForEpDevices(
 	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
 }
 
-#[cfg(feature = "api-23")]
 unsafe extern "system" fn CreateExternalInitializerInfo(
 	filepath: *const os_char,
 	file_offset: i64,
@@ -2866,233 +2752,119 @@ pub const fn api() -> OrtApi {
 		SetDeterministicCompute,
 		KernelContext_ParallelFor,
 		SessionOptionsAppendExecutionProvider_OpenVINO_V2,
-		#[cfg(feature = "api-18")]
 		SessionOptionsAppendExecutionProvider_VitisAI,
-		#[cfg(feature = "api-18")]
 		KernelContext_GetScratchBuffer,
-		#[cfg(feature = "api-18")]
 		KernelInfoGetAllocator,
-		#[cfg(feature = "api-18")]
 		AddExternalInitializersFromMemory,
-		#[cfg(feature = "api-20")]
 		CreateLoraAdapter,
-		#[cfg(feature = "api-20")]
 		CreateLoraAdapterFromArray,
-		#[cfg(feature = "api-20")]
 		ReleaseLoraAdapter,
-		#[cfg(feature = "api-20")]
 		RunOptionsAddActiveLoraAdapter,
-		#[cfg(feature = "api-20")]
 		SetEpDynamicOptions,
-		#[cfg(feature = "api-22")]
 		ReleaseValueInfo,
-		#[cfg(feature = "api-22")]
 		ReleaseNode,
-		#[cfg(feature = "api-22")]
 		ReleaseGraph,
-		#[cfg(feature = "api-22")]
 		ReleaseModel,
-		#[cfg(feature = "api-22")]
 		GetValueInfoName,
-		#[cfg(feature = "api-22")]
 		GetValueInfoTypeInfo,
-		#[cfg(feature = "api-22")]
 		GetModelEditorApi,
-		#[cfg(feature = "api-22")]
 		CreateTensorWithDataAndDeleterAsOrtValue,
-		#[cfg(feature = "api-22")]
 		SessionOptionsSetLoadCancellationFlag,
-		#[cfg(feature = "api-22")]
 		GetCompileApi,
-		#[cfg(feature = "api-22")]
 		CreateKeyValuePairs,
-		#[cfg(feature = "api-22")]
 		AddKeyValuePair,
-		#[cfg(feature = "api-22")]
 		GetKeyValue,
-		#[cfg(feature = "api-22")]
 		GetKeyValuePairs,
-		#[cfg(feature = "api-22")]
 		RemoveKeyValuePair,
-		#[cfg(feature = "api-22")]
 		ReleaseKeyValuePairs,
-		#[cfg(feature = "api-22")]
 		RegisterExecutionProviderLibrary,
-		#[cfg(feature = "api-22")]
 		UnregisterExecutionProviderLibrary,
-		#[cfg(feature = "api-22")]
 		GetEpDevices,
-		#[cfg(feature = "api-22")]
 		SessionOptionsAppendExecutionProvider_V2,
-		#[cfg(feature = "api-22")]
 		SessionOptionsSetEpSelectionPolicy,
-		#[cfg(feature = "api-22")]
 		SessionOptionsSetEpSelectionPolicyDelegate,
-		#[cfg(feature = "api-22")]
 		HardwareDevice_Type,
-		#[cfg(feature = "api-22")]
 		HardwareDevice_VendorId,
-		#[cfg(feature = "api-22")]
 		HardwareDevice_Vendor,
-		#[cfg(feature = "api-22")]
 		HardwareDevice_DeviceId,
-		#[cfg(feature = "api-22")]
 		HardwareDevice_Metadata,
-		#[cfg(feature = "api-22")]
 		EpDevice_EpName,
-		#[cfg(feature = "api-22")]
 		EpDevice_EpVendor,
-		#[cfg(feature = "api-22")]
 		EpDevice_EpMetadata,
-		#[cfg(feature = "api-22")]
 		EpDevice_EpOptions,
-		#[cfg(feature = "api-22")]
 		EpDevice_Device,
-		#[cfg(feature = "api-22")]
 		GetEpApi,
-		#[cfg(feature = "api-23")]
 		GetTensorSizeInBytes,
-		#[cfg(feature = "api-23")]
 		AllocatorGetStats,
-		#[cfg(feature = "api-23")]
 		CreateMemoryInfo_V2,
-		#[cfg(feature = "api-23")]
 		MemoryInfoGetDeviceMemType,
-		#[cfg(feature = "api-23")]
 		MemoryInfoGetVendorId,
-		#[cfg(feature = "api-23")]
 		ValueInfo_GetValueProducer,
-		#[cfg(feature = "api-23")]
 		ValueInfo_GetValueNumConsumers,
-		#[cfg(feature = "api-23")]
 		ValueInfo_GetValueConsumers,
-		#[cfg(feature = "api-23")]
 		ValueInfo_GetInitializerValue,
-		#[cfg(feature = "api-23")]
 		ValueInfo_GetExternalInitializerInfo,
-		#[cfg(feature = "api-23")]
 		ValueInfo_IsRequiredGraphInput,
-		#[cfg(feature = "api-23")]
 		ValueInfo_IsOptionalGraphInput,
-		#[cfg(feature = "api-23")]
 		ValueInfo_IsGraphOutput,
-		#[cfg(feature = "api-23")]
 		ValueInfo_IsConstantInitializer,
-		#[cfg(feature = "api-23")]
 		ValueInfo_IsFromOuterScope,
-		#[cfg(feature = "api-23")]
 		Graph_GetName,
-		#[cfg(feature = "api-23")]
 		Graph_GetModelPath,
-		#[cfg(feature = "api-23")]
 		Graph_GetOnnxIRVersion,
-		#[cfg(feature = "api-23")]
 		Graph_GetNumOperatorSets,
-		#[cfg(feature = "api-23")]
 		Graph_GetOperatorSets,
-		#[cfg(feature = "api-23")]
 		Graph_GetNumInputs,
-		#[cfg(feature = "api-23")]
 		Graph_GetInputs,
-		#[cfg(feature = "api-23")]
 		Graph_GetNumOutputs,
-		#[cfg(feature = "api-23")]
 		Graph_GetOutputs,
-		#[cfg(feature = "api-23")]
 		Graph_GetNumInitializers,
-		#[cfg(feature = "api-23")]
 		Graph_GetInitializers,
-		#[cfg(feature = "api-23")]
 		Graph_GetNumNodes,
-		#[cfg(feature = "api-23")]
 		Graph_GetNodes,
-		#[cfg(feature = "api-23")]
 		Graph_GetParentNode,
-		#[cfg(feature = "api-23")]
 		Graph_GetGraphView,
-		#[cfg(feature = "api-23")]
 		Node_GetId,
-		#[cfg(feature = "api-23")]
 		Node_GetName,
-		#[cfg(feature = "api-23")]
 		Node_GetOperatorType,
-		#[cfg(feature = "api-23")]
 		Node_GetDomain,
-		#[cfg(feature = "api-23")]
 		Node_GetSinceVersion,
-		#[cfg(feature = "api-23")]
 		Node_GetNumInputs,
-		#[cfg(feature = "api-23")]
 		Node_GetInputs,
-		#[cfg(feature = "api-23")]
 		Node_GetNumOutputs,
-		#[cfg(feature = "api-23")]
 		Node_GetOutputs,
-		#[cfg(feature = "api-23")]
 		Node_GetNumImplicitInputs,
-		#[cfg(feature = "api-23")]
 		Node_GetImplicitInputs,
-		#[cfg(feature = "api-23")]
 		Node_GetNumAttributes,
-		#[cfg(feature = "api-23")]
 		Node_GetAttributes,
-		#[cfg(feature = "api-23")]
 		Node_GetAttributeByName,
-		#[cfg(feature = "api-23")]
 		OpAttr_GetTensorAttributeAsOrtValue,
-		#[cfg(feature = "api-23")]
 		OpAttr_GetType,
-		#[cfg(feature = "api-23")]
 		OpAttr_GetName,
-		#[cfg(feature = "api-23")]
 		Node_GetNumSubgraphs,
-		#[cfg(feature = "api-23")]
 		Node_GetSubgraphs,
-		#[cfg(feature = "api-23")]
 		Node_GetGraph,
-		#[cfg(feature = "api-23")]
 		Node_GetEpName,
-		#[cfg(feature = "api-23")]
 		ReleaseExternalInitializerInfo,
-		#[cfg(feature = "api-23")]
 		ExternalInitializerInfo_GetFilePath,
-		#[cfg(feature = "api-23")]
 		ExternalInitializerInfo_GetFileOffset,
-		#[cfg(feature = "api-23")]
 		ExternalInitializerInfo_GetByteSize,
-		#[cfg(feature = "api-23")]
 		GetRunConfigEntry,
-		#[cfg(feature = "api-23")]
 		EpDevice_MemoryInfo,
-		#[cfg(feature = "api-23")]
 		CreateSharedAllocator,
-		#[cfg(feature = "api-23")]
 		GetSharedAllocator,
-		#[cfg(feature = "api-23")]
 		ReleaseSharedAllocator,
-		#[cfg(feature = "api-23")]
 		GetTensorData,
-		#[cfg(feature = "api-23")]
 		GetSessionOptionsConfigEntries,
-		#[cfg(feature = "api-23")]
 		SessionGetMemoryInfoForInputs,
-		#[cfg(feature = "api-23")]
 		SessionGetMemoryInfoForOutputs,
-		#[cfg(feature = "api-23")]
 		SessionGetEpDeviceForInputs,
-		#[cfg(feature = "api-23")]
 		CreateSyncStreamForEpDevice,
-		#[cfg(feature = "api-23")]
 		SyncStream_GetHandle,
-		#[cfg(feature = "api-23")]
 		ReleaseSyncStream,
-		#[cfg(feature = "api-23")]
 		CopyTensors,
-		#[cfg(feature = "api-23")]
 		Graph_GetModelMetadata,
-		#[cfg(feature = "api-23")]
 		GetModelCompatibilityForEpDevices,
-		#[cfg(feature = "api-23")]
 		CreateExternalInitializerInfo,
 		#[cfg(feature = "api-24")]
 		TensorTypeAndShape_HasShape,

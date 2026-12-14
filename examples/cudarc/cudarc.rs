@@ -21,16 +21,16 @@ fn main() -> anyhow::Result<()> {
 		.init();
 
 	#[rustfmt::skip]
-	let env = ort::init()
+	ort::init()
 		.with_execution_providers([
 			ep::CUDA::default()
 				.build()
 				// exit the program with an error if the CUDA EP fails to register
 				.error_on_failure()
 		])
-		.build()?;
+		.commit();
 
-	let mut session = Session::builder(&env)?
+	let mut session = Session::builder()?
 		.commit_from_file(ort_test_util::download_model("https://cdn.pyke.io/0/pyke:ort-rs/example-models@0.0.0/modnet_photographic_portrait_matting.onnx")?)?;
 
 	let original_img = image::open(Path::new(env!("CARGO_MANIFEST_DIR")).join("data").join("photo.jpg")).unwrap();

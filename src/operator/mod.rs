@@ -45,8 +45,6 @@ pub trait Operator: Send + Sync {
 	///
 	/// A `Mul` operator with inputs `A` (tensor) and `B` (scalar) would set this to `&[(0, 0)]`
 	/// since the `A` tensor can be reused for the output.
-	#[cfg(feature = "api-18")]
-	#[cfg_attr(docsrs, doc(cfg(feature = "api-18")))]
 	const INPLACES: &[(u32, u32)] = &[];
 
 	/// A list of which inputs are output without their data being changed, allowing for memory optimizations.
@@ -55,8 +53,6 @@ pub trait Operator: Send + Sync {
 	///
 	/// The `Reshape` or `Identity` operator would set this to `&[(0, 0)]` because the input's **data** doesn't change
 	/// (only the shape in the case of `Reshape`).
-	#[cfg(feature = "api-18")]
-	#[cfg_attr(docsrs, doc(cfg(feature = "api-18")))]
 	const ALIASES: &[(u32, u32)] = &[];
 
 	/// Returns the name of the operator.

@@ -17,7 +17,7 @@ build = "build/main.rs"
 status = "actively-developed"
 
 [features]
-default = [ "std", "api-17" ]
+default = [ "std", "api-23" ]
 std = []
 pkg-config = [ "dep:pkg-config" ]
 training = []
@@ -26,13 +26,7 @@ lax-feature-matching = []
 copy-dylibs = []
 disable-linking = []
 
-api-17 = []
-api-18 = [ "api-17" ]
-api-19 = [ "api-18" ]
-api-20 = [ "api-19" ]
-api-21 = [ "api-20" ]
-api-22 = [ "api-21" ]
-api-23 = [ "api-22" ]
+api-23 = []
 api-24 = [ "api-23" ]
 api-25 = [ "api-24" ]
 api-26 = [ "api-25" ]

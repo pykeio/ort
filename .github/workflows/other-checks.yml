@@ -60,12 +60,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.1
       - name: Run checks
         run: |
-          cargo check -p ort --no-default-features --features api-17,std,ndarray,tracing
-          cargo check -p ort --no-default-features --features api-18,std,ndarray,tracing
-          cargo check -p ort --no-default-features --features api-19,std,ndarray,tracing
-          cargo check -p ort --no-default-features --features api-20,std,ndarray,tracing
-          cargo check -p ort --no-default-features --features api-21,std,ndarray,tracing
-          cargo check -p ort --no-default-features --features api-22,std,ndarray,tracing
           cargo check -p ort --no-default-features --features api-23,std,ndarray,tracing
           cargo check -p ort --no-default-features --features api-24,std,ndarray,tracing
           cargo check -p ort --no-default-features --features api-25,std,ndarray,tracing

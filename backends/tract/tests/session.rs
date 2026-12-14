@@ -15,8 +15,7 @@ fn mnist_5() -> ort::Result<()> {
 
 	unsafe { ort::set_api(ort_tract::api()) };
 
-	let env = ort::init().build()?;
-	let mut session = Session::builder(&env)?
+	let mut session = Session::builder()?
 		.with_optimization_level(GraphOptimizationLevel::Level3)?
 		.commit_from_file(download_model("https://cdn.pyke.io/0/pyke:ort-rs/example-models@0.0.0/mnist.onnx")?)
 		.expect("Could not download model from file");

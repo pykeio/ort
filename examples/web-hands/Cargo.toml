@@ -8,7 +8,7 @@ edition = "2024"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-ort = { path = "../../", default-features = false, features = [ "alternative-backend", "api-17" ] }
+ort = { path = "../../", default-features = false, features = [ "alternative-backend", "api-23" ] }
 ort-web = { path = "../../backends/web" }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"

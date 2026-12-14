@@ -216,8 +216,8 @@ impl SessionBuilder {
 		}
 	}
 
-	#[cfg(all(feature = "std", feature = "api-18"))]
-	#[cfg_attr(docsrs, doc(cfg(all(feature = "std", feature = "api-18"))))]
+	#[cfg(feature = "std")]
+	#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 	pub fn with_external_initializer_file_in_memory(mut self, file_name: impl AsRef<Path>, buffer: alloc::sync::Arc<[u8]>) -> BuilderResult {
 		let file_name = path_to_os_char(file_name);
 		let sizes = [buffer.len()];
@@ -303,10 +303,9 @@ impl SessionBuilder {
 	/// ```
 	/// # use ort::{session::Session};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
 	/// use std::sync::Arc;
 	///
-	/// let mut session = Session::builder(&env)?
+	/// let mut session = Session::builder()?
 	/// 	.with_logger(Arc::new(
 	/// 		|level: ort::logging::LogLevel, category: &str, id: &str, code_location: &str, message: &str| {
 	/// 			// ...
@@ -359,16 +358,13 @@ impl SessionBuilder {
 	/// ```no_run
 	/// # use ort::session::{Session, builder::AutoDevicePolicy};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
-	/// let mut session = Session::builder(&env)?
+	/// let mut session = Session::builder()?
 	/// 	// moar power!!1!
 	/// 	.with_auto_device(AutoDevicePolicy::MaxPerformance)?
 	/// 	.commit_from_file("tests/data/upsample.onnx")?;
 	/// # 	Ok(())
 	/// # }
 	/// ```
-	#[cfg(feature = "api-22")]
-	#[cfg_attr(docsrs, doc(cfg(feature = "api-22")))]
 	pub fn with_auto_device(mut self, policy: AutoDevicePolicy) -> BuilderResult {
 		match ortsys![@ort: unsafe SessionOptionsSetEpSelectionPolicy(self.ptr_mut(), policy.into()) as Result] {
 			Ok(()) => Ok(self),
@@ -385,19 +381,18 @@ impl SessionBuilder {
 	/// ```
 	/// # use ort::{environment::Environment, session::Session, memory::DeviceType};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
+	/// let env = Environment::current()?;
+	///
 	/// let options = vec![
 	/// 	("CPUExecutionProvider.use_arena".to_string(), "1".to_string()),
 	/// 	("XnnpackExecutionProvider.num_threads".to_string(), "4".to_string()),
 	/// ];
-	/// let mut session = Session::builder(&env)?
+	/// let mut session = Session::builder()?
 	/// 	.with_devices(env.devices().filter(|dev| dev.hardware_device().ty() == DeviceType::CPU), Some(&options))?
 	/// 	.commit_from_file("tests/data/upsample.onnx")?;
 	/// # 	Ok(())
 	/// # }
 	/// ```
-	#[cfg(feature = "api-22")]
-	#[cfg_attr(docsrs, doc(cfg(feature = "api-22")))]
 	pub fn with_devices<'e>(
 		mut self,
 		devices: impl IntoIterator<Item = crate::device::Device<'e>>,
@@ -609,8 +604,6 @@ impl AsPointer for PrepackedWeights {
 }
 
 /// The policy used for [automatic device selection](SessionBuilder::with_auto_device).
-#[cfg(feature = "api-22")]
-#[cfg_attr(docsrs, doc(cfg(feature = "api-22")))]
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum AutoDevicePolicy {
@@ -634,7 +627,6 @@ pub enum AutoDevicePolicy {
 	MinPower
 }
 
-#[cfg(feature = "api-22")]
 impl From<AutoDevicePolicy> for ort_sys::OrtExecutionProviderDevicePolicy {
 	fn from(val: AutoDevicePolicy) -> Self {
 		match val {
@@ -654,19 +646,17 @@ mod tests {
 	use std::fs;
 
 	use super::PrepackedWeights;
-	use crate::{Result, session::Session, test_util::test_env, value::Tensor};
+	use crate::{Result, session::Session, value::Tensor};
 
 	#[test]
 	fn test_prepacked_weights() -> Result<()> {
 		let weights = PrepackedWeights::new();
 
-		let mut from_file = Session::builder(test_env())?
+		let mut from_file = Session::builder()?
 			.with_prepacked_weights(&weights)?
 			.commit_from_file("tests/data/mul_add.onnx")?;
 		let model = fs::read("tests/data/mul_add.onnx").expect("failed to read model");
-		let mut from_memory = Session::builder(test_env())?
-			.with_prepacked_weights(&weights)?
-			.commit_from_memory(&model)?;
+		let mut from_memory = Session::builder()?.with_prepacked_weights(&weights)?.commit_from_memory(&model)?;
 		drop(weights);
 
 		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;

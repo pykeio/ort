@@ -22,8 +22,7 @@
 //! # use std::path::PathBuf;
 //! # use ort::{compiler::ModelCompiler, session::Session, ep};
 //! # fn main() -> ort::Result<()> {
-//! # let env = ort_test_util::test_env().clone();
-//! let mut session_options = Session::builder(&env)?.with_execution_providers([
+//! let mut session_options = Session::builder()?.with_execution_providers([
 //! 	# #[cfg(feature = "coreml")]
 //! 	ep::CoreML::default().with_model_format(ep::coreml::ModelFormat::MLProgram).build()
 //! ])?;
@@ -243,18 +242,17 @@ mod tests {
 	use crate::{
 		compiler::ModelCompiler,
 		session::builder::{AutoDevicePolicy, SessionBuilder},
-		test_util::test_env,
 		value::Tensor
 	};
 
 	#[test]
 	fn test_compile_in_memory() -> crate::Result<()> {
-		let compiled_model = ModelCompiler::new(SessionBuilder::new(test_env())?.with_auto_device(AutoDevicePolicy::PreferCPU)?)?
+		let compiled_model = ModelCompiler::new(SessionBuilder::new()?)?
 			.with_embed_ep_context()?
 			.with_model_from_file("tests/data/upsample.onnx")?
 			.compile_to_buffer()?;
 
-		let _model = SessionBuilder::new(test_env())?.commit_from_memory(&compiled_model)?;
+		let _model = SessionBuilder::new()?.commit_from_memory(&compiled_model)?;
 
 		Ok(())
 	}
@@ -266,13 +264,13 @@ mod tests {
 		let output = dir.join("compiled.onnx");
 
 		let model = fs::read("tests/data/mul_add.onnx").expect("failed to read model");
-		let result = ModelCompiler::new(SessionBuilder::new(test_env())?.with_auto_device(AutoDevicePolicy::PreferCPU)?)?
+		let result = ModelCompiler::new(SessionBuilder::new()?.with_auto_device(AutoDevicePolicy::PreferCPU)?)?
 			.with_model_from_memory(&model)?
 			// onnxruntime requires this path to be relative (to the compiled model)
 			.with_external_initializers(0, "weights.bin")?
 			.compile_to_file(&output)
 			.and_then(|()| {
-				let mut session = SessionBuilder::new(test_env())?.commit_from_file(&output)?;
+				let mut session = SessionBuilder::new()?.commit_from_file(&output)?;
 				let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
 				let outputs = session.run(crate::inputs![&x])?;
 				assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
@@ -284,10 +282,10 @@ mod tests {
 
 	#[test]
 	fn test_compile_invalid_model() -> crate::Result<()> {
-		let compiler = ModelCompiler::new(SessionBuilder::new(test_env())?)?.with_model_from_memory(b"not a model")?;
+		let compiler = ModelCompiler::new(SessionBuilder::new()?)?.with_model_from_memory(b"not a model")?;
 		assert!(compiler.compile_to_buffer().is_err());
 
-		let compiler = ModelCompiler::new(SessionBuilder::new(test_env())?)?.with_model_from_file("tests/data/does_not_exist.onnx")?;
+		let compiler = ModelCompiler::new(SessionBuilder::new()?)?.with_model_from_file("tests/data/does_not_exist.onnx")?;
 		assert!(compiler.compile_to_buffer().is_err());
 		Ok(())
 	}

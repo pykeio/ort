@@ -4,9 +4,12 @@ use core::{ffi::c_char, ptr};
 #[cfg(all(feature = "api-24", feature = "std"))]
 use std::path::Path;
 
-#[cfg(feature = "api-23")]
-use crate::memory::MemoryInfo;
-use crate::{AsPointer, Error, Result, memory::DeviceType, ortsys, util::c_enum};
+use crate::{
+	AsPointer, Error, Result,
+	memory::{DeviceType, MemoryInfo},
+	ortsys,
+	util::c_enum
+};
 #[cfg(feature = "api-24")]
 use crate::{ep::ExecutionProvider, memory::Allocator, util::with_cstr};
 
@@ -61,8 +64,6 @@ impl<'e> Device<'e> {
 		}
 	}
 
-	#[cfg(feature = "api-23")]
-	#[cfg_attr(docsrs, doc(cfg(feature = "api-23")))]
 	pub fn memory_info(&self, host_accessible: bool) -> Option<MemoryInfo<'_>> {
 		Some(MemoryInfo::from_raw(
 			NonNull::new(
@@ -204,8 +205,6 @@ impl<E> Drop for CompatibilityInfo<E> {
 	}
 }
 
-#[cfg(feature = "api-23")]
-#[cfg_attr(docsrs, doc(cfg(feature = "api-23")))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum DeviceCompatibility {
@@ -220,7 +219,6 @@ pub enum DeviceCompatibility {
 	Unsupported
 }
 
-#[cfg(feature = "api-23")]
 impl DeviceCompatibility {
 	#[inline]
 	pub const fn is_supported(&self) -> bool {
@@ -282,7 +280,6 @@ mod tests {
 	}
 
 	#[test]
-	#[cfg(feature = "api-23")]
 	fn test_device_compatibility_sanity() {
 		use super::DeviceCompatibility;
 

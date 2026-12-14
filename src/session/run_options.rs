@@ -1,6 +1,9 @@
-#[cfg(feature = "api-23")]
-use alloc::string::ToString;
-use alloc::{format, string::String, sync::Arc, vec::Vec};
+use alloc::{
+	format,
+	string::{String, ToString},
+	sync::Arc,
+	vec::Vec
+};
 use core::{
 	ffi::{CStr, c_char, c_int},
 	marker::PhantomData,
@@ -401,7 +404,6 @@ impl<O: SelectedOutputMarker> RunOptions<O> {
 	/// # 	Ok(())
 	/// # }
 	/// ```
-	#[cfg(feature = "api-23")]
 	pub fn get(&mut self, key: impl AsRef<str>) -> Option<String> {
 		let cstr =
 			with_cstr(key.as_ref().as_bytes(), &|key| Ok(NonNull::new(ortsys![unsafe GetRunConfigEntry(self.inner.ptr.as_ptr(), key.as_ptr())].cast_mut())))
@@ -517,7 +519,6 @@ mod tests {
 	}
 
 	#[test]
-	#[cfg(feature = "api-23")]
 	fn test_config_entries() -> Result<()> {
 		ort::init().commit();
 

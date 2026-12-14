@@ -534,12 +534,9 @@ impl<'a> MemoryInfo<'a> {
 		// CUDA_PINNED used to be `DeviceType::CPU` pre-1.23, but now is `DeviceType::GPU`, so we have to use
 		// `MemoryInfoGetDeviceMemType` instead. But that returns `DEFAULT` (implying non-host accessible) for the CPU
 		// device, so we still need the old check too. I hate this library.
-		#[cfg(feature = "api-23")]
-		return self.device_type() == DeviceType::CPU
+		self.device_type() == DeviceType::CPU
 			|| unsafe { c_enum::call(ortsys![MemoryInfoGetDeviceMemType], self.ptr.as_ptr()) }
-				== Some(ort_sys::OrtDeviceMemoryType::OrtDeviceMemoryType_HOST_ACCESSIBLE);
-		#[cfg(not(feature = "api-23"))]
-		return self.device_type() == DeviceType::CPU;
+				== Some(ort_sys::OrtDeviceMemoryType::OrtDeviceMemoryType_HOST_ACCESSIBLE)
 	}
 
 	pub fn to_owned(&self) -> MemoryInfo<'static> {

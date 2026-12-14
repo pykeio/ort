@@ -255,14 +255,9 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	/// # Ok(())
 	/// # }
 	pub fn size(&self) -> Option<usize> {
-		#[cfg(feature = "api-23")]
-		{
-			let mut size = 0;
-			ortsys![@ort: unsafe GetTensorSizeInBytes(self.ptr(), &mut size) as Result].ok()?;
-			Some(size)
-		}
-		#[cfg(not(feature = "api-23"))]
-		self.data_type().byte_size(self.shape().num_elements()?)
+		let mut size = 0;
+		ortsys![@ort: unsafe GetTensorSizeInBytes(self.ptr(), &mut size) as Result].ok()?;
+		Some(size)
 	}
 }
 

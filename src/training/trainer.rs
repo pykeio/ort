@@ -74,6 +74,7 @@ impl Trainer {
 		let optimizer_model_path = crate::util::path_to_os_char(optimizer_model_path);
 
 		let mut ptr: *mut ort_sys::OrtTrainingSession = ptr::null_mut();
+		let _guard = session_options.lock_operator_registration();
 		ortsys![@training:
 			unsafe CreateTrainingSession(
 				session_options.environment.ptr(),
@@ -86,6 +87,7 @@ impl Trainer {
 			)?;
 			nonNull(ptr)
 		];
+		drop(_guard);
 		Self::new_inner(ptr, session_options, allocator, ckpt)
 	}
 
@@ -122,6 +124,7 @@ impl Trainer {
 		session_options.copy_model_bytes()?;
 
 		let mut ptr: *mut ort_sys::OrtTrainingSession = ptr::null_mut();
+		let _guard = session_options.lock_operator_registration();
 		ortsys![@training:
 			unsafe CreateTrainingSessionFromBuffer(
 				session_options.environment.ptr(),
@@ -137,6 +140,7 @@ impl Trainer {
 			)?;
 			nonNull(ptr)
 		];
+		drop(_guard);
 		Self::new_inner(ptr, session_options, allocator, ckpt)
 	}
 

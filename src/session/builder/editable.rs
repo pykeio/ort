@@ -38,13 +38,16 @@ impl<'b> EditableSession<'b> {
 	}
 
 	pub fn into_session(mut self) -> Result<Session> {
-		ortsys![@editor:
-			unsafe FinalizeModelEditorSession(
-				self.session.ptr_mut(),
-				self.builder.ptr(),
-				self.prepacked_weights.as_ref().map(|p| p.ptr()).unwrap_or_else(ptr::null)
-			)?
-		];
+		{
+			let _guard = self.builder.lock_operator_registration();
+			ortsys![@editor:
+				unsafe FinalizeModelEditorSession(
+					self.session.ptr_mut(),
+					self.builder.ptr(),
+					self.prepacked_weights.as_ref().map(|p| p.ptr()).unwrap_or_else(ptr::null)
+				)?
+			];
+		}
 
 		let session_ptr = self.session.inner.session_ptr;
 		let Some(inner) = Arc::get_mut(&mut self.session.inner) else {

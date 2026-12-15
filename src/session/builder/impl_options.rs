@@ -157,7 +157,10 @@ impl SessionBuilder {
 	pub fn with_operator_library(mut self, lib_path: impl AsRef<Path>) -> BuilderResult {
 		let path_cstr = path_to_os_char(lib_path);
 		match ortsys![@ort: unsafe RegisterCustomOpsLibrary_V2(self.ptr_mut(), path_cstr.as_ptr()) as Result] {
-			Ok(()) => Ok(self),
+			Ok(()) => {
+				self.has_operator_libraries = true;
+				Ok(self)
+			}
 			Err(e) => Err(e.with_recover(self))
 		}
 	}
@@ -165,7 +168,10 @@ impl SessionBuilder {
 	/// Enables [`onnxruntime-extensions`](https://github.com/microsoft/onnxruntime-extensions) custom operators.
 	pub fn with_extensions(mut self) -> BuilderResult {
 		match ortsys![@ort: unsafe EnableOrtCustomOps(self.ptr_mut()) as Result] {
-			Ok(()) => Ok(self),
+			Ok(()) => {
+				self.has_operator_libraries = true;
+				Ok(self)
+			}
 			Err(e) => Err(e.with_recover(self))
 		}
 	}

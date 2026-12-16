@@ -89,5 +89,6 @@ jobs:
           toolchain: nightly-2026-12-11
           targets: wasm32-unknown-unknown
       - name: Install cargo-docs-rs
-        uses: dtolnay/install@cargo-docs-rs
+        run:
+          cargo install --git https://github.com/syphar/cargo-docs-rs --rev 9859937a8454699f8891167a7881c989678f40bf
       - run: cargo docs-rs

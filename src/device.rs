@@ -20,7 +20,7 @@ impl<'e> Device<'e> {
 		Self { ptr, _p: PhantomData }
 	}
 
-	/// Returns the [name of the EP](crate::ep::ExecutionProvider::name) this device belongs to.
+	/// Returns the [name of the EP](crate::ep::ExecutionProvider::NAME) this device belongs to.
 	///
 	/// ```
 	/// # use ort::environment::Environment;
@@ -38,7 +38,7 @@ impl<'e> Device<'e> {
 
 	/// Returns the name of the EP vendor this device belongs to, e.g. `"Microsoft"` for DirectML devices.
 	///
-	/// For the *manufacturer* of the device, see [`Device::vendor`].
+	/// For the *manufacturer* of the device, see [`HardwareDevice::vendor`].
 	///
 	/// ```
 	/// # use ort::environment::Environment;

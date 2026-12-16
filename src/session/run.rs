@@ -102,7 +102,7 @@ super::mut_methods! {
 	/// Run input data through the ONNX graph, performing inference.
 	///
 	/// See [`crate::inputs!`] for a convenient macro which will help you create your session inputs from `ndarray`s or
-	/// other data. You can also provide a `Vec`, array, or `HashMap` of [`Value`]s if you create your inputs
+	/// other data. You can also provide a `Vec`, array, or `HashMap` of [`Value`](crate::value::Value)s if you create your inputs
 	/// dynamically.
 	///
 	/// ```
@@ -194,10 +194,10 @@ super::mut_methods! {
 	/// Asynchronously run input data through the ONNX graph, performing inference.
 	///
 	/// Inference will be performed on a thread in the session's thread pool. **Thus, the session must have been
-	/// configured to have multiple intra-op threads**; see [`SessionBuilder::with_intra_threads`].
+	/// configured to have multiple intra-op threads**; see [`SessionBuilder::with_intra_threads`](crate::session::builder::SessionBuilder::with_intra_threads).
 	///
 	/// See [`crate::inputs!`] for a convenient macro which will help you create your session inputs from `ndarray`s or
-	/// other data. You can also provide a `Vec`, array, or `HashMap` of [`Value`]s if you create your inputs
+	/// other data. You can also provide a `Vec`, array, or `HashMap` of [`Value`](crate::value::Value)s if you create your inputs
 	/// dynamically.
 	///
 	/// ```
@@ -241,7 +241,7 @@ super::mut_methods! {
 	/// Run input data through the ONNX graph, performing inference.
 	///
 	/// See [`crate::inputs!`] for a convenient macro which will help you create your session inputs from `ndarray`s or
-	/// other data. You can also provide a `Vec`, array, or `HashMap` of [`Value`]s if you create your inputs
+	/// other data. You can also provide a `Vec`, array, or `HashMap` of [`Value`](crate::value::Value)s if you create your inputs
 	/// dynamically.
 	///
 	/// ```

@@ -55,7 +55,7 @@ pub use self::adapter::Adapter;
 pub use self::r#async::InferenceFut;
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 pub use self::io_binding::{BindableInput, BindableOutput, IoBinding};
-#[cfg(feature = "training")]
+#[cfg(all(feature = "training", not(all(target_family = "wasm", target_os = "unknown"))))]
 pub(crate) use self::run::OutputAliasGuard;
 use self::{builder::SessionBuilder, run_options::UntypedRunOptions};
 pub use self::{
@@ -69,6 +69,8 @@ pub use self::{
 ///
 /// Internally, this is wrapped in an [`Arc`] and shared between a [`Session`] and any [`Value`]s created as a result
 /// of [`Session::run`] to ensure that the [`Value`]s are kept alive until all references to the session are dropped.
+///
+/// [`Value`]: crate::value::Value
 #[derive(Debug)]
 pub struct SharedSessionInner {
 	session_ptr: NonNull<ort_sys::OrtSession>,

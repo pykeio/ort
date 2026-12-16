@@ -211,7 +211,8 @@ pub trait PrimitiveTensorElementType: IntoTensorElementType {
 }
 
 macro_rules! impl_type_trait {
-	($type_:ty, $variant:ident) => {
+	($(#[$m:meta])* $type_:ty, $variant:ident) => {
+		$(#[$m])*
 		impl IntoTensorElementType for $type_ {
 			fn into_tensor_element_type() -> TensorElementType {
 				TensorElementType::$variant
@@ -220,6 +221,7 @@ macro_rules! impl_type_trait {
 			private_impl!();
 		}
 
+		$(#[$m])*
 		impl PrimitiveTensorElementType for $type_ {
 			private_impl!();
 		}
@@ -234,23 +236,39 @@ impl_type_trait!(i16, Int16);
 impl_type_trait!(i32, Int32);
 impl_type_trait!(i64, Int64);
 impl_type_trait!(bool, Bool);
-#[cfg(feature = "half")]
-#[cfg_attr(docsrs, doc(cfg(feature = "half")))]
-impl_type_trait!(half::f16, Float16);
-#[cfg(feature = "nightly")]
-impl_type_trait!(f16, Float16);
+impl_type_trait!(
+	#[cfg(feature = "half")]
+	#[cfg_attr(docsrs, doc(cfg(feature = "half")))]
+	half::f16,
+	Float16
+);
+impl_type_trait!(
+	#[cfg(feature = "nightly")]
+	#[cfg_attr(docsrs, doc(cfg(feature = "nightly")))]
+	f16,
+	Float16
+);
 impl_type_trait!(f64, Float64);
 impl_type_trait!(u32, Uint32);
 impl_type_trait!(u64, Uint64);
-#[cfg(feature = "half")]
-#[cfg_attr(docsrs, doc(cfg(feature = "half")))]
-impl_type_trait!(half::bf16, Bfloat16);
-#[cfg(feature = "num-complex")]
-#[cfg_attr(docsrs, doc(cfg(feature = "num-complex")))]
-impl_type_trait!(num_complex::Complex32, Complex64);
-#[cfg(feature = "num-complex")]
-#[cfg_attr(docsrs, doc(cfg(feature = "num-complex")))]
-impl_type_trait!(num_complex::Complex64, Complex128);
+impl_type_trait!(
+	#[cfg(feature = "half")]
+	#[cfg_attr(docsrs, doc(cfg(feature = "half")))]
+	half::bf16,
+	Bfloat16
+);
+impl_type_trait!(
+	#[cfg(feature = "num-complex")]
+	#[cfg_attr(docsrs, doc(cfg(feature = "num-complex")))]
+	num_complex::Complex32,
+	Complex64
+);
+impl_type_trait!(
+	#[cfg(feature = "num-complex")]
+	#[cfg_attr(docsrs, doc(cfg(feature = "num-complex")))]
+	num_complex::Complex64,
+	Complex128
+);
 
 impl IntoTensorElementType for String {
 	fn into_tensor_element_type() -> TensorElementType {

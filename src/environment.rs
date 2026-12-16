@@ -3,7 +3,7 @@
 //! With it, you can configure [default execution providers], enable/disable [telemetry], share a [global thread pool]
 //! across all sessions, or add a [custom logger].
 //!
-//! Environments can be set up via [`ort::init`](init):
+//! Environments can be set up via [`ort::init`]:
 //! ```no_run
 //! # use ort::ep;
 //! # fn main() -> ort::Result<()> {
@@ -20,7 +20,7 @@
 //! ```
 //!
 //! With the `load-dynamic` feature, you can also load the runtime from a direct path to a DLL with
-//! [`ort::init_from`](init_from):
+//! [`ort::init_from`]:
 //!
 //! ```ignore
 //! # use ort::ep;

@@ -109,7 +109,7 @@ impl Error<()> {
 		}
 	}
 
-	/// Wrap a custom, user-provided error in an [`ort::Error`](Error).
+	/// Wrap a custom, user-provided error in an [`ort::Error`].
 	///
 	/// This can be used to return custom errors from e.g. training dataloaders or custom operators if a non-`ort`
 	/// related operation fails.

@@ -482,6 +482,14 @@ impl AsPointer for IoBinding {
 
 impl Drop for IoBinding {
 	fn drop(&mut self) {
+		// bound inputs may still be being copied to their device asynchronously
+		if !self.ensure_inputs_synchronized() {
+			crate::warn!("failed to synchronize bound inputs before dropping the binding; their values will be leaked!");
+			for (_, input) in self.held_inputs.drain() {
+				mem::forget(input);
+			}
+		}
+
 		ortsys![unsafe ReleaseIoBinding(self.ptr_mut())];
 		crate::logging::drop!(IoBinding, self.ptr());
 	}

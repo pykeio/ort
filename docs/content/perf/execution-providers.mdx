@@ -28,7 +28,7 @@ Not all platforms support all execution providers, of course. This handy widget 
     See the widget above for the full list of EPs and their corresponding Cargo features.
 </Callout>
 
-In order to configure sessions to use certain execution providers, you must **register** them when creating an environment or session. You can do this via the [`SessionBuilder::with_execution_providers`](https://docs.rs/ort/latest/ort/session/builder/struct.SessionBuilder.html#method.with_execution_providers) method. For example, to register the CUDA execution provider for a session:
+In order to configure sessions to use execution providers, you must **register** them when creating an environment or session. You can do this via the [`SessionBuilder::with_execution_providers`](https://docs.rs/ort/latest/ort/session/builder/struct.SessionBuilder.html#method.with_execution_providers) or [`EnvironmentBuilder::with_execution_providers`](https://docs.rs/ort/latest/ort/environment/struct.EnvironmentBuilder.html#method.with_execution_providers) methods. For example, to register the CUDA execution provider for a session:
 
 ```rust filename="main.rs"
 use ort::{ep, session::Session};

@@ -15,6 +15,7 @@ pub const CXX_STDLIB: &[&str] = &[
 ];
 pub const CUDA_VERSION: &str = "ORT_CUDA_VERSION";
 pub const MIRROR: &str = "ORT_MIRROR";
+pub const CACHE_SIZE_LIMIT: &str = "ORT_CACHE_SIZE_LIMIT";
 
 pub fn get(var: &str) -> Option<String> {
 	println!("cargo:rerun-if-env-changed={var}");

@@ -37,14 +37,15 @@ pub mod logging;
 pub mod memory;
 pub mod operator;
 pub mod session;
-#[cfg(feature = "training")]
-#[cfg_attr(docsrs, doc(cfg(feature = "training")))]
+#[cfg(all(feature = "training", not(all(target_family = "wasm", target_os = "unknown"))))]
+#[cfg_attr(docsrs, doc(cfg(all(feature = "training", not(all(target_family = "wasm", target_os = "unknown"))))))]
 pub mod training;
 pub mod util;
 pub mod value;
 #[doc(hidden)]
 pub mod api {
-	#[cfg(feature = "training")]
+	pub use super::api as ort;
+	#[cfg(all(feature = "training", not(all(target_family = "wasm", target_os = "unknown"))))]
 	pub use super::training::training_api as training;
 	pub use super::{api as ort, compiler::compile_api as compile, editor::editor_api as editor};
 }

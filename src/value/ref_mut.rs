@@ -18,8 +18,8 @@ impl<'v, Type: ValueTypeMarker + ?Sized> ValueRefMut<'v, Type> {
 		ValueRefMut { inner, lifetime: PhantomData }
 	}
 
-	/// Attempts to downcast a temporary mutable dynamic value (like [`DynValue`] or [`DynTensor`]) to a more
-	/// strongly typed variant, like [`TensorRefMut<T>`].
+	/// Attempts to downcast a temporary mutable dynamic value (like [`DynValue`](crate::value::DynValue) or [`DynTensor`](crate::value::DynTensor)) to a more strongly typed
+	/// variant, like [`TensorRefMut<T>`](crate::value::TensorRefMut).
 	#[inline]
 	pub fn downcast<OtherType: ValueTypeMarker + DowncastableTarget + ?Sized>(self) -> Result<ValueRefMut<'v, OtherType>> {
 		let dt = self.dtype();

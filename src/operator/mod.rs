@@ -64,15 +64,14 @@ pub trait Operator: Send + Sync {
 	}
 
 	/// Returns the internal name of the execution provider this operator runs on, e.g. `"CUDAExecutionProvider"` (see
-	/// [`ExecutionProvider::name`](crate::ep::ExecutionProvider::name)).
+	/// [`ExecutionProvider::NAME`](crate::ep::ExecutionProvider::NAME)).
 	///
 	/// If the returned type is not `None`, and the execution provider used by the session matches this operator's
 	/// EP type, the value will not be copied to the CPU and you may use functions like [`Tensor::data_ptr`] to
-	/// access the underlying device memory, and [`KernelContext::compute_stream`] to access the GPU compute
+	/// access the underlying device memory, and [`ComputeContext::stream`] to access the GPU compute
 	/// stream.
 	///
 	/// [`Tensor::data_ptr`]: crate::value::Tensor::data_ptr
-	/// [`KernelContext::compute_stream`]: crate::operator::KernelContext::compute_stream
 	fn execution_provider_type(&self) -> Option<&str> {
 		None
 	}

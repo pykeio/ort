@@ -23,7 +23,7 @@ use crate::{
 	memory::Allocator,
 	ortsys,
 	session::{InMemorySession, Outlet, Session, SharedSessionInner, io},
-	util::run_on_drop
+	util::{Mutex, MutexGuard, run_on_drop}
 };
 
 const MODEL_BYTES_BORROWING_KEYS: [&str; 2] = ["session.use_ort_model_bytes_directly", "session.use_ort_model_bytes_for_initializers"];
@@ -49,6 +49,7 @@ impl SessionBuilder {
 	fn commit_from_file_inner(&mut self, model_path: &<OsCharArray as core::ops::Deref>::Target) -> Result<Session> {
 		self.pre_commit()?;
 
+		let _guard = self.lock_operator_registration();
 		let session_ptr = if let Some(prepacked_weights) = self.prepacked_weights.as_ref() {
 			let mut session_ptr = ptr::null_mut();
 			ortsys![unsafe CreateSessionWithPrepackedWeightsContainer(self.environment.ptr(), model_path.as_ptr(), self.ptr(), prepacked_weights.ptr().cast_mut(), &mut session_ptr)?; nonNull(session_ptr)];
@@ -58,6 +59,7 @@ impl SessionBuilder {
 			ortsys![unsafe CreateSession(self.environment.ptr(), model_path.as_ptr(), self.ptr(), &mut session_ptr)?; nonNull(session_ptr)];
 			session_ptr
 		};
+		drop(_guard);
 
 		self.commit_finalize(session_ptr, true)
 	}
@@ -95,6 +97,7 @@ impl SessionBuilder {
 
 		let model_data = model_bytes.as_ptr().cast::<c_void>();
 		let model_data_length = model_bytes.len();
+		let _guard = self.lock_operator_registration();
 		let session_ptr = if let Some(prepacked_weights) = self.prepacked_weights.as_ref() {
 			let mut session_ptr = ptr::null_mut();
 			ortsys![
@@ -110,6 +113,7 @@ impl SessionBuilder {
 			];
 			session_ptr
 		};
+		drop(_guard);
 
 		self.commit_finalize(session_ptr, true)
 	}
@@ -153,6 +157,17 @@ impl SessionBuilder {
 			self.add_config_entry(key, "0")?;
 		}
 		Ok(())
+	}
+
+	/// Custom operator registration mutates a process-wide map (for whatever reason) without any synchronization, so we
+	/// have to do that synchronization ourselves. This needs to be held while doing anything like creating a session
+	pub(crate) fn lock_operator_registration(&self) -> Option<MutexGuard<'static, ()>> {
+		static OPERATOR_REGISTRATION: Mutex<()> = Mutex::new(());
+		if !self.operator_domains.is_empty() || self.has_operator_libraries {
+			Some(OPERATOR_REGISTRATION.lock())
+		} else {
+			None
+		}
 	}
 
 	pub(crate) fn pre_commit(&mut self) -> Result<()> {
@@ -250,6 +265,7 @@ impl SessionBuilder {
 		let mut session_ptr: *mut ort_sys::OrtSession = ptr::null_mut();
 		let model_path = crate::util::path_to_os_char(model_filepath);
 
+		let _guard = self.lock_operator_registration();
 		ortsys![@editor:
 			unsafe CreateModelEditorSession(
 				self.environment.ptr(),
@@ -259,6 +275,7 @@ impl SessionBuilder {
 			)?;
 			nonNull(session_ptr)
 		];
+		drop(_guard);
 
 		EditableSession::new(session_ptr, self)
 	}
@@ -268,6 +285,7 @@ impl SessionBuilder {
 
 		let mut session_ptr: *mut ort_sys::OrtSession = ptr::null_mut();
 
+		let _guard = self.lock_operator_registration();
 		ortsys![@editor:
 			unsafe CreateModelEditorSessionFromArray(
 				self.environment.ptr(),
@@ -278,6 +296,7 @@ impl SessionBuilder {
 			)?;
 			nonNull(session_ptr)
 		];
+		drop(_guard);
 
 		EditableSession::new(session_ptr, self)
 	}

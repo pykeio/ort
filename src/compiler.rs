@@ -173,6 +173,7 @@ impl<'i> ModelCompiler<'i> {
 				model_path.as_ptr()
 			)?
 		];
+		let _guard = self.session_options.lock_operator_registration();
 		ortsys![@compile: unsafe CompileModel(self.session_options.environment.ptr(), self.ptr.as_ptr())?];
 		Ok(())
 	}
@@ -189,6 +190,7 @@ impl<'i> ModelCompiler<'i> {
 				&mut size
 			)?
 		];
+		let _guard = self.session_options.lock_operator_registration();
 		ortsys![@compile: unsafe CompileModel(self.session_options.environment.ptr(), self.ptr.as_ptr())?; nonNull(ptr)];
 		crate::logging::create!(CompiledModel, ptr);
 		Ok(CompiledModel { ptr, size, allocator })

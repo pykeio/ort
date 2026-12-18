@@ -316,6 +316,7 @@ impl Model {
 		self.ensure_has_graph()?;
 
 		let mut session_ptr = ptr::null_mut();
+		let _guard = options.lock_operator_registration();
 		ortsys![@editor:
 			unsafe CreateSessionFromModel(
 				options.environment.ptr(),
@@ -325,6 +326,7 @@ impl Model {
 			)?;
 			nonNull(session_ptr)
 		];
+		drop(_guard);
 		options.commit_finalize(session_ptr, true)
 	}
 }

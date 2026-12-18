@@ -5,46 +5,50 @@ use core::{
 	panic::AssertUnwindSafe,
 	pin::Pin,
 	ptr::NonNull,
+	sync::atomic::{AtomicU8, Ordering},
 	task::{Context, Poll, Waker}
 };
-use std::sync::Condvar;
+use std::sync::{Condvar, Mutex};
 
 use smallvec::SmallVec;
 
 use crate::{
-	Error, ErrorCode,
+	AsPointer, Error, ErrorCode,
 	error::Result,
-	session::{SessionOutputs, SharedSessionInner, UntypedRunOptions, run::OutputAliasGuard},
-	util::{Mutex, STACK_SESSION_INPUTS, STACK_SESSION_OUTPUTS, catch_unwind, run_on_drop},
+	ortsys,
+	session::{SessionOutputs, SharedSessionInner, UntypedRunOptions, run::OutputAliasGuard, run_queue::DeferredStart},
+	util::{STACK_SESSION_INPUTS, STACK_SESSION_OUTPUTS, catch_unwind, run_on_drop},
 	value::{DynValue, ValueInner}
 };
 
+const RUN_QUEUED: u8 = 0;
+const RUN_STARTED: u8 = 1;
+const RUN_CANCELLED: u8 = 2;
+
 #[derive(Debug, Default)]
-pub(crate) struct AsyncRunGate {
-	running: std::sync::Mutex<bool>,
-	finished: Condvar
+pub(crate) struct AsyncRunTracker {
+	running: Mutex<usize>,
+	idle: Condvar
 }
 
-impl AsyncRunGate {
-	fn wait_idle(&self) -> std::sync::MutexGuard<'_, bool> {
+impl AsyncRunTracker {
+	fn begin(&self) {
+		*self.running.lock().unwrap_or_else(|e| e.into_inner()) += 1;
+	}
+
+	fn end(&self) {
 		let mut running = self.running.lock().unwrap_or_else(|e| e.into_inner());
-		while *running {
-			running = self.finished.wait(running).unwrap_or_else(|e| e.into_inner());
+		*running -= 1;
+		if *running == 0 {
+			self.idle.notify_all();
 		}
-		running
 	}
 
-	pub(crate) fn wait(&self) {
-		drop(self.wait_idle());
-	}
-
-	pub(crate) fn begin(&self) {
-		*self.wait_idle() = true;
-	}
-
-	pub(crate) fn end(&self) {
-		*self.running.lock().unwrap_or_else(|e| e.into_inner()) = false;
-		self.finished.notify_all();
+	pub(crate) fn wait_for_idle(&self) {
+		let mut running = self.running.lock().unwrap_or_else(|e| e.into_inner());
+		while *running > 0 {
+			running = self.idle.wait(running).unwrap_or_else(|e| e.into_inner());
+		}
 	}
 }
 
@@ -57,20 +61,41 @@ pub(crate) struct InferenceFutInner<'r> {
 	// The value and waker share one lock so the callback can't complete between `poll` checking the value and storing
 	// its waker.
 	state: Mutex<InferenceFutState<'r>>,
-	run_options: Arc<UntypedRunOptions>
+	run_options: Arc<UntypedRunOptions>,
+	status: AtomicU8
 }
 
 impl<'r> InferenceFutInner<'r> {
 	pub(crate) fn new(run_options: Arc<UntypedRunOptions>) -> Self {
 		InferenceFutInner {
 			state: Mutex::new(InferenceFutState { value: None, waker: None }),
-			run_options
+			run_options,
+			status: AtomicU8::new(RUN_QUEUED)
 		}
+	}
+
+	/// Marks the run as started, unless it was cancelled while it was queued; returns whether it should start
+	fn try_start(&self) -> bool {
+		self.status
+			.compare_exchange(RUN_QUEUED, RUN_STARTED, Ordering::AcqRel, Ordering::Acquire)
+			.is_ok()
+	}
+
+	/// Cancels the run if it hasn't started yet, returns whether it was cancelled
+	fn cancel_if_queued(&self) -> bool {
+		self.status
+			.compare_exchange(RUN_QUEUED, RUN_CANCELLED, Ordering::AcqRel, Ordering::Acquire)
+			.is_ok()
+	}
+
+	pub(crate) fn start_now(&self) {
+		let started = self.try_start();
+		debug_assert!(started, "a run that was never queued couldnt have been cancelled");
 	}
 
 	pub(crate) fn complete(&self, value: Result<SessionOutputs<'r>>) {
 		let waker = {
-			let mut state = self.state.lock();
+			let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
 			state.value = Some(value);
 			state.waker.take()
 		};
@@ -102,7 +127,7 @@ impl<'r> Future for InferenceFut<'r> {
 	fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
 		let this = Pin::into_inner(self);
 
-		let mut state = this.inner.state.lock();
+		let mut state = this.inner.state.lock().unwrap_or_else(|e| e.into_inner());
 		if let Some(v) = state.value.take() {
 			this.did_receive = true;
 			return Poll::Ready(v);
@@ -116,8 +141,11 @@ impl<'r> Future for InferenceFut<'r> {
 impl Drop for InferenceFut<'_> {
 	fn drop(&mut self) {
 		if !self.did_receive {
-			let _ = self.inner.run_options.terminate();
-			self.inner.state.lock().waker = None;
+			if !self.inner.cancel_if_queued() {
+				let _ = self.inner.run_options.terminate();
+			}
+
+			self.inner.state.lock().unwrap_or_else(|e| e.into_inner()).waker = None;
 		}
 	}
 }
@@ -129,6 +157,7 @@ pub(crate) struct AsyncInferenceContext<'r> {
 	pub(crate) input_name_ptrs: SmallVec<[*const c_char; STACK_SESSION_INPUTS]>,
 	pub(crate) output_name_ptrs: SmallVec<[*const c_char; STACK_SESSION_OUTPUTS]>,
 	pub(crate) session_inner: Arc<SharedSessionInner>,
+	pub(crate) holds_run_queue: bool,
 	pub(crate) output_names: SmallVec<[&'r str; STACK_SESSION_OUTPUTS]>,
 	pub(crate) output_value_ptrs: SmallVec<[*mut ort_sys::OrtValue; STACK_SESSION_OUTPUTS]>,
 	/// Preallocated outputs, which already own their `OrtValue`s.
@@ -144,11 +173,82 @@ impl AsyncInferenceContext<'_> {
 	}
 }
 
+unsafe fn free_context(ctx: NonNull<AsyncInferenceContext<'_>>) {
+	let ctx = unsafe { Box::from_raw(ctx.as_ptr()) };
+	crate::logging::drop!(AsyncInferenceContext, &*ctx);
+	ctx.free_name_ptrs();
+}
+
+/// Caller must hold a run queue guard (which will be released  by `async_callback` if the run starts, or is handed back
+/// if cancelled)
+pub(crate) unsafe fn launch(ctx: NonNull<AsyncInferenceContext<'_>>) -> Result<()> {
+	let session_inner = Arc::clone(&unsafe { ctx.as_ref() }.session_inner);
+	session_inner.async_runs.begin();
+	let res = {
+		let ctx = unsafe { &mut *ctx.as_ptr() };
+		ortsys![@ort:
+			unsafe RunAsync(
+				ctx.session_inner.ptr().cast_mut(),
+				ctx.inner.run_options.ptr.as_ptr(),
+				ctx.input_name_ptrs.as_ptr(),
+				ctx.input_ort_values.as_ptr(),
+				ctx.input_ort_values.len(),
+				ctx.output_name_ptrs.as_ptr(),
+				ctx.output_name_ptrs.len(),
+				ctx.output_value_ptrs.as_mut_ptr(),
+				Some(async_callback),
+				ctx as *mut AsyncInferenceContext<'_> as *mut ort_sys::c_void
+			) as Result
+		]
+	};
+	if res.is_err() {
+		unsafe { free_context(ctx) };
+		session_inner.async_runs.end();
+	}
+	res
+}
+
+struct QueuedRun(NonNull<AsyncInferenceContext<'static>>);
+unsafe impl Send for QueuedRun {}
+
+impl QueuedRun {
+	fn into_ptr(self) -> NonNull<AsyncInferenceContext<'static>> {
+		self.0
+	}
+}
+
+pub(crate) unsafe fn defer(ctx: NonNull<AsyncInferenceContext<'_>>) -> DeferredStart {
+	let run = QueuedRun(ctx.cast());
+	Box::new(move || {
+		let ctx = run.into_ptr();
+		let inner = Arc::clone(&unsafe { ctx.as_ref() }.inner);
+		if !inner.try_start() {
+			// future dropped
+			unsafe { free_context(ctx) };
+			return false;
+		}
+
+		match unsafe { launch(ctx) } {
+			Ok(()) => true,
+			Err(e) => {
+				inner.complete(Err(e));
+				false
+			}
+		}
+	})
+}
+
 pub(crate) extern "C" fn async_callback(user_data: *mut c_void, _: *mut *mut ort_sys::OrtValue, _: usize, status: ort_sys::OrtStatusPtr) {
 	let ctx = unsafe { Box::from_raw(user_data.cast::<AsyncInferenceContext<'_>>()) };
 
 	let session_inner = Arc::clone(&ctx.session_inner);
-	let _gate = run_on_drop(move || session_inner.async_gate.end());
+	let holds_run_queue = ctx.holds_run_queue;
+	let _release = run_on_drop(move || {
+		session_inner.async_runs.end();
+		if holds_run_queue {
+			session_inner.run_queue.release();
+		}
+	});
 
 	// ctx needs to be dropped before gate since it holds the output values. we cant define gate before ctx for obvious
 	// reasons, and we partially move out of ctx so we cant explicitly drop(ctx). best we can do then is move the
@@ -210,24 +310,25 @@ fn async_callback_inner(ctx: Box<AsyncInferenceContext<'_>>, user_data: *mut c_v
 mod tests {
 	use alloc::sync::Arc;
 	use core::{
-		mem,
+		mem::{self, forget},
 		sync::atomic::{AtomicUsize, Ordering},
 		time::Duration
 	};
-	use std::thread;
+	use std::{thread, time::Instant};
 
 	use crate::{
 		Error, Result,
 		memory::Allocator,
 		operator::{BoxedKernel, ComputeContext, KernelContext, Operator, OperatorDomain, OperatorInput, OperatorOutput},
-		session::{RunOptions, Session},
+		session::{RunOptions, Session, WorkloadType},
 		value::{Tensor, TensorElementType}
 	};
 
 	#[derive(Default)]
 	struct Activity {
 		active: AtomicUsize,
-		max_active: AtomicUsize
+		max_active: AtomicUsize,
+		calls: AtomicUsize
 	}
 
 	struct SlowOp {
@@ -255,6 +356,7 @@ mod tests {
 		fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
 			let activity = Arc::clone(&self.activity);
 			Ok(Box::new(move |ctx: &ComputeContext| {
+				activity.calls.fetch_add(1, Ordering::SeqCst);
 				let active = activity.active.fetch_add(1, Ordering::SeqCst) + 1;
 				activity.max_active.fetch_max(active, Ordering::SeqCst);
 				thread::sleep(Duration::from_millis(100));
@@ -268,24 +370,32 @@ mod tests {
 		}
 	}
 
-	#[test]
-	fn test_abandoned_async_run_does_not_overlap() -> Result<()> {
-		let activity = Arc::new(Activity::default());
+	fn slow_session(activity: &Arc<Activity>, exclusive: bool) -> Result<Session> {
 		let slow_op = |name, inputs, output_type| SlowOp {
 			name,
 			inputs,
 			output_type,
-			activity: Arc::clone(&activity)
+			activity: Arc::clone(activity)
 		};
-		let mut session = Session::builder()?
-			.with_intra_threads(2)?
-			.with_operators(
-				OperatorDomain::new("test.customop")?
-					.add(slow_op("CustomOpOne", 2, TensorElementType::Float32))?
-					.add(slow_op("CustomOpTwo", 1, TensorElementType::Int32))?
-			)?
-			.commit_from_file("tests/data/custom_op_test.onnx")?;
-		let input = || Tensor::<f32>::new(&Allocator::default(), [3_usize, 5]);
+		let mut builder = Session::builder()?.with_intra_threads(2)?.with_operators(
+			OperatorDomain::new("test.customop")?
+				.add(slow_op("CustomOpOne", 2, TensorElementType::Float32))?
+				.add(slow_op("CustomOpTwo", 1, TensorElementType::Int32))?
+		)?;
+		if exclusive {
+			builder.record_execution_provider(false);
+		}
+		builder.commit_from_file("tests/data/custom_op_test.onnx")
+	}
+
+	fn input() -> Result<Tensor<f32>> {
+		Tensor::<f32>::new(&Allocator::default(), [3_usize, 5])
+	}
+
+	#[test]
+	fn test_abandoned_async_run_does_not_overlap() -> Result<()> {
+		let activity = Arc::new(Activity::default());
+		let session = slow_session(&activity, true)?;
 
 		for forget in [false, true] {
 			let options = RunOptions::new()?;
@@ -301,6 +411,92 @@ mod tests {
 			assert_eq!(activity.max_active.load(Ordering::SeqCst), 1);
 		}
 
+		Ok(())
+	}
+
+	#[test]
+	fn test_queued_async_run_does_not_block() -> Result<()> {
+		let activity = Arc::new(Activity::default());
+		let session = slow_session(&activity, true)?;
+		let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("");
+
+		let options = RunOptions::new()?;
+		forget(session.run_async(crate::inputs![input()?, input()?], &options)?);
+		thread::sleep(Duration::from_millis(20));
+
+		let options = RunOptions::new()?;
+		let start = Instant::now();
+		let fut = session.run_async(crate::inputs![input()?, input()?], &options)?;
+		assert!(start.elapsed() < Duration::from_millis(100), "run_async blocked for {:?}", start.elapsed());
+
+		let outputs = rt.block_on(fut)?;
+		assert_eq!(outputs.len(), 1);
+		assert_eq!(activity.calls.load(Ordering::SeqCst), 4);
+		assert_eq!(activity.max_active.load(Ordering::SeqCst), 1);
+
+		Ok(())
+	}
+
+	#[test]
+	fn test_async_run_cancel_on_drop() -> Result<()> {
+		let activity = Arc::new(Activity::default());
+		let session = slow_session(&activity, true)?;
+
+		let options = RunOptions::new()?;
+		forget(session.run_async(crate::inputs![input()?, input()?], &options)?);
+		thread::sleep(Duration::from_millis(20));
+
+		let queued_options = RunOptions::new()?;
+		drop(session.run_async(crate::inputs![input()?, input()?], &queued_options)?);
+
+		session.run(crate::inputs![input()?, input()?])?;
+		assert_eq!(activity.calls.load(Ordering::SeqCst), 4, "run shouldnt have started");
+		assert_eq!(activity.max_active.load(Ordering::SeqCst), 1);
+
+		session.run_with_options(crate::inputs![input()?, input()?], &queued_options)?;
+		assert_eq!(activity.calls.load(Ordering::SeqCst), 6);
+
+		Ok(())
+	}
+
+	#[test]
+	fn test_concurrent_runs() -> Result<()> {
+		for exclusive in [false, true] {
+			let activity = Arc::new(Activity::default());
+			let session = slow_session(&activity, exclusive)?;
+			assert_eq!(session.inner.exclusive_runs, exclusive);
+
+			thread::scope(|s| -> Result<()> {
+				let runs: Vec<_> = (0..3)
+					.map(|_| s.spawn(|| -> Result<usize> { Ok(session.run(crate::inputs![input()?, input()?])?.len()) }))
+					.collect();
+				for run in runs {
+					assert_eq!(run.join().expect("run panicked")?, 1);
+				}
+				Ok(())
+			})?;
+
+			assert_eq!(activity.calls.load(Ordering::SeqCst), 6);
+			let max_active = activity.max_active.load(Ordering::SeqCst);
+			if exclusive {
+				assert_eq!(max_active, 1);
+			} else {
+				assert!(max_active > 1);
+			}
+		}
+		Ok(())
+	}
+
+	#[test]
+	fn test_mut_methods_wait() -> Result<()> {
+		let activity = Arc::new(Activity::default());
+		let mut session = slow_session(&activity, false)?;
+		let options = RunOptions::new()?;
+		mem::forget(session.run_async(crate::inputs![input()?, input()?], &options)?);
+		thread::sleep(Duration::from_millis(20));
+		session.set_workload_type(WorkloadType::Efficient)?;
+		assert_eq!(activity.calls.load(Ordering::SeqCst), 2);
+		assert_eq!(activity.active.load(Ordering::SeqCst), 0);
 		Ok(())
 	}
 }

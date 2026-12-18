@@ -36,7 +36,7 @@ use super::{ExecutionProviderOptions, SimpleExecutionProvider};
 /// ```no_run
 /// # use ort::{ep, session::Session, value::Tensor};
 /// # fn main() -> ort::Result<()> {
-/// let mut session = Session::builder()?
+/// let session = Session::builder()?
 /// 	// note: session must be initialized with `onnxruntime-extensions`
 /// 	.with_extensions()?
 /// 	.with_execution_providers([ep::Azure::default().build()])?

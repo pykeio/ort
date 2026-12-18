@@ -106,7 +106,7 @@ use wasm_bindgen::JsError;
 async fn init() -> Result<(), JsError> {
     unsafe { ort::set_api(ort_web::api(FEATURE_WEBGPU).await?) };
 
-    let mut session = Session::builder()?
+    let session = Session::builder()?
         .with_execution_providers([
             // only available with FEATURE_WEBGPU
             ep::WebGPU::default().build()

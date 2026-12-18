@@ -217,7 +217,7 @@ impl<'a> AsPointer for Logger<'a> {
 /// struct MyKernel;
 ///
 /// impl Kernel for MyKernel {
-/// 	fn compute(&mut self, ctx: &ComputeContext) -> ort::Result<()> {
+/// 	fn compute(&self, ctx: &ComputeContext) -> ort::Result<()> {
 /// 		let logger = ctx.logger()?;
 /// 		ort::log!(logger, Warning @ "something is off");
 ///

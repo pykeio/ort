@@ -43,6 +43,8 @@ impl ExecutionProvider for ArmNN {
 		super::define_ep_register!(
 			OrtSessionOptionsAppendExecutionProvider_ArmNN(options: *mut ort_sys::OrtSessionOptions, use_arena: ffi::c_int) -> ort_sys::OrtStatusPtr
 		);
-		unsafe { Error::result_from_status(OrtSessionOptionsAppendExecutionProvider_ArmNN(session_builder.ptr_mut(), self.use_arena.into())) }
+		unsafe { Error::result_from_status(OrtSessionOptionsAppendExecutionProvider_ArmNN(session_builder.ptr_mut(), self.use_arena.into())) }?;
+		session_builder.record_execution_provider(false); // TODO: assumption!
+		Ok(())
 	}
 }

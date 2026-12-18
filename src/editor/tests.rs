@@ -34,7 +34,7 @@ fn test_identity_graph() -> Result<()> {
 	let mut model = Model::new([Opset::new(ONNX_DOMAIN, 22)?])?;
 	model.set_graph(graph)?;
 
-	let mut session = model.into_session(&SessionBuilder::new()?)?;
+	let session = model.into_session(&SessionBuilder::new()?)?;
 	let output = session
 		.run(inputs![Tensor::<f32>::from_array((Shape::new([5]), vec![1.0f32; 5]))?])?
 		.remove("output")
@@ -78,7 +78,7 @@ fn test_mul_graph() -> Result<()> {
 	let mut model = Model::new([Opset::new(ONNX_DOMAIN, 22)?])?;
 	model.set_graph(graph)?;
 
-	let mut session = model.into_session(&SessionBuilder::new()?)?;
+	let session = model.into_session(&SessionBuilder::new()?)?;
 	let output = session
 		.run(inputs![Tensor::<f32>::from_array((Shape::new([5]), vec![2.0f32; 5]))?])?
 		.remove("output")
@@ -105,7 +105,7 @@ fn test_editable_session_allocator() -> Result<()> {
 	let editable = builder.edit_from_file("tests/data/upsample.onnx")?;
 	assert!(Allocator::new(&editable, memory_info()?).is_err());
 
-	let mut session = editable.into_session()?;
+	let session = editable.into_session()?;
 	assert_eq!(session.allocator().memory_info().allocator_type(), AllocatorType::Arena);
 	let allocator = Allocator::new(&session, memory_info()?)?;
 	let outputs = session.run(inputs![Tensor::<f32>::new(&allocator, [1_usize, 8, 8, 3])?])?;
@@ -147,7 +147,7 @@ fn test_edit_existing_model() -> Result<()> {
 	model.set_graph(negate_z_graph()?)?;
 	editable.apply_model(&model)?;
 
-	let mut session = editable.into_session()?;
+	let session = editable.into_session()?;
 	assert_eq!(session.outputs().iter().map(|o| o.name()).collect::<Vec<_>>(), ["y", "w"]);
 	let outputs = session.run(inputs![Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?])?;
 	assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
@@ -194,7 +194,7 @@ fn test_external_initializer() -> Result<()> {
 
 	let mut model = Model::new([Opset::new(ONNX_DOMAIN, 22)?])?;
 	model.set_graph(graph)?;
-	let mut session = model.into_session(&SessionBuilder::new()?)?;
+	let session = model.into_session(&SessionBuilder::new()?)?;
 	let outputs = session.run(inputs![Tensor::<f32>::from_array(([64_usize], vec![1.0; 64]))?])?;
 	let expected = (1..=64).map(|x| x as f32).collect::<Vec<_>>();
 	assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, expected);

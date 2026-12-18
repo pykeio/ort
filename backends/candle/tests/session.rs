@@ -65,7 +65,7 @@ fn test_io_info() -> ort::Result<()> {
 fn test_dyn_shape() -> ort::Result<()> {
 	init_env();
 
-	let mut session = Session::builder()?.commit_from_file(test_data("mul_add.onnx"))?;
+	let session = Session::builder()?.commit_from_file(test_data("mul_add.onnx"))?;
 
 	for batch in [1, 4] {
 		let input = ndarray::Array2::<f32>::from_shape_fn((batch, 3), |(i, j)| (i * 3 + j) as f32);
@@ -82,7 +82,7 @@ fn test_dyn_shape() -> ort::Result<()> {
 fn test_output_selector() -> ort::Result<()> {
 	init_env();
 
-	let mut session = Session::builder()?.commit_from_file(test_data("mul_add.onnx"))?;
+	let session = Session::builder()?.commit_from_file(test_data("mul_add.onnx"))?;
 
 	let options = RunOptions::new()?.with_outputs(OutputSelector::no_default().with("z"));
 	let outputs = session.run_with_options(ort::inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &options)?;
@@ -96,7 +96,7 @@ fn test_output_selector() -> ort::Result<()> {
 fn test_preallocated_outputs() -> ort::Result<()> {
 	init_env();
 
-	let mut session = Session::builder()?.commit_from_file(test_data("mul_add.onnx"))?;
+	let session = Session::builder()?.commit_from_file(test_data("mul_add.onnx"))?;
 
 	let options = RunOptions::new()?.with_outputs(OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [1_usize, 3])?));
 	let outputs = session.run_with_options(ort::inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &options)?;
@@ -121,7 +121,7 @@ fn test_preallocated_outputs() -> ort::Result<()> {
 fn test_io_binding() -> ort::Result<()> {
 	init_env();
 
-	let mut session = Session::builder()?.commit_from_file(test_data("mul_add.onnx"))?;
+	let session = Session::builder()?.commit_from_file(test_data("mul_add.onnx"))?;
 
 	let mut binding = session.create_binding()?;
 	binding.bind_input("x", Tensor::from_array(([2, 3], vec![1.0_f32, 2.0, 3.0, 4.0, 5.0, 6.0]))?)?;

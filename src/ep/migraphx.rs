@@ -206,6 +206,7 @@ impl ExecutionProvider for MIGraphX {
 			}
 		};
 		ortsys![unsafe SessionOptionsAppendExecutionProvider_MIGraphX(session_builder.ptr_mut(), &options)?];
+		session_builder.record_execution_provider(false);
 		Ok(())
 	}
 }

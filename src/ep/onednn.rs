@@ -35,7 +35,8 @@ impl ExecutionProvider for OneDNN {
 			CreateDnnlProviderOptions,
 			UpdateDnnlProviderOptions,
 			ReleaseDnnlProviderOptions,
-			SessionOptionsAppendExecutionProvider_Dnnl
+			SessionOptionsAppendExecutionProvider_Dnnl,
+			false // TODO: assumption!
 		)
 	}
 }

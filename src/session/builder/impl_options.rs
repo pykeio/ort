@@ -311,7 +311,7 @@ impl SessionBuilder {
 	/// # fn main() -> ort::Result<()> {
 	/// use std::sync::Arc;
 	///
-	/// let mut session = Session::builder()?
+	/// let session = Session::builder()?
 	/// 	.with_logger(Arc::new(
 	/// 		|level: ort::logging::LogLevel, category: &str, id: &str, code_location: &str, message: &str| {
 	/// 			// ...
@@ -364,7 +364,7 @@ impl SessionBuilder {
 	/// ```no_run
 	/// # use ort::session::{Session, builder::AutoDevicePolicy};
 	/// # fn main() -> ort::Result<()> {
-	/// let mut session = Session::builder()?
+	/// let session = Session::builder()?
 	/// 	// moar power!!1!
 	/// 	.with_auto_device(AutoDevicePolicy::MaxPerformance)?
 	/// 	.commit_from_file("tests/data/upsample.onnx")?;
@@ -372,6 +372,8 @@ impl SessionBuilder {
 	/// # }
 	/// ```
 	pub fn with_auto_device(mut self, policy: AutoDevicePolicy) -> BuilderResult {
+		// we have no idea what onnxruntime registers, so just play it safe
+		self.record_execution_provider(false);
 		match ortsys![@ort: unsafe SessionOptionsSetEpSelectionPolicy(self.ptr_mut(), policy.into()) as Result] {
 			Ok(()) => Ok(self),
 			Err(e) => Err(e.with_recover(self))
@@ -393,7 +395,7 @@ impl SessionBuilder {
 	/// 	("CPUExecutionProvider.use_arena".to_string(), "1".to_string()),
 	/// 	("XnnpackExecutionProvider.num_threads".to_string(), "4".to_string()),
 	/// ];
-	/// let mut session = Session::builder()?
+	/// let session = Session::builder()?
 	/// 	.with_devices(env.devices().filter(|dev| dev.hardware_device().ty() == DeviceType::CPU), Some(&options))?
 	/// 	.commit_from_file("tests/data/upsample.onnx")?;
 	/// # 	Ok(())
@@ -447,7 +449,10 @@ impl SessionBuilder {
 			}
 		}
 
-		for (_, group) in device_groups.iter() {
+		for (ep, group) in device_groups.iter() {
+			// TODO: expand this!
+			self.record_execution_provider(*ep == "CPUExecutionProvider");
+
 			let ptr = self.ptr_mut();
 			let env_ptr = self.environment.ptr().cast_mut();
 			if let Err(e) = with_cstr_ptr_array(&group.option_keys, &mut |option_keys| {

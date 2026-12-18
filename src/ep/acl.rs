@@ -41,6 +41,8 @@ impl ExecutionProvider for ACL {
 		super::define_ep_register!(
 			OrtSessionOptionsAppendExecutionProvider_ACL(options: *mut ort_sys::OrtSessionOptions, enable_fast_math: ffi::c_int) -> ort_sys::OrtStatusPtr
 		);
-		unsafe { Error::result_from_status(OrtSessionOptionsAppendExecutionProvider_ACL(session_builder.ptr_mut(), self.fast_math.into())) }
+		unsafe { Error::result_from_status(OrtSessionOptionsAppendExecutionProvider_ACL(session_builder.ptr_mut(), self.fast_math.into())) }?;
+		session_builder.record_execution_provider(true); // TODO: assumption!
+		Ok(())
 	}
 }

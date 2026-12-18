@@ -178,7 +178,8 @@ impl ExecutionProvider for CANN {
 			CreateCANNProviderOptions,
 			UpdateCANNProviderOptions,
 			ReleaseCANNProviderOptions,
-			SessionOptionsAppendExecutionProvider_CANN
+			SessionOptionsAppendExecutionProvider_CANN,
+			false // TODO: assumption!
 		)
 	}
 }

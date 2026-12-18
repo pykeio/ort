@@ -94,7 +94,7 @@ impl Operator for CustomOpTwo {
 fn test_custom_ops() -> Result<()> {
 	let logged_values = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
 	let model = std::fs::read("tests/data/custom_op_test.onnx").expect("");
-	let mut session = Session::builder()?
+	let session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(CustomOpOne)?.add(CustomOpTwo)?)?
 		.with_logger(Arc::new({
 			let logged_values = logged_values.clone();
@@ -219,8 +219,8 @@ impl Operator for AttrTesterString {
 }
 
 #[test]
-fn test_op_attrs() -> crate::Result<()> {
-	let mut session = Session::builder()?
+fn test_op_attrs() -> Result<()> {
+	let session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(AttrTesterIntFloat)?.add(AttrTesterString)?)?
 		.commit_from_file("tests/data/attr_tester.onnx")?;
 
@@ -267,7 +267,7 @@ struct CopyVariadic {
 }
 
 impl Kernel for CopyVariadic {
-	fn compute(&mut self, ctx: &ComputeContext) -> Result<()> {
+	fn compute(&self, ctx: &ComputeContext) -> Result<()> {
 		for i in self.start..ctx.num_inputs()? {
 			let input = ctx.input(i)?.ok_or_else(|| Error::new("missing input"))?;
 			let mut output = ctx
@@ -328,7 +328,7 @@ fn test_variadic_io() -> Result<()> {
 			.add(CopyTensorArrayCombined)?
 	);
 
-	let mut session = Session::builder()?
+	let session = Session::builder()?
 		.with_operators(Arc::clone(&ops))?
 		.commit_from_file("tests/data/copy_2_inputs_2_outputs.onnx")?;
 
@@ -339,7 +339,7 @@ fn test_variadic_io() -> Result<()> {
 	assert_eq!(values[0].try_extract_tensor::<f32>()?.1, input0.extract_tensor().1);
 	assert_eq!(values[1].try_extract_tensor::<f32>()?.1, input1.extract_tensor().1);
 
-	let mut session = Session::builder()?
+	let session = Session::builder()?
 		.with_operators(Arc::clone(&ops))?
 		.commit_from_file("tests/data/copy_3_inputs_3_outputs.onnx")?;
 
@@ -410,7 +410,7 @@ fn test_preallocated_output() -> Result<()> {
 	};
 
 	let seen = Arc::new(Mutex::new(Vec::new()));
-	let mut session = Session::builder()?
+	let session = Session::builder()?
 		.with_operators(
 			OperatorDomain::new("test.customop")?
 				.add(CustomOpOne)?
@@ -509,7 +509,7 @@ impl Operator for AddOne {
 #[test]
 fn test_inplace_operator_does_not_alias() -> Result<()> {
 	let (in_place, checks_passed) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
-	let mut session = Session::builder()?
+	let session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(AddOne {
 			in_place: Arc::clone(&in_place),
 			checks_passed: Arc::clone(&checks_passed)
@@ -566,7 +566,7 @@ impl Operator for IdentityAddOne {
 #[test]
 fn test_output_none_for_aliased_input() -> Result<()> {
 	let check_passed = Arc::new(AtomicBool::new(false));
-	let mut session = Session::builder()?
+	let session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(IdentityAddOne {
 			check_passed: Arc::clone(&check_passed)
 		})?)?
@@ -685,7 +685,7 @@ impl Operator for KernelInfoTester {
 #[test]
 fn test_kernel_context() -> Result<()> {
 	let record = Arc::new(Mutex::new(KernelInfoRecord::default()));
-	let mut session = Session::builder()?
+	let session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(KernelInfoTester(Arc::clone(&record)))?)?
 		.commit_from_file("tests/data/kernel_info_tester.onnx")?;
 
@@ -750,7 +750,7 @@ impl Operator for FailingOp {
 
 #[test]
 fn test_kernel_errors() -> Result<()> {
-	let mut session = Session::builder()?
+	let session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(FailingOp { fail_creation: false })?)?
 		.commit_from_file("tests/data/kernel_info_tester.onnx")?;
 	let x = Tensor::from_array(([4_usize], vec![1.0_f32; 4]))?;

@@ -67,6 +67,7 @@ pub struct SessionBuilder {
 	logger: Option<Arc<LoggerFunction>>,
 	no_global_thread_pool: bool,
 	no_env_eps: bool,
+	pub(crate) exclusive_runs: bool,
 	pub(crate) environment: Arc<Environment>
 }
 
@@ -90,6 +91,7 @@ impl Clone for SessionBuilder {
 			logger: self.logger.clone(),
 			no_global_thread_pool: self.no_global_thread_pool,
 			no_env_eps: self.no_env_eps,
+			exclusive_runs: self.exclusive_runs,
 			environment: self.environment.clone()
 		}
 	}
@@ -126,6 +128,7 @@ impl SessionBuilder {
 			logger: None,
 			no_global_thread_pool: false,
 			no_env_eps: false,
+			exclusive_runs: false,
 			environment
 		})
 	}
@@ -139,6 +142,10 @@ impl SessionBuilder {
 				Ok(())
 			})
 		})
+	}
+
+	pub(crate) fn record_execution_provider(&mut self, supports_concurrent_run: bool) {
+		self.exclusive_runs |= !supports_concurrent_run;
 	}
 
 	/// Creates a signaler that can be used from another thread to cancel any in-progress commits.

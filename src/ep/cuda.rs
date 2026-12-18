@@ -94,8 +94,14 @@ impl fmt::Display for ConvAlgorithmSearch {
 
 /// [CUDA execution provider](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html) for NVIDIA
 /// CUDA-enabled GPUs.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Clone)]
 pub struct CUDA(ExecutionProviderOptions);
+
+impl Default for CUDA {
+	fn default() -> Self {
+		Self(ExecutionProviderOptions::default()).with_unified_stream(true)
+	}
+}
 
 super::impl_ep!(arbitrary; CUDA);
 
@@ -231,6 +237,18 @@ impl CUDA {
 		/// ```
 		pub fn with_cuda_graph(mut self, enable: bool) -> Self = "enable_cuda_graph";
 
+		/// Put every run on one CUDA stream, rather than a new stream for each run. Without a unified stream, a CUDA
+		/// session can't be run from multiple threads at once. **Enabled by default.**
+		///
+		/// ```
+		/// # use ort::{ep, session::Session};
+		/// # fn main() -> ort::Result<()> {
+		/// let ep = ep::CUDA::default().with_unified_stream(false).build();
+		/// # Ok(())
+		/// # }
+		/// ```
+		pub fn with_unified_stream(mut self, enable: bool) -> Self = "use_ep_level_unified_stream";
+
 		/// Enable 'strict' mode for `SkipLayerNorm` nodes (created via fusion of `Add` & `LayerNorm` nodes).
 		///
 		/// `SkipLayerNorm`'s strict mode trades performance for accuracy. The default is `false` (strict mode disabled).
@@ -306,6 +324,16 @@ impl CUDA {
 		self
 	}
 
+	pub(crate) fn supports_concurrent_run(&self) -> bool {
+		let enabled = |key| matches!(self.0.get(key), Some(v) if v != "0");
+		(enabled("use_ep_level_unified_stream") || enabled("has_user_compute_stream"))
+			// CUDA graphs use cudaStreamCaptureModeGlobal and can only be single threaded anyways
+			&& !enabled("enable_cuda_graph")
+			// external allocator forces the EP to use the default stream
+			&& !enabled("gpu_external_alloc")
+			&& !enabled("gpu_external_free")
+	}
+
 	// https://github.com/microsoft/onnxruntime/blob/ffceed9d44f2f3efb9dd69fa75fea51163c91d91/onnxruntime/core/providers/cuda/cuda_execution_provider_info.h#L48
 	// https://github.com/microsoft/onnxruntime/blob/fe8a10caa40f64a8fbd144e7049cf5b14c65542d/onnxruntime/core/providers/cuda/cuda_execution_provider_info.cc#L17
 }
@@ -321,7 +349,8 @@ impl ExecutionProvider for CUDA {
 			CreateCUDAProviderOptions,
 			UpdateCUDAProviderOptions,
 			ReleaseCUDAProviderOptions,
-			SessionOptionsAppendExecutionProvider_CUDA_V2
+			SessionOptionsAppendExecutionProvider_CUDA_V2,
+			self.supports_concurrent_run()
 		)
 	}
 }

@@ -99,6 +99,8 @@ impl ExecutionProvider for TVM {
 		}
 
 		let options_string = CString::new(option_string.join(",")).expect("invalid option string");
-		unsafe { Error::result_from_status(OrtSessionOptionsAppendExecutionProvider_Tvm(session_builder.ptr_mut(), options_string.as_ptr())) }
+		unsafe { Error::result_from_status(OrtSessionOptionsAppendExecutionProvider_Tvm(session_builder.ptr_mut(), options_string.as_ptr())) }?;
+		session_builder.record_execution_provider(false);
+		Ok(())
 	}
 }

@@ -3,8 +3,7 @@
 //! ```
 //! # use ort::{session::Session, value::TensorRef};
 //! # fn main() -> ort::Result<()> {
-//! # let env = ort_test_util::test_env().clone();
-//! let mut session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+//! let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 //! let input = ndarray::Array4::<f32>::zeros((1, 64, 64, 3));
 //! let outputs = session.run(ort::inputs![TensorRef::from_array_view(&input)?])?;
 //! # 	Ok(())
@@ -36,7 +35,6 @@ use crate::{
 	value::{Outlet, ValueType}
 };
 
-#[cfg(feature = "api-20")]
 mod adapter;
 #[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
 mod r#async;
@@ -48,22 +46,20 @@ mod metadata;
 mod output;
 mod run;
 mod run_options;
-#[cfg(feature = "api-20")]
-#[cfg_attr(docsrs, doc(cfg(feature = "api-20")))]
-pub use self::adapter::Adapter;
 #[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
 pub use self::r#async::InferenceFut;
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 pub use self::io_binding::{BindableInput, BindableOutput, IoBinding};
 #[cfg(all(feature = "training", not(all(target_family = "wasm", target_os = "unknown"))))]
 pub(crate) use self::run::OutputAliasGuard;
-use self::{builder::SessionBuilder, run_options::UntypedRunOptions};
 pub use self::{
+	adapter::Adapter,
 	input::{SessionInputValue, SessionInputs},
 	metadata::ModelMetadata,
 	output::SessionOutputs,
 	run_options::{HasSelectedOutputs, NoSelectedOutputs, OutputSelector, RunOptions, SelectedOutputMarker}
 };
+use self::{builder::SessionBuilder, run_options::UntypedRunOptions};
 
 /// Holds onto an [`ort_sys::OrtSession`] pointer and its associated allocator.
 ///
@@ -81,7 +77,7 @@ pub struct SharedSessionInner {
 	/// Additional things we may need to hold onto for the duration of this session, like `OperatorDomain`s and
 	/// DLL handles for operator libraries.
 	_extras: SmallVec<[Arc<dyn Any>; 4]>,
-	_environment: Environment
+	_environment: Arc<Environment>
 }
 
 unsafe impl Send for SharedSessionInner {}
@@ -120,8 +116,7 @@ impl Drop for SharedSessionInner {
 /// ```
 /// # use ort::{session::Session, value::TensorRef};
 /// # fn main() -> ort::Result<()> {
-/// # let env = ort_test_util::test_env().clone();
-/// let mut session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+/// let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 /// let input = ndarray::Array4::<f32>::zeros((1, 64, 64, 3));
 /// let outputs = session.run(ort::inputs![TensorRef::from_array_view(&input)?])?;
 /// # 	Ok(())
@@ -168,8 +163,8 @@ impl Session {
 	}
 
 	/// Creates a new [`SessionBuilder`].
-	pub fn builder(environment: &Environment) -> Result<SessionBuilder> {
-		SessionBuilder::new(environment)
+	pub fn builder() -> Result<SessionBuilder> {
+		SessionBuilder::new()
 	}
 
 	/// Returns this session's [`Allocator`].
@@ -196,8 +191,7 @@ impl Session {
 	/// # use std::sync::Arc;
 	/// # use ort::{session::{RunOptions, Session}, value::{Value, ValueType, TensorRef, TensorElementType}};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
-	/// let session = Session::builder(&env)?.commit_from_file("tests/data/overridable_initializer.onnx")?;
+	/// let session = Session::builder()?.commit_from_file("tests/data/overridable_initializer.onnx")?;
 	///
 	/// let mut overridable_initializers = session.overridable_initializers();
 	/// assert_eq!(overridable_initializers.len(), 1);
@@ -243,7 +237,6 @@ impl Session {
 		Ok(out)
 	}
 
-	#[cfg(feature = "api-20")]
 	pub(crate) fn set_dynamic_option(&mut self, key: *const c_char, value: *const c_char) -> Result<()> {
 		self.inner.wait_for_async_run();
 
@@ -259,14 +252,11 @@ impl Session {
 	/// # use std::sync::Arc;
 	/// # use ort::{session::{RunOptions, Session}, value::{Value, ValueType, TensorRef, TensorElementType}};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
-	/// let session = Session::builder(&env)?.commit_from_file("tests/data/lora_model.onnx")?;
+	/// let session = Session::builder()?.commit_from_file("tests/data/lora_model.onnx")?;
 	/// assert_eq!(session.opset_for_domain(ort::editor::ONNX_DOMAIN), Some(21));
 	/// # 	Ok(())
 	/// # }
 	/// ```
-	#[cfg(feature = "api-22")]
-	#[cfg_attr(docsrs, doc(cfg(feature = "api-22")))]
 	pub fn opset_for_domain(&self, domain: impl AsRef<str>) -> Option<u32> {
 		with_cstr(domain.as_ref().as_bytes(), &|domain| {
 			let mut opset = 0;
@@ -347,8 +337,7 @@ mut_methods! {
 	/// # use std::sync::Arc;
 	/// # use ort::{session::{RunOptions, Session, WorkloadType}, value::{Value, ValueType, TensorRef, TensorElementType}};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
-	/// let mut session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+	/// let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// session.set_workload_type(WorkloadType::Efficient)?;
 	///
 	/// let input = ndarray::Array4::<f32>::zeros((1, 64, 64, 3));
@@ -356,8 +345,6 @@ mut_methods! {
 	/// # 	Ok(())
 	/// # }
 	/// ```
-	#[cfg(feature = "api-20")]
-	#[cfg_attr(docsrs, doc(cfg(feature = "api-20")))]
 	pub fn set_workload_type(&mut self, workload_type: WorkloadType) -> Result<()> {
 		static KEY: &[u8] = b"ep.dynamic.workload_type\0";
 		match workload_type {
@@ -472,14 +459,14 @@ mod tests {
 	use std::{env, fs, path::PathBuf, process};
 
 	use super::Session;
-	use crate::{Result, test_util::test_env, value::Tensor};
+	use crate::{Result, value::Tensor};
 
 	#[test]
 	fn test_profiling() -> Result<()> {
 		let dir = env::temp_dir().join(format!("ort-session-profiling-{}", process::id()));
 		fs::create_dir_all(&dir).expect("failed to create profiling directory");
 
-		let mut session = Session::builder(test_env())?
+		let mut session = Session::builder()?
 			.with_profiling(dir.join("session"))?
 			.commit_from_file("tests/data/mul_add.onnx")?;
 		assert!(session.profiling_start_ns()? > 0);
@@ -496,17 +483,16 @@ mod tests {
 
 	#[test]
 	fn test_profiling_disabled() -> Result<()> {
-		let session = Session::builder(test_env())?.commit_from_file("tests/data/mul_add.onnx")?;
+		let session = Session::builder()?.commit_from_file("tests/data/mul_add.onnx")?;
 		assert_eq!(session.profiling_start_ns()?, 0);
 		Ok(())
 	}
 
 	#[test]
-	#[cfg(feature = "api-20")]
 	fn test_set_workload_type() -> Result<()> {
 		use super::WorkloadType;
 
-		let mut session = Session::builder(test_env())?.commit_from_file("tests/data/mul_add.onnx")?;
+		let mut session = Session::builder()?.commit_from_file("tests/data/mul_add.onnx")?;
 		session.set_workload_type(WorkloadType::Efficient)?;
 		session.set_workload_type(WorkloadType::default())?;
 		let outputs = session.run(crate::inputs![Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?])?;

@@ -103,8 +103,7 @@ impl SessionBuilder {
 	/// ```
 	/// # use ort::session::Session;
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
-	/// let session = Session::builder(&env)?
+	/// let session = Session::builder()?
 	/// 	.with_disabled_optimizers("ConstantFolding;GeluFusionL2")?
 	/// 	.commit_from_file("tests/data/upsample.onnx")?;
 	/// # Ok(())
@@ -175,8 +174,7 @@ impl SessionBuilder {
 	/// ```
 	/// # use ort::session::Session;
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
-	/// let session = Session::builder(&env)?
+	/// let session = Session::builder()?
 	/// 	.with_max_shape_override([("string_input", [16])])?
 	/// 	.commit_from_file("tests/data/vectorizer.onnx")?;
 	/// # Ok(())
@@ -208,8 +206,7 @@ impl SessionBuilder {
 	/// ```
 	/// # use ort::session::{Session, builder::GqaValueLayout};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
-	/// let session = Session::builder(&env)?
+	/// let session = Session::builder()?
 	/// 	.with_gqa_value_layout(GqaValueLayout::BNHS)?
 	/// 	.commit_from_file("tests/data/upsample.onnx")?;
 	/// # Ok(())
@@ -263,19 +260,19 @@ impl SessionBuilder {
 
 #[cfg(test)]
 mod tests {
-	use crate::{session::Session, test_util::test_env, value::Tensor};
+	use crate::{session::Session, value::Tensor};
 
 	#[test]
 	fn test_1_30_config_keys() -> crate::Result<()> {
 		let input = Tensor::<f32>::from_array(([1_usize, 64, 64, 3], vec![0.5_f32; 64 * 64 * 3]))?;
 		for enable in [false, true] {
-			let mut session = Session::builder(test_env())?
+			let mut session = Session::builder()?
 				.with_saved_runtime_optimizations(enable)?
 				.commit_from_file("tests/data/upsample.ort")?;
 			session.run(crate::inputs![&input])?;
 		}
 
-		let mut session = Session::builder(test_env())?
+		let mut session = Session::builder()?
 			.with_nchwc_pointwise_conv_max_input_channel_batch(256)?
 			.commit_from_file("tests/data/upsample.onnx")?;
 		session.run(crate::inputs![&input])?;

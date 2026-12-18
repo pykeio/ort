@@ -475,7 +475,6 @@ mod tests {
 	use crate::{
 		ErrorCode, Result,
 		memory::{AllocationDevice, Allocator, AllocatorType, MemoryInfo, MemoryType},
-		test_util::test_env,
 		util::catch_unwind,
 		value::{Map, Shape, Tensor, TensorRefMut}
 	};
@@ -535,7 +534,6 @@ mod tests {
 
 	#[test]
 	fn test_extract_non_tensor() -> Result<()> {
-		let _env = test_env();
 		let map = Map::<i64, f32>::new([(1, 1.0)])?.into_dyn();
 		let err = map.try_extract_tensor::<f32>().expect_err("a map isnt a tensor");
 		assert_eq!(err.code(), ErrorCode::InvalidArgument);

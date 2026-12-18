@@ -39,7 +39,7 @@ pub(crate) struct TrainingSessionInner {
 	ptr: NonNull<ort_sys::OrtTrainingSession>,
 	ckpt: Checkpoint,
 	_allocator: Allocator,
-	_environment: Environment,
+	_environment: Arc<Environment>,
 	// hold onto operators/logger/thread manager/etc
 	_extras: SmallVec<[Arc<dyn Any>; 4]>
 }

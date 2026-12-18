@@ -7,7 +7,6 @@ use crate::{
 	memory::MemoryInfo,
 	operator::{BoxedKernel, ComputeContext, Kernel, KernelContext, Operator, OperatorDomain, OperatorInput, OperatorOutput, ShapeInferenceContext},
 	session::Session,
-	test_util::test_env,
 	util::Mutex,
 	value::{Outlet, Tensor, TensorElementType, TensorRef, TensorValueType}
 };
@@ -95,7 +94,7 @@ impl Operator for CustomOpTwo {
 fn test_custom_ops() -> Result<()> {
 	let logged_values = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
 	let model = std::fs::read("tests/data/custom_op_test.onnx").expect("");
-	let mut session = Session::builder(test_env())?
+	let mut session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(CustomOpOne)?.add(CustomOpTwo)?)?
 		.with_logger(Arc::new({
 			let logged_values = logged_values.clone();
@@ -220,8 +219,8 @@ impl Operator for AttrTesterString {
 }
 
 #[test]
-fn test_op_attrs() -> Result<()> {
-	let mut session = Session::builder(test_env())?
+fn test_op_attrs() -> crate::Result<()> {
+	let mut session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(AttrTesterIntFloat)?.add(AttrTesterString)?)?
 		.commit_from_file("tests/data/attr_tester.onnx")?;
 
@@ -328,9 +327,8 @@ fn test_variadic_io() -> Result<()> {
 			.add(CopyTensorArrayAllVariadic)?
 			.add(CopyTensorArrayCombined)?
 	);
-	let env = test_env().clone();
 
-	let mut session = Session::builder(&env)?
+	let mut session = Session::builder()?
 		.with_operators(Arc::clone(&ops))?
 		.commit_from_file("tests/data/copy_2_inputs_2_outputs.onnx")?;
 
@@ -341,7 +339,7 @@ fn test_variadic_io() -> Result<()> {
 	assert_eq!(values[0].try_extract_tensor::<f32>()?.1, input0.extract_tensor().1);
 	assert_eq!(values[1].try_extract_tensor::<f32>()?.1, input1.extract_tensor().1);
 
-	let mut session = Session::builder(&env)?
+	let mut session = Session::builder()?
 		.with_operators(Arc::clone(&ops))?
 		.commit_from_file("tests/data/copy_3_inputs_3_outputs.onnx")?;
 
@@ -412,7 +410,7 @@ fn test_preallocated_output() -> Result<()> {
 	};
 
 	let seen = Arc::new(Mutex::new(Vec::new()));
-	let mut session = Session::builder(test_env())?
+	let mut session = Session::builder()?
 		.with_operators(
 			OperatorDomain::new("test.customop")?
 				.add(CustomOpOne)?
@@ -511,7 +509,7 @@ impl Operator for AddOne {
 #[test]
 fn test_inplace_operator_does_not_alias() -> Result<()> {
 	let (in_place, checks_passed) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
-	let mut session = Session::builder(test_env())?
+	let mut session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(AddOne {
 			in_place: Arc::clone(&in_place),
 			checks_passed: Arc::clone(&checks_passed)
@@ -568,7 +566,7 @@ impl Operator for IdentityAddOne {
 #[test]
 fn test_output_none_for_aliased_input() -> Result<()> {
 	let check_passed = Arc::new(AtomicBool::new(false));
-	let mut session = Session::builder(test_env())?
+	let mut session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(IdentityAddOne {
 			check_passed: Arc::clone(&check_passed)
 		})?)?
@@ -654,10 +652,7 @@ impl Operator for KernelInfoTester {
 		record.non_constant_x = ctx.constant_input::<TensorValueType<f32>>(0).is_err();
 		record.out_of_bounds = ctx.constant_input::<TensorValueType<f32>>(5).is_err();
 
-		#[cfg(feature = "api-18")]
-		{
-			record.allocator_cpu_accessible = ctx.allocator(crate::memory::MemoryType::Default)?.memory_info().is_cpu_accessible();
-		}
+		record.allocator_cpu_accessible = ctx.allocator(crate::memory::MemoryType::Default)?.memory_info().is_cpu_accessible();
 		record.logger_level = Some(ctx.logger()?.level());
 		drop(record);
 
@@ -690,7 +685,7 @@ impl Operator for KernelInfoTester {
 #[test]
 fn test_kernel_context() -> Result<()> {
 	let record = Arc::new(Mutex::new(KernelInfoRecord::default()));
-	let mut session = Session::builder(test_env())?
+	let mut session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(KernelInfoTester(Arc::clone(&record)))?)?
 		.commit_from_file("tests/data/kernel_info_tester.onnx")?;
 
@@ -715,7 +710,6 @@ fn test_kernel_context() -> Result<()> {
 	assert_eq!(record.constant_w, [1.0, 2.0, 3.0, 4.0]);
 	assert!(record.non_constant_x);
 	assert!(record.out_of_bounds);
-	#[cfg(feature = "api-18")]
 	assert!(record.allocator_cpu_accessible);
 	assert!(record.logger_level.is_some());
 	assert_eq!(record.num_inputs, 2);
@@ -756,14 +750,14 @@ impl Operator for FailingOp {
 
 #[test]
 fn test_kernel_errors() -> Result<()> {
-	let mut session = Session::builder(test_env())?
+	let mut session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(FailingOp { fail_creation: false })?)?
 		.commit_from_file("tests/data/kernel_info_tester.onnx")?;
 	let x = Tensor::from_array(([4_usize], vec![1.0_f32; 4]))?;
 	let err = session.run(crate::inputs![&x]).expect_err("kernel should have failed");
 	assert!(err.message().contains("$kernel failed$"), "unexpected error: {err}");
 
-	let err = Session::builder(test_env())?
+	let err = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(FailingOp { fail_creation: true })?)?
 		.commit_from_file("tests/data/kernel_info_tester.onnx")
 		.expect_err("kernel creation should have failed");

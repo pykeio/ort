@@ -39,8 +39,7 @@ pub enum DeviceFilter {
 /// ```no_run
 /// # use ort::{ep, session::Session};
 /// # fn main() -> ort::Result<()> {
-/// # let env = ort_test_util::test_env().clone();
-/// let session = Session::builder(&env)?
+/// let session = Session::builder()?
 /// 	.with_execution_providers([ep::DirectML::default().build()])?
 /// 	.with_dimension_override("batch", 1)?
 /// 	.with_dimension_override("seq_len", 512)?

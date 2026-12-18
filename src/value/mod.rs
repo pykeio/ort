@@ -188,7 +188,7 @@ impl Drop for ValueInner {
 /// ```
 /// # use ort::{session::Session, value::Tensor};
 /// # fn main() -> ort::Result<()> {
-/// # 	let mut upsample = Session::builder(ort_test_util::test_env())?.commit_from_file("tests/data/upsample.onnx")?;
+/// # 	let mut upsample = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 /// // Create a Tensor value from a raw data vector
 /// let value = Tensor::from_array(([1usize, 1, 1, 3], vec![1.0_f32, 2.0, 3.0].into_boxed_slice()))?;
 ///
@@ -496,7 +496,7 @@ mod tests {
 		DynMapValueType, DynSequenceValueType, DynTensorValueType, DynValue, DynValueTypeMarker, Map, MapValueType, Sequence, SequenceValueType, Shape,
 		SymbolicDimensions, Tensor, TensorElementType, TensorRef, TensorRefMut, TensorValueType, ValueType, format_value_type
 	};
-	use crate::{ErrorCode, Result, test_util::test_env};
+	use crate::{ErrorCode, Result};
 
 	#[test]
 	fn test_casting_tensor() -> Result<()> {
@@ -575,8 +575,6 @@ mod tests {
 
 	#[test]
 	fn test_downcast_mismatch() -> Result<()> {
-		let _env = test_env();
-
 		let typed = Tensor::from_array(([2_usize], vec![1_i32, 2]))?;
 
 		let err = typed
@@ -614,8 +612,6 @@ mod tests {
 
 	#[test]
 	fn test_map_extract() -> Result<()> {
-		let _env = test_env();
-
 		let mut map = Map::<i64, f32>::new([(1, 1.5), (2, 2.5)])?;
 		let mut pairs = map.extract_key_values();
 		pairs.sort_by_key(|(k, _)| *k);
@@ -652,8 +648,6 @@ mod tests {
 
 	#[test]
 	fn test_sequence_extract() -> Result<()> {
-		let _env = test_env();
-
 		let mut sequence = Sequence::new([Tensor::from_array(([1_usize], vec![1.0_f32]))?, Tensor::from_array(([2_usize], vec![2.0_f32, 3.0]))?])?;
 		assert_eq!(sequence.len(), 2);
 		assert!(sequence.get(2).is_none());

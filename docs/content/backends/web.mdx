@@ -13,7 +13,7 @@ Rather than trying to link ONNX Runtime into your Rust application, `ort-web` in
 - ✅ `ort::init`
 - 🔷 `ort::environment::EnvironmentBuilder`
     - `EnvironmentBuilder::with_telemetry` <sup>[*](#telemetry)</sup>
-    - `EnvironmentBuilder::build`
+    - `EnvironmentBuilder::commit`
 - ✅ `ort::memory::Allocator`
     - Only CPU allocations are supported.
 - ✅ `ort::memory::MemoryInfo`
@@ -165,9 +165,9 @@ use wasm_bindgen::JsError;
 async fn init() -> Result<(), JsError> {
     unsafe { ort::set_api(ort_web::api().await?) };
 
-    let env = ort::init()
+    ort::init()
         .with_telemetry(false)
-        .build()?;
+        .commit();
 
     // ...
 }

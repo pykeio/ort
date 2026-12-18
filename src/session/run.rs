@@ -109,8 +109,7 @@ super::mut_methods! {
 	/// # use std::sync::Arc;
 	/// # use ort::{session::{RunOptions, Session}, value::{Value, ValueType, TensorRef, TensorElementType}};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
-	/// let mut session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+	/// let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let input = ndarray::Array4::<f32>::zeros((1, 64, 64, 3));
 	/// let outputs = session.run(ort::inputs![TensorRef::from_array_view(&input)?])?;
 	/// # 	Ok(())
@@ -139,8 +138,7 @@ super::mut_methods! {
 	/// # use std::sync::Arc;
 	/// # use ort::{session::{Session, RunOptions}, value::{Value, ValueType, TensorRef, TensorElementType}};
 	/// # fn main() -> ort::Result<()> {
-	/// # 	let env = ort_test_util::test_env().clone();
-	/// # 	let mut session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+	/// # 	let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// # 	let input = Value::from_array(ndarray::Array4::<f32>::zeros((1, 64, 64, 3)))?;
 	/// let run_options = Arc::new(RunOptions::new()?);
 	///
@@ -204,8 +202,7 @@ super::mut_methods! {
 	/// # use std::sync::Arc;
 	/// # use ort::{session::{Session, RunOptions}, value::{Value, ValueType, Tensor, TensorElementType}};
 	/// # fn main() -> ort::Result<()> { tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
-	/// # let env = ort_test_util::test_env().clone();
-	/// let mut session = Session::builder(&env)?.with_intra_threads(2)?.commit_from_file("tests/data/upsample.onnx")?;
+	/// let mut session = Session::builder()?.with_intra_threads(2)?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let input = ndarray::Array4::<f32>::zeros((1, 64, 64, 3));
 	/// let options = RunOptions::new()?;
 	/// let outputs = session.run_async(ort::inputs![Tensor::from_array(input)?], &options)?.await?;
@@ -248,8 +245,7 @@ super::mut_methods! {
 	/// # use std::sync::Arc;
 	/// # use ort::{session::{Session, RunOptions}, value::{Value, ValueType, TensorRef, TensorElementType}};
 	/// # fn main() -> ort::Result<()> { tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
-	/// # let env = ort_test_util::test_env().clone();
-	/// let mut session = Session::builder(&env)?.with_intra_threads(2)?.commit_from_file("tests/data/upsample.onnx")?;
+	/// let mut session = Session::builder()?.with_intra_threads(2)?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let input = ndarray::Array4::<f32>::zeros((1, 64, 64, 3));
 	/// let options = RunOptions::new()?;
 	/// let outputs = session.run_async(ort::inputs![TensorRef::from_array_view(&input)?], &options)?.await?;
@@ -611,7 +607,6 @@ mod tests {
 		ErrorCode, Result,
 		memory::{AllocationDevice, Allocator, AllocatorType, MemoryInfo, MemoryType},
 		session::{OutputSelector, RunOptions, Session, SessionInputValue, SessionOutputs},
-		test_util::test_env,
 		value::{DynTensorValueType, DynValue, Sequence, SequenceValueType, Tensor, TensorRef, TensorValueType}
 	};
 
@@ -621,7 +616,7 @@ mod tests {
 
 	#[test]
 	fn test_passthrough_output_noalias() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(PASSTHROUGH_MODEL)?;
+		let mut session = Session::builder()?.commit_from_file(PASSTHROUGH_MODEL)?;
 
 		let data = vec![1.0_f32, 2.0, 3.0, 4.0];
 		let (mut x, y) = {
@@ -644,7 +639,7 @@ mod tests {
 
 	#[test]
 	fn test_duplicate_output_requested_once() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(PASSTHROUGH_MODEL)?;
+		let mut session = Session::builder()?.commit_from_file(PASSTHROUGH_MODEL)?;
 
 		// y is already selected by default
 		let options = RunOptions::new()?.with_outputs(OutputSelector::default().without("x").with("y"));
@@ -657,7 +652,7 @@ mod tests {
 
 	#[test]
 	fn test_preallocated_output_in_use() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(PASSTHROUGH_MODEL)?;
+		let mut session = Session::builder()?.commit_from_file(PASSTHROUGH_MODEL)?;
 		let input = |value: f32| Tensor::<f32>::from_array(([2_usize], vec![value; 2]));
 
 		let options = RunOptions::new()?.with_outputs(OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [2_usize])?));
@@ -691,7 +686,7 @@ mod tests {
 	#[test]
 	#[cfg(feature = "std")]
 	fn test_preallocated_output_after_abandoned_async_run() -> Result<()> {
-		let mut session = Session::builder(test_env())?.with_intra_threads(2)?.commit_from_file(PASSTHROUGH_MODEL)?;
+		let mut session = Session::builder()?.with_intra_threads(2)?.commit_from_file(PASSTHROUGH_MODEL)?;
 		let input = |value: f32| Tensor::<f32>::from_array(([2_usize], vec![value; 2]));
 
 		let options = RunOptions::new()?.with_outputs(OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [2_usize])?));
@@ -707,7 +702,7 @@ mod tests {
 
 	#[test]
 	fn test_bound_passthrough_output_noalias() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(PASSTHROUGH_MODEL)?;
+		let mut session = Session::builder()?.commit_from_file(PASSTHROUGH_MODEL)?;
 
 		let cpu = MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::Default)?;
 		let mut binding = session.create_binding()?;
@@ -730,7 +725,7 @@ mod tests {
 	#[test]
 	#[cfg(feature = "std")]
 	fn test_async_passthrough_output_noalias() -> Result<()> {
-		let mut session = Session::builder(test_env())?.with_intra_threads(2)?.commit_from_file(PASSTHROUGH_MODEL)?;
+		let mut session = Session::builder()?.with_intra_threads(2)?.commit_from_file(PASSTHROUGH_MODEL)?;
 
 		let input = Tensor::<f32>::from_array(([3_usize], vec![1.0, 2.0, 3.0]))?;
 		let input_ptr = input.extract_tensor().1.as_ptr();
@@ -759,7 +754,7 @@ mod tests {
 
 	#[test]
 	fn test_run_input_forms() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(MUL_ADD_MODEL)?;
+		let mut session = Session::builder()?.commit_from_file(MUL_ADD_MODEL)?;
 		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
 		let options = RunOptions::new()?;
 
@@ -780,7 +775,7 @@ mod tests {
 	#[test]
 	#[cfg(feature = "std")]
 	fn test_run_async_input_forms() -> Result<()> {
-		let mut session = Session::builder(test_env())?.with_intra_threads(2)?.commit_from_file(MUL_ADD_MODEL)?;
+		let mut session = Session::builder()?.with_intra_threads(2)?.commit_from_file(MUL_ADD_MODEL)?;
 		let x = || Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]));
 		let options = RunOptions::new()?;
 		let rt = tokio::runtime::Builder::new_current_thread()
@@ -805,7 +800,7 @@ mod tests {
 
 	#[test]
 	fn test_run_rejects_bad_inputs() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(MUL_ADD_MODEL)?;
+		let mut session = Session::builder()?.commit_from_file(MUL_ADD_MODEL)?;
 		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
 		let options = RunOptions::new()?;
 
@@ -836,7 +831,7 @@ mod tests {
 
 	#[test]
 	fn test_run_with_selected_outputs() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(MUL_ADD_MODEL)?;
+		let mut session = Session::builder()?.commit_from_file(MUL_ADD_MODEL)?;
 		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
 
 		let options = RunOptions::new()?.with_outputs(OutputSelector::no_default().with("z"));
@@ -859,7 +854,7 @@ mod tests {
 
 	#[test]
 	fn test_run_binding_with_options() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(MUL_ADD_MODEL)?;
+		let mut session = Session::builder()?.commit_from_file(MUL_ADD_MODEL)?;
 		let cpu = MemoryInfo::default();
 		let mut binding = session.create_binding()?;
 		binding.bind_input("x", Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?)?;
@@ -897,7 +892,7 @@ mod tests {
 
 	#[test]
 	fn test_sequence_passthrough_keepalive() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(SEQUENCE_PASSTHROUGH_MODEL)?;
+		let mut session = Session::builder()?.commit_from_file(SEQUENCE_PASSTHROUGH_MODEL)?;
 
 		let input = sequence_input()?;
 		let input_inner = Arc::downgrade(&input.inner);
@@ -929,9 +924,7 @@ mod tests {
 	#[test]
 	#[cfg(feature = "std")]
 	fn test_async_sequence_passthrough_keepalive() -> Result<()> {
-		let mut session = Session::builder(test_env())?
-			.with_intra_threads(2)?
-			.commit_from_file(SEQUENCE_PASSTHROUGH_MODEL)?;
+		let mut session = Session::builder()?.with_intra_threads(2)?.commit_from_file(SEQUENCE_PASSTHROUGH_MODEL)?;
 
 		let input = sequence_input()?;
 		let input_inner = Arc::downgrade(&input.inner);

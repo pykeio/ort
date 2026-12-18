@@ -221,7 +221,6 @@ mod tests {
 		memory::Allocator,
 		operator::{BoxedKernel, ComputeContext, KernelContext, Operator, OperatorDomain, OperatorInput, OperatorOutput},
 		session::{RunOptions, Session},
-		test_util::test_env,
 		value::{Tensor, TensorElementType}
 	};
 
@@ -278,7 +277,7 @@ mod tests {
 			output_type,
 			activity: Arc::clone(&activity)
 		};
-		let mut session = Session::builder(test_env())?
+		let mut session = Session::builder()?
 			.with_intra_threads(2)?
 			.with_operators(
 				OperatorDomain::new("test.customop")?

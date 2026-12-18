@@ -21,20 +21,11 @@ thread_local! {
 	static ENV: RefCell<Option<Environment>> = const { RefCell::new(None) };
 }
 
-async fn env() -> ort::Result<Environment> {
-	unsafe { ort::set_api(ort_web::api(ort_web::FEATURE_NONE).await.expect("failed to load runtime")) };
-	ENV.with_borrow_mut(|env| match env {
-		Some(env) => Ok(env.clone()),
-		None => {
-			let new = ort::init().with_telemetry(false).build()?;
-			*env = Some(new.clone());
-			Ok(new)
-		}
-	})
-}
-
 async fn mul_add_session() -> ort::Result<Session> {
-	Session::builder(&env().await?)?.commit_from_memory(MODEL_MUL_ADD).await
+	unsafe { ort::set_api(ort_web::api(ort_web::FEATURE_NONE).await.expect("failed to load runtime")) };
+	ort::init().with_telemetry(false).commit();
+
+	Session::builder()?.commit_from_memory(MODEL_MUL_ADD).await
 }
 
 #[wasm_bindgen_test]
@@ -185,8 +176,7 @@ async fn test_run_options() -> ort::Result<()> {
 
 #[wasm_bindgen_test]
 async fn test_session_options() -> ort::Result<()> {
-	let env = env().await?;
-	let mut session = Session::builder(&env)?
+	let mut session = Session::builder()?
 		.with_optimization_level(GraphOptimizationLevel::Disable)?
 		.with_intra_threads(1)?
 		.with_dimension_override("batch", 2)?
@@ -204,8 +194,7 @@ async fn test_session_options() -> ort::Result<()> {
 
 #[wasm_bindgen_test]
 async fn test_exotic_dtypes() -> ort::Result<()> {
-	let env = env().await?;
-	let mut session = Session::builder(&env)?.commit_from_memory(MODEL_OVERRIDABLE_INITIALIZER).await?;
+	let mut session = Session::builder()?.commit_from_memory(MODEL_OVERRIDABLE_INITIALIZER).await?;
 
 	let options = RunOptions::new()?;
 	let outputs = session
@@ -225,7 +214,7 @@ async fn test_exotic_dtypes() -> ort::Result<()> {
 
 #[wasm_bindgen_test]
 async fn test_tensors() -> ort::Result<()> {
-	let _env = env().await?;
+	let _session = mul_add_session().await?; // ensure env is alive
 
 	let mut tensor = Tensor::<f32>::new(&Allocator::default(), [2_usize, 3])?;
 	assert_eq!(tensor.extract_tensor().1, [0.0; 6]);

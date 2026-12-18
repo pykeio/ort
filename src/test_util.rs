@@ -1,16 +1,11 @@
 use core::fmt::Write;
-use std::{path::PathBuf, sync::OnceLock};
+use std::path::PathBuf;
 
-use ort::{Error, environment::Environment};
+use ort::Error;
 use ureq::{
 	config::Config,
 	tls::{RootCerts, TlsConfig, TlsProvider}
 };
-
-pub fn test_env() -> &'static Environment {
-	static TEST_ENV: OnceLock<Environment> = OnceLock::new();
-	TEST_ENV.get_or_init(|| ort::init().build().expect("failed to create test environment"))
-}
 
 pub fn download_model(url: &str) -> ort::Result<PathBuf> {
 	let mut download_dir = ort::sys::internal::dirs::cache_dir()

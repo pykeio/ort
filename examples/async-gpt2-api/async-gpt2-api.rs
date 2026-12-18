@@ -32,11 +32,11 @@ async fn main() -> anyhow::Result<()> {
 		.with(tracing_subscriber::fmt::layer())
 		.init();
 
-	// Create our environment, registering EPs based on feature flags; you can also simply do `ort::init().build()?`
-	let env = common::get_env()?;
+	// Register EPs based on feature flags - this isn't crucial for usage and can be removed.
+	common::init()?;
 
 	// Load our model
-	let session = Session::builder(&env)?
+	let session = Session::builder()?
 		.with_optimization_level(GraphOptimizationLevel::Level1)
 		.map_err(|e| anyhow::Error::msg(e.to_string()))?
 		.with_intra_threads(4)

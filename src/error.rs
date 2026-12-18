@@ -162,8 +162,7 @@ impl<R: Sized> Error<R> {
 	/// ```
 	/// # use ort::session::{builder::GraphOptimizationLevel, Session};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
-	/// let session = Session::builder(&env)?
+	/// let session = Session::builder()?
 	/// 	.with_optimization_level(GraphOptimizationLevel::All)
 	/// 	// Optimization isn't enabled in minimal builds of ONNX Runtime, so it throws an error. We can just ignore it.
 	/// 	.unwrap_or_else(|e| e.recover())
@@ -313,7 +312,7 @@ mod tests {
 	use std::io;
 
 	use super::{Error, ErrorCode, IntoStatus};
-	use crate::{Result, ortsys, session::Session, test_util::test_env};
+	use crate::{Result, ortsys, session::Session};
 
 	const ALL_CODES: [ErrorCode; 16] = [
 		ErrorCode::Ok,
@@ -343,7 +342,6 @@ mod tests {
 
 	#[test]
 	fn test_error_code_from_status() {
-		let _env = test_env();
 		// `Ok` never exists as a status
 		for code in ALL_CODES.into_iter().skip(1) {
 			let message = CString::new(format!("{code:?}")).expect("no nul");
@@ -371,7 +369,6 @@ mod tests {
 
 	#[test]
 	fn test_error_display_and_debug() {
-		let _env = test_env();
 		let err = Error::new("uh oh thats not good");
 		assert_eq!(err.code(), ErrorCode::GenericFailure);
 		assert_eq!(err.to_string(), "uh oh thats not good");
@@ -383,7 +380,6 @@ mod tests {
 
 	#[test]
 	fn test_error_wrap_keeps_source() {
-		let _env = test_env();
 		let cause = io::Error::new(io::ErrorKind::NotFound, "no such thing");
 		let err = Error::wrap(cause);
 		assert_eq!(err.code(), ErrorCode::GenericFailure);
@@ -399,8 +395,6 @@ mod tests {
 
 	#[test]
 	fn test_error_from_string_errors() {
-		let _env = test_env();
-
 		let err = Error::from(CString::new("a\0b").expect_err("should contain a nul"));
 		assert!(err.message().starts_with("Attempted to pass invalid string to C"), "{err}");
 
@@ -425,7 +419,7 @@ mod tests {
 
 	#[test]
 	fn test_error_recover() -> Result<()> {
-		let builder = Session::builder(test_env())?;
+		let builder = Session::builder()?;
 		let Err(err) = builder.with_config_entry("bad\0key", "value") else {
 			panic!("config entry should have been rejected");
 		};
@@ -434,7 +428,7 @@ mod tests {
 		let mut builder = err.recover();
 		let _session = builder.commit_from_file("tests/data/upsample.onnx")?;
 
-		let Err(err) = Session::builder(test_env())?.with_config_entry("bad\0key", "value") else {
+		let Err(err) = Session::builder()?.with_config_entry("bad\0key", "value") else {
 			panic!("config entry should have been rejected");
 		};
 		let err = Error::<()>::from(err);

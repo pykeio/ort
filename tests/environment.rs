@@ -1,5 +1,5 @@
 use ort::{
-	environment::GlobalThreadPoolOptions,
+	environment::{Environment, GlobalThreadPoolOptions},
 	ep,
 	logging::LogLevel,
 	session::Session,
@@ -8,7 +8,7 @@ use ort::{
 
 #[test]
 fn environment_options() -> ort::Result<()> {
-	let env = ort::init()
+	ort::init()
 		.with_name("env-test")
 		.with_telemetry(false)
 		.with_execution_providers([ep::CPU::default().with_arena_allocator(false).build()])
@@ -19,18 +19,18 @@ fn environment_options() -> ort::Result<()> {
 				.with_spin_control(false)?
 				.with_flush_to_zero()?
 		)
-		.build()?;
+		.commit();
 
+	let env = Environment::current()?;
 	assert_eq!(env.execution_providers().len(), 1);
 	env.set_log_level(LogLevel::Warning);
 
-	let err = ort::init().build().expect_err("a second environment should not be allowed");
-	assert!(err.message().contains("only one environment"), "{err}");
+	assert!(!ort::init().commit(), "cannot commit after initializing an environment");
 
 	for builder in [
-		Session::builder(&env)?,
-		Session::builder(&env)?.with_independent_thread_pool()?.with_intra_threads(1)?,
-		Session::builder(&env)?.with_no_environment_execution_providers()?
+		Session::builder()?,
+		Session::builder()?.with_independent_thread_pool()?.with_intra_threads(1)?,
+		Session::builder()?.with_no_environment_execution_providers()?
 	] {
 		let mut session = builder.clone().commit_from_file("tests/data/mul_add.onnx")?;
 		let x = [1.0_f32, 2.0, 3.0];
@@ -39,17 +39,14 @@ fn environment_options() -> ort::Result<()> {
 		assert_eq!(outputs["z"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
 	}
 
-	#[cfg(feature = "api-22")]
-	{
-		assert!(env.devices().any(|d| d.ep().is_ok_and(|ep| ep == "CPUExecutionProvider")));
+	assert!(env.devices().any(|d| d.ep().is_ok_and(|ep| ep == "CPUExecutionProvider")));
 
-		let err = env
-			.register_ep_library("does-not-exist", "does/not/exist.so")
-			.expect_err("registering a missing library should fail");
-		assert!(!err.message().is_empty());
-	}
+	let err = env
+		.register_ep_library("does-not-exist", "does/not/exist.so")
+		.expect_err("registering a missing library should fail");
+	assert!(!err.message().is_empty());
 
-	let mut session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+	let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	session.run(ort::inputs![Tensor::<f32>::new(session.allocator(), [1_usize, 8, 8, 3])?])?;
 
 	Ok(())

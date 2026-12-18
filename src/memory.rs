@@ -20,8 +20,7 @@ use crate::{AsPointer, Error, ErrorCode, error::Result, ortsys, session::Session
 /// ```no_run
 /// # use ort::{memory::{Allocator, MemoryInfo, MemoryType, AllocationDevice, AllocatorType}, session::Session, value::Tensor};
 /// # fn main() -> ort::Result<()> {
-/// # let env = ort_test_util::test_env().clone();
-/// # let session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+/// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 /// let allocator = Allocator::new(
 /// 	&session,
 /// 	MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?
@@ -50,8 +49,7 @@ use crate::{AsPointer, Error, ErrorCode, error::Result, ortsys, session::Session
 /// ```no_run
 /// # use ort::{memory::{Allocator, MemoryInfo, MemoryType, AllocationDevice, AllocatorType}, session::Session, value::Tensor};
 /// # fn main() -> ort::Result<()> {
-/// # let env = ort_test_util::test_env().clone();
-/// # let session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+/// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 /// let allocator = Allocator::new(
 /// 	&session,
 /// 	MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::CPUInput)?
@@ -413,8 +411,7 @@ impl MemoryInfo<'static> {
 	/// ```no_run
 	/// # use ort::{memory::{Allocator, MemoryInfo, MemoryType, AllocationDevice, AllocatorType}, session::Session, value::Tensor};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
-	/// # let session = Session::builder(&env)?.commit_from_file("tests/data/upsample.onnx")?;
+	/// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let allocator = Allocator::new(
 	/// 	&session,
 	/// 	MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?
@@ -537,12 +534,9 @@ impl<'a> MemoryInfo<'a> {
 		// CUDA_PINNED used to be `DeviceType::CPU` pre-1.23, but now is `DeviceType::GPU`, so we have to use
 		// `MemoryInfoGetDeviceMemType` instead. But that returns `DEFAULT` (implying non-host accessible) for the CPU
 		// device, so we still need the old check too. I hate this library.
-		#[cfg(feature = "api-23")]
-		return self.device_type() == DeviceType::CPU
+		self.device_type() == DeviceType::CPU
 			|| unsafe { c_enum::call(ortsys![MemoryInfoGetDeviceMemType], self.ptr.as_ptr()) }
-				== Some(ort_sys::OrtDeviceMemoryType::OrtDeviceMemoryType_HOST_ACCESSIBLE);
-		#[cfg(not(feature = "api-23"))]
-		return self.device_type() == DeviceType::CPU;
+				== Some(ort_sys::OrtDeviceMemoryType::OrtDeviceMemoryType_HOST_ACCESSIBLE)
 	}
 
 	pub fn to_owned(&self) -> MemoryInfo<'static> {

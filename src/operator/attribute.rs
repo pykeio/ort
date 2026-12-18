@@ -524,7 +524,7 @@ mod tests {
 	use core::ptr;
 
 	use super::{Attribute, FromOpAttr};
-	use crate::{Result, ortsys, test_util::test_env};
+	use crate::{Result, ortsys};
 
 	fn read<T: FromOpAttr>(attr: &Attribute) -> Result<T> {
 		let mut len = 0;
@@ -534,7 +534,6 @@ mod tests {
 
 	#[test]
 	fn test_scalar_attributes() -> Result<()> {
-		let _env = test_env();
 		assert_eq!(read::<f32>(&Attribute::new("alpha", 0.25_f32)?)?, 0.25);
 		assert_eq!(read::<i64>(&Attribute::new("axis", -3_i64)?)?, -3);
 		assert_eq!(read::<String>(&Attribute::new("mode", "linear".to_string())?)?, "linear");
@@ -544,7 +543,6 @@ mod tests {
 
 	#[test]
 	fn test_array_attributes() -> Result<()> {
-		let _env = test_env();
 		assert_eq!(read::<Vec<f32>>(&Attribute::new("scales", vec![1.0_f32, 2.0, 0.5])?)?, [1.0, 2.0, 0.5]);
 		assert_eq!(read::<Vec<f32>>(&Attribute::new("scales", [4.0_f32].as_slice())?)?, [4.0]);
 		assert_eq!(read::<Vec<i64>>(&Attribute::new("pads", vec![0_i64, 1, 2, 3])?)?, [0, 1, 2, 3]);
@@ -554,7 +552,6 @@ mod tests {
 
 	#[test]
 	fn test_string_array_attributes() -> Result<()> {
-		let _env = test_env();
 		let expected = ["a", "bc", "def"];
 		let owned: Vec<String> = expected.iter().map(|s| s.to_string()).collect();
 		assert_eq!(read::<Vec<String>>(&Attribute::new("strings", owned.clone())?)?, expected);
@@ -566,7 +563,6 @@ mod tests {
 
 	#[test]
 	fn test_wrong_attribute_type() -> Result<()> {
-		let _env = test_env();
 		let attr = Attribute::new("axis", 1_i64)?;
 		assert!(unsafe { f32::from_op_attr(attr.0.as_ptr(), size_of::<f32>()) }.is_err());
 		Ok(())
@@ -574,7 +570,6 @@ mod tests {
 
 	#[test]
 	fn test_attribute_name_with_nul() {
-		let _env = test_env();
 		assert!(Attribute::new("a\0b", 1_i64).is_err());
 	}
 }

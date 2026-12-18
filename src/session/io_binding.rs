@@ -50,14 +50,13 @@ use crate::{
 /// # 	value::Tensor
 /// # };
 /// # fn main() -> ort::Result<()> {
-/// # let env = ort_test_util::test_env().clone();
-/// let mut text_encoder = Session::builder(&env)?
+/// let mut text_encoder = Session::builder()?
 /// 	.with_execution_providers([
 /// 		#[cfg(feature = "cuda")]
 /// 		ep::CUDA::default().build()
 /// 	])?
 /// 	.commit_from_file("text_encoder.onnx")?;
-/// let mut unet = Session::builder(&env)?
+/// let mut unet = Session::builder()?
 /// 	.with_execution_providers([
 /// 		#[cfg(feature = "cuda")]
 /// 		ep::CUDA::default().build()
@@ -491,7 +490,7 @@ impl Drop for IoBinding {
 #[cfg(test)]
 mod tests {
 	#[cfg(feature = "ndarray")]
-	use crate::test_util::{download_model, mnist, test_env};
+	use crate::test_util::{download_model, mnist};
 	use crate::{
 		ErrorCode, Result,
 		memory::{AllocationDevice, Allocator, AllocatorType, MemoryInfo, MemoryType},
@@ -503,7 +502,7 @@ mod tests {
 	#[test]
 	#[cfg(feature = "ndarray")]
 	fn test_mnist_input_bound() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(download_model(mnist::MODEL_URL)?)?;
+		let mut session = Session::builder()?.commit_from_file(download_model(mnist::MODEL_URL)?)?;
 
 		let array = mnist::get_image();
 
@@ -522,7 +521,7 @@ mod tests {
 	#[test]
 	#[cfg(feature = "ndarray")]
 	fn test_mnist_input_output_bound() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(download_model(mnist::MODEL_URL)?)?;
+		let mut session = Session::builder()?.commit_from_file(download_model(mnist::MODEL_URL)?)?;
 
 		let array = mnist::get_image();
 
@@ -541,7 +540,7 @@ mod tests {
 	#[test]
 	#[cfg(feature = "ndarray")]
 	fn test_send_iobinding() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(download_model(mnist::MODEL_URL)?)?;
+		let mut session = Session::builder()?.commit_from_file(download_model(mnist::MODEL_URL)?)?;
 
 		let array = mnist::get_image();
 
@@ -565,7 +564,7 @@ mod tests {
 	#[test]
 	#[cfg(feature = "ndarray")]
 	fn test_mnist_clear_binds() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file(download_model(mnist::MODEL_URL)?)?;
+		let mut session = Session::builder()?.commit_from_file(download_model(mnist::MODEL_URL)?)?;
 
 		let array = mnist::get_image();
 
@@ -601,7 +600,7 @@ mod tests {
 	fn test_mnist_input_mut() -> Result<()> {
 		use crate::value::TensorRef;
 
-		let mut session = Session::builder(test_env())?.commit_from_file(download_model(mnist::MODEL_URL)?)?;
+		let mut session = Session::builder()?.commit_from_file(download_model(mnist::MODEL_URL)?)?;
 		let input_name = session.inputs()[0].name().to_string();
 
 		let mut binding = session.create_binding()?;
@@ -634,7 +633,7 @@ mod tests {
 
 	#[test]
 	fn test_bound_output_outlives_allocator() -> Result<()> {
-		let mut session = Session::builder(crate::test_util::test_env())?.commit_from_file("tests/data/upsample.onnx")?;
+		let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 		let (input_name, output_name) = (session.inputs()[0].name().to_string(), session.outputs()[0].name().to_string());
 
 		// need an allocator that drops, so no Allocator::default()
@@ -657,7 +656,7 @@ mod tests {
 
 	#[test]
 	fn test_bound_output_in_use() -> Result<()> {
-		let mut session = Session::builder(crate::test_util::test_env())?.commit_from_file("tests/data/passthrough.onnx")?;
+		let mut session = Session::builder()?.commit_from_file("tests/data/passthrough.onnx")?;
 
 		let mut binding = session.create_binding()?;
 		binding.bind_input("x", Tensor::<f32>::from_array(([2_usize], vec![1.0, 1.0]))?)?;
@@ -689,7 +688,7 @@ mod tests {
 
 	#[test]
 	fn test_device_bound_output_in_use() -> Result<()> {
-		let mut session = Session::builder(crate::test_util::test_env())?.commit_from_file("tests/data/passthrough.onnx")?;
+		let mut session = Session::builder()?.commit_from_file("tests/data/passthrough.onnx")?;
 
 		let mut binding = session.create_binding()?;
 		binding.bind_input("x", Tensor::<f32>::from_array(([2_usize], vec![1.0, 1.0]))?)?;
@@ -717,7 +716,7 @@ mod tests {
 
 	#[test]
 	fn test_binding_errors_and_sync() -> Result<()> {
-		let mut session = Session::builder(test_env())?.commit_from_file("tests/data/mul_add.onnx")?;
+		let mut session = Session::builder()?.commit_from_file("tests/data/mul_add.onnx")?;
 		let mut binding = session.create_binding()?;
 
 		let err = binding.input_mut("x").expect_err("nothing bound to x yet");

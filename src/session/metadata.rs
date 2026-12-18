@@ -141,18 +141,18 @@ impl Drop for ModelMetadata<'_> {
 
 #[cfg(test)]
 mod tests {
-	use crate::{Result, session::Session, test_util::test_env};
+	use crate::{Result, session::Session};
 
 	#[test]
 	fn test_custom_missing_key() -> Result<()> {
-		let session = Session::builder(test_env())?.commit_from_file("tests/data/upsample.onnx")?;
+		let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 		assert_eq!(session.metadata()?.custom("does-not-exist"), None);
 		Ok(())
 	}
 
 	#[test]
 	fn test_metadata() -> Result<()> {
-		let session = Session::builder(test_env())?.commit_from_file("tests/data/mul_add.onnx")?;
+		let session = Session::builder()?.commit_from_file("tests/data/mul_add.onnx")?;
 		let metadata = session.metadata()?;
 		assert_eq!(metadata.name().as_deref(), Some("mul_add"));
 		assert_eq!(metadata.description().as_deref(), Some("for testing"));
@@ -172,7 +172,7 @@ mod tests {
 
 	#[test]
 	fn test_empty_metadata() -> Result<()> {
-		let session = Session::builder(test_env())?.commit_from_file("tests/data/upsample.onnx")?;
+		let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 		let metadata = session.metadata()?;
 		assert!(metadata.custom_keys()?.is_empty());
 		assert_eq!(metadata.description().as_deref(), Some(""));

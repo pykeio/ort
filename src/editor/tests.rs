@@ -7,7 +7,6 @@ use crate::{
 	inputs,
 	memory::{AllocationDevice, Allocator, AllocatorType, MemoryInfo, MemoryType},
 	session::builder::{PrepackedWeights, SessionBuilder},
-	test_util::test_env,
 	value::{Shape, SymbolicDimensions, Tensor, TensorElementType, ValueType}
 };
 
@@ -35,7 +34,7 @@ fn test_identity_graph() -> Result<()> {
 	let mut model = Model::new([Opset::new(ONNX_DOMAIN, 22)?])?;
 	model.set_graph(graph)?;
 
-	let mut session = model.into_session(&SessionBuilder::new(test_env())?)?;
+	let mut session = model.into_session(&SessionBuilder::new()?)?;
 	let output = session
 		.run(inputs![Tensor::<f32>::from_array((Shape::new([5]), vec![1.0f32; 5]))?])?
 		.remove("output")
@@ -79,7 +78,7 @@ fn test_mul_graph() -> Result<()> {
 	let mut model = Model::new([Opset::new(ONNX_DOMAIN, 22)?])?;
 	model.set_graph(graph)?;
 
-	let mut session = model.into_session(&SessionBuilder::new(test_env())?)?;
+	let mut session = model.into_session(&SessionBuilder::new()?)?;
 	let output = session
 		.run(inputs![Tensor::<f32>::from_array((Shape::new([5]), vec![2.0f32; 5]))?])?
 		.remove("output")
@@ -92,7 +91,7 @@ fn test_mul_graph() -> Result<()> {
 #[test]
 fn test_model_without_graph() -> Result<()> {
 	let model = Model::new([Opset::new(ONNX_DOMAIN, 22)?])?;
-	let mut builder = SessionBuilder::new(test_env())?;
+	let mut builder = SessionBuilder::new()?;
 	assert!(builder.edit_from_file("tests/data/upsample.onnx")?.apply_model(&model).is_err());
 	assert!(model.into_session(&builder).is_err());
 	Ok(())
@@ -102,7 +101,7 @@ fn test_model_without_graph() -> Result<()> {
 fn test_editable_session_allocator() -> Result<()> {
 	let memory_info = || MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Arena, MemoryType::Default);
 
-	let mut builder = SessionBuilder::new(test_env())?.with_allocator(memory_info()?)?;
+	let mut builder = SessionBuilder::new()?.with_allocator(memory_info()?)?;
 	let editable = builder.edit_from_file("tests/data/upsample.onnx")?;
 	assert!(Allocator::new(&editable, memory_info()?).is_err());
 
@@ -138,7 +137,7 @@ fn negate_z_graph() -> Result<Graph> {
 fn test_edit_existing_model() -> Result<()> {
 	let model_bytes = fs::read("tests/data/mul_add.onnx").expect("failed to read model");
 	let weights = PrepackedWeights::new();
-	let mut builder = SessionBuilder::new(test_env())?.with_prepacked_weights(&weights)?;
+	let mut builder = SessionBuilder::new()?.with_prepacked_weights(&weights)?;
 	drop(weights);
 
 	let mut editable = builder.edit_from_memory(&model_bytes)?;
@@ -158,7 +157,7 @@ fn test_edit_existing_model() -> Result<()> {
 
 #[test]
 fn test_edit_with_mismatched_opset() -> Result<()> {
-	let mut builder = SessionBuilder::new(test_env())?;
+	let mut builder = SessionBuilder::new()?;
 	let mut editable = builder.edit_from_file("tests/data/mul_add.onnx")?;
 
 	// mul_add.onnx uses ai.onnx 13, edits arent allowed to change opset versions
@@ -195,7 +194,7 @@ fn test_external_initializer() -> Result<()> {
 
 	let mut model = Model::new([Opset::new(ONNX_DOMAIN, 22)?])?;
 	model.set_graph(graph)?;
-	let mut session = model.into_session(&SessionBuilder::new(test_env())?)?;
+	let mut session = model.into_session(&SessionBuilder::new()?)?;
 	let outputs = session.run(inputs![Tensor::<f32>::from_array(([64_usize], vec![1.0; 64]))?])?;
 	let expected = (1..=64).map(|x| x as f32).collect::<Vec<_>>();
 	assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, expected);
@@ -204,7 +203,6 @@ fn test_external_initializer() -> Result<()> {
 
 #[test]
 fn test_bad_initializers() -> Result<()> {
-	let _env = test_env();
 	let mut graph = Graph::new()?;
 	let backed = Tensor::<f32>::from_array(([1_usize], vec![1.0]))?;
 	assert!(graph.add_initializer("backed", backed.clone(), false).is_ok());

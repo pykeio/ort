@@ -3,17 +3,18 @@
 //! Sessions can be configured with execution providers via [`SessionBuilder::with_execution_providers`]:
 //!
 //! ```no_run
-//! # use ort::{ep, session::Session};
-//! # fn main() -> ort::Result<()> {
-//! # let env = ort_test_util::test_env().clone();
-//! let session = Session::builder(&env)?
-//! 	.with_execution_providers([
-//! 		#[cfg(feature = "cuda")]
-//! 		ep::CUDA::default().build()
-//! 	])?
-//! 	.commit_from_file("model.onnx")?;
-//! # Ok(())
-//! # }
+//! use ort::{ep, session::Session};
+//!
+//! fn main() -> ort::Result<()> {
+//! 	let session = Session::builder()?
+//! 		.with_execution_providers([
+//! 			#[cfg(feature = "cuda")]
+//! 			ep::CUDA::default().build()
+//! 		])?
+//! 		.commit_from_file("model.onnx")?;
+//!
+//! 	Ok(())
+//! }
 //! ```
 
 use alloc::{ffi::CString, string::ToString, sync::Arc, vec::Vec};
@@ -90,7 +91,7 @@ impl<E: SimpleExecutionProvider> ExecutionProvider for E {
 	fn register(&self, session_builder: &mut SessionBuilder) -> Result<()> {
 		let ffi_options = self.options().to_ffi();
 		// 1.22 lets us use canonical EP names instead of the weird short names. Prefer those for clarity.
-		let name = CString::new(if cfg!(feature = "api-22") { Self::CANONICAL_NAME } else { Self::SHORT_NAME }).expect("EP name has no NUL");
+		let name = CString::new(Self::CANONICAL_NAME).expect("EP name has no NUL");
 		ortsys![unsafe SessionOptionsAppendExecutionProvider(
 			session_builder.ptr_mut(),
 			name.as_ptr(),
@@ -495,11 +496,11 @@ pub mod migraphx;
 #[cfg(feature = "migraphx")]
 #[cfg_attr(docsrs, doc(cfg(feature = "migraphx")))]
 pub use self::migraphx::MIGraphX;
-#[cfg(all(feature = "api-18", feature = "vitis"))]
-#[cfg_attr(docsrs, doc(cfg(all(feature = "api-18", feature = "vitis"))))]
+#[cfg(feature = "vitis")]
+#[cfg_attr(docsrs, doc(cfg(feature = "vitis")))]
 pub mod vitis;
-#[cfg(all(feature = "api-18", feature = "vitis"))]
-#[cfg_attr(docsrs, doc(cfg(all(feature = "api-18", feature = "vitis"))))]
+#[cfg(feature = "vitis")]
+#[cfg_attr(docsrs, doc(cfg(feature = "vitis")))]
 pub use self::vitis::Vitis;
 #[cfg(feature = "rknpu")]
 #[cfg_attr(docsrs, doc(cfg(feature = "rknpu")))]

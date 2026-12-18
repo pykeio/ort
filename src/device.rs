@@ -4,9 +4,12 @@ use core::{ffi::c_char, ptr};
 #[cfg(all(feature = "api-24", feature = "std"))]
 use std::path::Path;
 
-#[cfg(feature = "api-23")]
-use crate::memory::MemoryInfo;
-use crate::{AsPointer, Error, Result, memory::DeviceType, ortsys, util::c_enum};
+use crate::{
+	AsPointer, Error, Result,
+	memory::{DeviceType, MemoryInfo},
+	ortsys,
+	util::c_enum
+};
 #[cfg(feature = "api-24")]
 use crate::{ep::ExecutionProvider, memory::Allocator, util::with_cstr};
 
@@ -25,7 +28,7 @@ impl<'e> Device<'e> {
 	/// ```
 	/// # use ort::environment::Environment;
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
+	/// let env = Environment::current()?;
 	/// let cpu = env.devices().next().unwrap();
 	/// assert!(matches!(cpu.ep(), Ok("CPUExecutionProvider")));
 	/// # Ok(())
@@ -43,7 +46,7 @@ impl<'e> Device<'e> {
 	/// ```
 	/// # use ort::environment::Environment;
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
+	/// let env = Environment::current()?;
 	/// let cpu = env.devices().next().unwrap();
 	/// assert!(matches!(cpu.ep_vendor(), Ok("Microsoft")));
 	/// # Ok(())
@@ -61,8 +64,6 @@ impl<'e> Device<'e> {
 		}
 	}
 
-	#[cfg(feature = "api-23")]
-	#[cfg_attr(docsrs, doc(cfg(feature = "api-23")))]
 	pub fn memory_info(&self, host_accessible: bool) -> Option<MemoryInfo<'_>> {
 		Some(MemoryInfo::from_raw(
 			NonNull::new(
@@ -112,7 +113,7 @@ impl<'e> HardwareDevice<'e> {
 	/// ```
 	/// # use ort::{environment::Environment, memory::DeviceType};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
+	/// let env = Environment::current()?;
 	/// let cpu = env.devices().next().unwrap().hardware_device();
 	/// assert_eq!(cpu.ty(), DeviceType::CPU);
 	/// # Ok(())
@@ -139,7 +140,7 @@ impl<'e> HardwareDevice<'e> {
 	/// ```no_run
 	/// # use ort::{environment::Environment, memory::DeviceType};
 	/// # fn main() -> ort::Result<()> {
-	/// # let env = ort_test_util::test_env().clone();
+	/// let env = Environment::current()?;
 	/// let cpu = env.devices().next().unwrap().hardware_device();
 	/// assert_eq!(cpu.vendor().unwrap(), "Intel");
 	/// # Ok(())
@@ -204,8 +205,6 @@ impl<E> Drop for CompatibilityInfo<E> {
 	}
 }
 
-#[cfg(feature = "api-23")]
-#[cfg_attr(docsrs, doc(cfg(feature = "api-23")))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum DeviceCompatibility {
@@ -220,7 +219,6 @@ pub enum DeviceCompatibility {
 	Unsupported
 }
 
-#[cfg(feature = "api-23")]
 impl DeviceCompatibility {
 	#[inline]
 	pub const fn is_supported(&self) -> bool {
@@ -230,13 +228,12 @@ impl DeviceCompatibility {
 
 #[cfg(test)]
 mod tests {
-	use crate::{AsPointer, Result, memory::DeviceType, session::Session, test_util::test_env};
+	use crate::{AsPointer, Result, environment::Environment, memory::DeviceType, session::Session};
 
 	#[test]
 	fn test_session_devices() -> Result<()> {
-		let env = test_env();
-
-		let _session1 = Session::builder(env)?
+		let env = Environment::current()?;
+		let _session1 = Session::builder()?
 			.with_devices(env.devices().next(), None)?
 			.commit_from_file("tests/data/upsample.onnx")?;
 
@@ -244,7 +241,7 @@ mod tests {
 			("CPUExecutionProvider.use_arena".to_string(), "1".to_string()),
 			("XnnpackExecutionProvider.num_threads".to_string(), "4".to_string()),
 		];
-		let _session2 = Session::builder(env)?
+		let _session2 = Session::builder()?
 			.with_devices(env.devices().next(), Some(&options))?
 			.commit_from_file("tests/data/upsample.onnx")?;
 
@@ -253,7 +250,7 @@ mod tests {
 
 	#[test]
 	fn test_cpu_device() -> Result<()> {
-		let env = test_env();
+		let env = Environment::current()?;
 		let cpu = env
 			.devices()
 			.find(|d| d.ep().is_ok_and(|ep| ep == "CPUExecutionProvider"))
@@ -275,7 +272,6 @@ mod tests {
 		use super::CompatibilityInfo;
 		use crate::ep;
 
-		let _env = test_env();
 		assert!(CompatibilityInfo::<ep::CPU>::from_compiled_model_file("tests/data/upsample.onnx")?.is_none());
 		let model = std::fs::read("tests/data/upsample.onnx").expect("failed to read model");
 		assert!(CompatibilityInfo::<ep::CPU>::from_compiled_model_bytes(&model)?.is_none());
@@ -284,7 +280,6 @@ mod tests {
 	}
 
 	#[test]
-	#[cfg(feature = "api-23")]
 	fn test_device_compatibility_sanity() {
 		use super::DeviceCompatibility;
 

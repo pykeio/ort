@@ -397,9 +397,7 @@ pub struct OrtAllocator {
 	pub Info: Option<unsafe extern "system" fn(this_: *const OrtAllocator) -> *const OrtMemoryInfo>,
 	pub Reserve: Option<unsafe extern "system" fn(this_: *const OrtAllocator, size: usize) -> *mut core::ffi::c_void>,
 	// these are truly optional (above aren't but kept option so we can derive default)
-	#[cfg(feature = "api-23")]
 	pub GetStats: Option<unsafe extern "system" fn(this_: *const OrtAllocator, out: *mut *mut OrtKeyValuePairs) -> OrtStatusPtr>,
-	#[cfg(feature = "api-23")]
 	pub AllocOnStream: Option<unsafe extern "system" fn(this_: *mut OrtAllocator, size: usize, stream: *mut OrtSyncStream) -> *mut core::ffi::c_void>,
 	#[cfg(feature = "api-25")]
 	pub Shrink: Option<unsafe extern "system" fn(this_: *mut OrtAllocator) -> OrtStatusPtr>
@@ -412,9 +410,7 @@ impl OrtAllocator {
 			Free: None,
 			Info: None,
 			Reserve: None,
-			#[cfg(feature = "api-23")]
 			GetStats: None,
-			#[cfg(feature = "api-23")]
 			AllocOnStream: None,
 			#[cfg(feature = "api-25")]
 			Shrink: None
@@ -1693,23 +1689,19 @@ pub struct OrtApi {
 		provider_options_values: *const *const core::ffi::c_char,
 		num_keys: usize
 	) -> OrtStatusPtr,
-	#[cfg(feature = "api-18")]
 	pub SessionOptionsAppendExecutionProvider_VitisAI: unsafe extern "system" fn(
 		options: *mut OrtSessionOptions,
 		provider_options_keys: *const *const core::ffi::c_char,
 		provider_options_values: *const *const core::ffi::c_char,
 		num_keys: usize
 	) -> OrtStatusPtr,
-	#[cfg(feature = "api-18")]
 	pub KernelContext_GetScratchBuffer: unsafe extern "system" fn(
 		context: *const OrtKernelContext,
 		mem_info: *const OrtMemoryInfo,
 		count_or_bytes: usize,
 		out: *mut *mut core::ffi::c_void
 	) -> OrtStatusPtr,
-	#[cfg(feature = "api-18")]
 	pub KernelInfoGetAllocator: unsafe extern "system" fn(info: *const OrtKernelInfo, mem_type: OrtMemType, out: *mut *mut OrtAllocator) -> OrtStatusPtr,
-	#[cfg(feature = "api-18")]
 	pub AddExternalInitializersFromMemory: unsafe extern "system" fn(
 		options: *mut OrtSessionOptions,
 		external_initializer_file_names: *const *const os_char,
@@ -1717,42 +1709,29 @@ pub struct OrtApi {
 		external_initializer_file_lengths: *const usize,
 		num_external_initializer_files: usize
 	) -> OrtStatusPtr,
-	#[cfg(feature = "api-20")]
 	pub CreateLoraAdapter:
 		unsafe extern "system" fn(adapter_file_path: *const os_char, allocator: *mut OrtAllocator, out: *mut *mut OrtLoraAdapter) -> OrtStatusPtr,
-	#[cfg(feature = "api-20")]
 	pub CreateLoraAdapterFromArray: unsafe extern "system" fn(
 		bytes: *const core::ffi::c_void,
 		num_bytes: usize,
 		allocator: *mut OrtAllocator,
 		out: *mut *mut OrtLoraAdapter
 	) -> OrtStatusPtr,
-	#[cfg(feature = "api-20")]
 	pub ReleaseLoraAdapter: unsafe extern "system" fn(input: *mut OrtLoraAdapter),
-	#[cfg(feature = "api-20")]
 	pub RunOptionsAddActiveLoraAdapter: unsafe extern "system" fn(options: *mut OrtRunOptions, adapter: *const OrtLoraAdapter) -> OrtStatusPtr,
-	#[cfg(feature = "api-20")]
 	pub SetEpDynamicOptions: unsafe extern "system" fn(
 		sess: *mut OrtSession,
 		keys: *const *const core::ffi::c_char,
 		values: *const *const core::ffi::c_char,
 		kv_len: usize
 	) -> OrtStatusPtr,
-	#[cfg(feature = "api-22")]
 	pub ReleaseValueInfo: unsafe extern "system" fn(input: *mut OrtValueInfo),
-	#[cfg(feature = "api-22")]
 	pub ReleaseNode: unsafe extern "system" fn(input: *mut OrtNode),
-	#[cfg(feature = "api-22")]
 	pub ReleaseGraph: unsafe extern "system" fn(input: *mut OrtGraph),
-	#[cfg(feature = "api-22")]
 	pub ReleaseModel: unsafe extern "system" fn(input: *mut OrtModel),
-	#[cfg(feature = "api-22")]
 	pub GetValueInfoName: unsafe extern "system" fn(value_info: *const OrtValueInfo, name: *mut *const c_char) -> OrtStatusPtr,
-	#[cfg(feature = "api-22")]
 	pub GetValueInfoTypeInfo: unsafe extern "system" fn(value_info: *const OrtValueInfo, type_info: *mut *const OrtTypeInfo) -> OrtStatusPtr,
-	#[cfg(feature = "api-22")]
 	pub GetModelEditorApi: unsafe extern "system" fn() -> *const OrtModelEditorApi,
-	#[cfg(feature = "api-22")]
 	pub CreateTensorWithDataAndDeleterAsOrtValue: unsafe extern "system" fn(
 		deleter: *mut OrtAllocator,
 		p_data: *mut c_void,
@@ -1762,30 +1741,18 @@ pub struct OrtApi {
 		r#type: ONNXTensorElementDataType,
 		out: *mut *mut OrtValue
 	) -> OrtStatusPtr,
-	#[cfg(feature = "api-22")]
 	pub SessionOptionsSetLoadCancellationFlag: unsafe extern "system" fn(options: *mut OrtSessionOptions, cancel: bool) -> OrtStatusPtr,
-	#[cfg(feature = "api-22")]
 	pub GetCompileApi: unsafe extern "system" fn() -> *const OrtCompileApi,
-	#[cfg(feature = "api-22")]
 	pub CreateKeyValuePairs: unsafe extern "system" fn(out: *mut *mut OrtKeyValuePairs),
-	#[cfg(feature = "api-22")]
 	pub AddKeyValuePair: unsafe extern "system" fn(kvps: *mut OrtKeyValuePairs, key: *const c_char, value: *const c_char),
-	#[cfg(feature = "api-22")]
 	pub GetKeyValue: unsafe extern "system" fn(kvps: *const OrtKeyValuePairs, key: *const c_char) -> *const c_char,
-	#[cfg(feature = "api-22")]
 	pub GetKeyValuePairs:
 		unsafe extern "system" fn(kvps: *const OrtKeyValuePairs, keys: *mut *const *const c_char, values: *mut *const *const c_char, num_entries: *mut usize),
-	#[cfg(feature = "api-22")]
 	pub RemoveKeyValuePair: unsafe extern "system" fn(kvps: *mut OrtKeyValuePairs, key: *const c_char),
-	#[cfg(feature = "api-22")]
 	pub ReleaseKeyValuePairs: unsafe extern "system" fn(input: *mut OrtKeyValuePairs),
-	#[cfg(feature = "api-22")]
 	pub RegisterExecutionProviderLibrary: unsafe extern "system" fn(env: *mut OrtEnv, registration_name: *const c_char, path: *const os_char) -> OrtStatusPtr,
-	#[cfg(feature = "api-22")]
 	pub UnregisterExecutionProviderLibrary: unsafe extern "system" fn(env: *mut OrtEnv, registration_name: *const c_char) -> OrtStatusPtr,
-	#[cfg(feature = "api-22")]
 	pub GetEpDevices: unsafe extern "system" fn(env: *const OrtEnv, ep_devices: *mut *const *const OrtEpDevice, num_ep_devices: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-22")]
 	pub SessionOptionsAppendExecutionProvider_V2: unsafe extern "system" fn(
 		session_options: *mut OrtSessionOptions,
 		env: *mut OrtEnv,
@@ -1795,39 +1762,23 @@ pub struct OrtApi {
 		ep_option_vals: *const *const c_char,
 		num_ep_options: usize
 	) -> OrtStatusPtr,
-	#[cfg(feature = "api-22")]
 	pub SessionOptionsSetEpSelectionPolicy:
 		unsafe extern "system" fn(session_options: *mut OrtSessionOptions, policy: OrtExecutionProviderDevicePolicy) -> OrtStatusPtr,
-	#[cfg(feature = "api-22")]
 	pub SessionOptionsSetEpSelectionPolicyDelegate:
 		unsafe extern "system" fn(session_options: *mut OrtSessionOptions, delegate: EpSelectionDelegate, delegate_state: *mut c_void) -> OrtStatusPtr,
-	#[cfg(feature = "api-22")]
 	pub HardwareDevice_Type: unsafe extern "system" fn(device: *const OrtHardwareDevice) -> OrtHardwareDeviceType,
-	#[cfg(feature = "api-22")]
 	pub HardwareDevice_VendorId: unsafe extern "system" fn(device: *const OrtHardwareDevice) -> u32,
-	#[cfg(feature = "api-22")]
 	pub HardwareDevice_Vendor: unsafe extern "system" fn(device: *const OrtHardwareDevice) -> *const c_char,
-	#[cfg(feature = "api-22")]
 	pub HardwareDevice_DeviceId: unsafe extern "system" fn(device: *const OrtHardwareDevice) -> u32,
-	#[cfg(feature = "api-22")]
 	pub HardwareDevice_Metadata: unsafe extern "system" fn(device: *const OrtHardwareDevice) -> *const OrtKeyValuePairs,
-	#[cfg(feature = "api-22")]
 	pub EpDevice_EpName: unsafe extern "system" fn(ep_device: *const OrtEpDevice) -> *const c_char,
-	#[cfg(feature = "api-22")]
 	pub EpDevice_EpVendor: unsafe extern "system" fn(ep_device: *const OrtEpDevice) -> *const c_char,
-	#[cfg(feature = "api-22")]
 	pub EpDevice_EpMetadata: unsafe extern "system" fn(ep_device: *const OrtEpDevice) -> *const OrtKeyValuePairs,
-	#[cfg(feature = "api-22")]
 	pub EpDevice_EpOptions: unsafe extern "system" fn(ep_device: *const OrtEpDevice) -> *const OrtKeyValuePairs,
-	#[cfg(feature = "api-22")]
 	pub EpDevice_Device: unsafe extern "system" fn(ep_device: *const OrtEpDevice) -> *const OrtHardwareDevice,
-	#[cfg(feature = "api-22")]
 	pub GetEpApi: unsafe extern "system" fn() -> *const OrtEpApi,
-	#[cfg(feature = "api-23")]
 	pub GetTensorSizeInBytes: unsafe extern "system" fn(ort_value: *const OrtValue, size: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub AllocatorGetStats: unsafe extern "system" fn(ort_allocator: *const OrtAllocator, out: *mut *mut OrtKeyValuePairs) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub CreateMemoryInfo_V2: unsafe extern "system" fn(
 		name: *const c_char,
 		device_type: OrtMemoryInfoDeviceType,
@@ -1838,128 +1789,73 @@ pub struct OrtApi {
 		allocator_type: OrtAllocatorType,
 		out: *mut *mut OrtMemoryInfo
 	) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub MemoryInfoGetDeviceMemType: unsafe extern "system" fn(ptr: *const OrtMemoryInfo) -> OrtDeviceMemoryType,
-	#[cfg(feature = "api-23")]
 	pub MemoryInfoGetVendorId: unsafe extern "system" fn(ptr: *const OrtMemoryInfo) -> u32,
-	#[cfg(feature = "api-23")]
 	pub ValueInfo_GetValueProducer:
 		unsafe extern "system" fn(value_info: *const OrtValueInfo, producer_node: *mut *const OrtNode, producer_output_index: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub ValueInfo_GetValueNumConsumers: unsafe extern "system" fn(value_info: *const OrtValueInfo, num_consumers: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub ValueInfo_GetValueConsumers:
 		unsafe extern "system" fn(value_info: *const OrtValueInfo, nodes: *mut *const OrtNode, input_indices: *mut i64, num_consumers: usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub ValueInfo_GetInitializerValue: unsafe extern "system" fn(value_info: *const OrtValueInfo, initializer_value: *mut *const OrtValue) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub ValueInfo_GetExternalInitializerInfo:
 		unsafe extern "system" fn(value_info: *const OrtValueInfo, info: *mut *mut OrtExternalInitializerInfo) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub ValueInfo_IsRequiredGraphInput: unsafe extern "system" fn(value_info: *const OrtValueInfo, is_required_graph_input: *mut bool) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub ValueInfo_IsOptionalGraphInput: unsafe extern "system" fn(value_info: *const OrtValueInfo, is_optional_graph_input: *mut bool) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub ValueInfo_IsGraphOutput: unsafe extern "system" fn(value_info: *const OrtValueInfo, is_graph_output: *mut bool) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub ValueInfo_IsConstantInitializer: unsafe extern "system" fn(value_info: *const OrtValueInfo, is_constant_initializer: *mut bool) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub ValueInfo_IsFromOuterScope: unsafe extern "system" fn(value_info: *const OrtValueInfo, is_from_outer_scope: *mut bool) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetName: unsafe extern "system" fn(graph: *const OrtGraph, graph_name: *mut *const c_char) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetModelPath: unsafe extern "system" fn(graph: *const OrtGraph, model_path: *mut *const os_char) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetOnnxIRVersion: unsafe extern "system" fn(graph: *const OrtGraph, onnx_ir_version: *mut i64) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetNumOperatorSets: unsafe extern "system" fn(graph: *const OrtGraph, num_operator_sets: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetOperatorSets:
 		unsafe extern "system" fn(graph: *const OrtGraph, domains: *mut *const c_char, opset_versions: *mut i64, num_operator_sets: usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetNumInputs: unsafe extern "system" fn(graph: *const OrtGraph, num_inputs: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetInputs: unsafe extern "system" fn(graph: *const OrtGraph, inputs: *mut *const OrtValueInfo, num_inputs: usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetNumOutputs: unsafe extern "system" fn(graph: *const OrtGraph, num_outputs: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetOutputs: unsafe extern "system" fn(graph: *const OrtGraph, outputs: *mut *const OrtValueInfo, num_outputs: usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetNumInitializers: unsafe extern "system" fn(graph: *const OrtGraph, num_initializers: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetInitializers:
 		unsafe extern "system" fn(graph: *const OrtGraph, initializers: *mut *const OrtValueInfo, num_initializers: usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetNumNodes: unsafe extern "system" fn(graph: *const OrtGraph, num_nodes: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetNodes: unsafe extern "system" fn(graph: *const OrtGraph, nodes: *mut *const OrtNode, num_nodes: usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetParentNode: unsafe extern "system" fn(graph: *const OrtGraph, node: *mut *const OrtNode) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetGraphView:
 		unsafe extern "system" fn(src_graph: *const OrtGraph, nodes: *mut *const OrtNode, num_nodes: usize, dst_graph: *mut *mut OrtGraph) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetId: unsafe extern "system" fn(node: *const OrtNode, node_id: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetName: unsafe extern "system" fn(node: *const OrtNode, node_name: *mut *const c_char) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetOperatorType: unsafe extern "system" fn(node: *const OrtNode, operator_type: *mut *const c_char) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetDomain: unsafe extern "system" fn(node: *const OrtNode, domain_name: *mut *const c_char) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetSinceVersion: unsafe extern "system" fn(node: *const OrtNode, since_version: *mut i32) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetNumInputs: unsafe extern "system" fn(node: *const OrtNode, num_inputs: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetInputs: unsafe extern "system" fn(node: *const OrtNode, inputs: *mut *const OrtValueInfo, num_inputs: usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetNumOutputs: unsafe extern "system" fn(node: *const OrtNode, num_outputs: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetOutputs: unsafe extern "system" fn(node: *const OrtNode, outputs: *mut *const OrtValueInfo, num_outputs: usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetNumImplicitInputs: unsafe extern "system" fn(node: *const OrtNode, num_implicit_inputs: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetImplicitInputs:
 		unsafe extern "system" fn(node: *const OrtNode, implicit_inputs: *mut *const OrtValueInfo, num_implicit_inputs: usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetNumAttributes: unsafe extern "system" fn(node: *const OrtNode, num_attributes: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetAttributes: unsafe extern "system" fn(node: *const OrtNode, attributes: *mut *const OrtOpAttr, num_attributes: usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetAttributeByName:
 		unsafe extern "system" fn(node: *const OrtNode, attribute_name: *const c_char, attribute: *mut *const OrtOpAttr) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub OpAttr_GetTensorAttributeAsOrtValue: unsafe extern "system" fn(attribute: *const OrtOpAttr, attr_tensor: *mut *mut OrtValue) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub OpAttr_GetType: unsafe extern "system" fn(attribute: *const OrtOpAttr, r#type: *mut OrtOpAttrType) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub OpAttr_GetName: unsafe extern "system" fn(attribute: *const OrtOpAttr, name: *mut *const c_char) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetNumSubgraphs: unsafe extern "system" fn(node: *const OrtNode, num_subgraphs: *mut usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetSubgraphs: unsafe extern "system" fn(
 		node: *const OrtNode,
 		subgraphs: *mut *const OrtGraph,
 		num_subgraphs: usize,
 		attribute_names: *mut *const c_char
 	) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetGraph: unsafe extern "system" fn(node: *const OrtNode, graph: *mut *const OrtGraph) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Node_GetEpName: unsafe extern "system" fn(node: *const OrtNode, out: *mut *const c_char) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub ReleaseExternalInitializerInfo: unsafe extern "system" fn(value: *mut OrtExternalInitializerInfo),
-	#[cfg(feature = "api-23")]
 	pub ExternalInitializerInfo_GetFilePath: unsafe extern "system" fn(info: *const OrtExternalInitializerInfo) -> *const os_char,
-	#[cfg(feature = "api-23")]
 	pub ExternalInitializerInfo_GetFileOffset: unsafe extern "system" fn(info: *const OrtExternalInitializerInfo) -> i64,
-	#[cfg(feature = "api-23")]
 	pub ExternalInitializerInfo_GetByteSize: unsafe extern "system" fn(info: *const OrtExternalInitializerInfo) -> usize,
-	#[cfg(feature = "api-23")]
 	pub GetRunConfigEntry: unsafe extern "system" fn(options: *const OrtRunOptions, config_key: *const c_char) -> *const c_char,
-	#[cfg(feature = "api-23")]
 	pub EpDevice_MemoryInfo: unsafe extern "system" fn(ep_device: *const OrtEpDevice, memory_type: OrtDeviceMemoryType) -> *const OrtMemoryInfo,
-	#[cfg(feature = "api-23")]
 	pub CreateSharedAllocator: unsafe extern "system" fn(
 		env: *mut OrtEnv,
 		ep_device: *const OrtEpDevice,
@@ -1968,31 +1864,20 @@ pub struct OrtApi {
 		allocator_options: *const OrtKeyValuePairs,
 		allocator: *mut *mut OrtAllocator
 	) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub GetSharedAllocator: unsafe extern "system" fn(env: *mut OrtEnv, mem_info: *const OrtMemoryInfo, allocator: *mut *mut OrtAllocator) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub ReleaseSharedAllocator: unsafe extern "system" fn(env: *mut OrtEnv, ep_device: *const OrtEpDevice, mem_type: OrtDeviceMemoryType) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub GetTensorData: unsafe extern "system" fn(value: *const OrtValue, out: *mut *const c_void) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub GetSessionOptionsConfigEntries: unsafe extern "system" fn(options: *const OrtSessionOptions, out: *mut *mut OrtKeyValuePairs) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub SessionGetMemoryInfoForInputs:
 		unsafe extern "system" fn(session: *const OrtSession, inputs_memory_info: *mut *const OrtMemoryInfo, num_inputs: usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub SessionGetMemoryInfoForOutputs:
 		unsafe extern "system" fn(session: *const OrtSession, outputs_memory_info: *mut *const OrtMemoryInfo, num_outputs: usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub SessionGetEpDeviceForInputs:
 		unsafe extern "system" fn(session: *const OrtSession, inputs_ep_devices: *mut *const OrtEpDevice, num_inputs: usize) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub CreateSyncStreamForEpDevice:
 		unsafe extern "system" fn(ep_device: *const OrtEpDevice, stream_options: *const OrtKeyValuePairs, stream: *mut *mut OrtSyncStream) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub SyncStream_GetHandle: unsafe extern "system" fn(stream: *mut OrtSyncStream) -> *mut c_void,
-	#[cfg(feature = "api-23")]
 	pub ReleaseSyncStream: unsafe extern "system" fn(value: *mut OrtSyncStream),
-	#[cfg(feature = "api-23")]
 	pub CopyTensors: unsafe extern "system" fn(
 		env: *mut OrtEnv,
 		src_tensors: *const *const OrtValue,
@@ -2000,16 +1885,13 @@ pub struct OrtApi {
 		stream: *mut OrtSyncStream,
 		num_tensors: usize
 	) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub Graph_GetModelMetadata: unsafe extern "system" fn(graph: *mut OrtGraph, out: *mut *mut OrtModelMetadata) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub GetModelCompatibilityForEpDevices: unsafe extern "system" fn(
 		ep_devices: *const *const OrtEpDevice,
 		num_ep_devices: usize,
 		compatibility_info: *const c_char,
 		out_status: *mut OrtCompiledModelCompatibility
 	) -> OrtStatusPtr,
-	#[cfg(feature = "api-23")]
 	pub CreateExternalInitializerInfo:
 		unsafe extern "system" fn(filepath: *const os_char, file_offset: i64, byte_size: usize, out: *mut *mut OrtExternalInitializerInfo) -> OrtStatusPtr,
 	#[cfg(feature = "api-24")]
@@ -2165,13 +2047,9 @@ pub struct OrtCustomOp {
 	pub InferOutputShapeFn: Option<unsafe extern "system" fn(op: *const OrtCustomOp, arg1: *mut OrtShapeInferContext) -> OrtStatusPtr>,
 	pub GetStartVersion: Option<unsafe extern "system" fn(op: *const OrtCustomOp) -> core::ffi::c_int>,
 	pub GetEndVersion: Option<unsafe extern "system" fn(op: *const OrtCustomOp) -> core::ffi::c_int>,
-	#[cfg(feature = "api-18")]
 	pub GetMayInplace: Option<unsafe extern "system" fn(input_index: *mut *mut core::ffi::c_int, output_index: *mut *mut core::ffi::c_int) -> usize>,
-	#[cfg(feature = "api-18")]
 	pub ReleaseMayInplace: Option<unsafe extern "system" fn(input_index: *mut core::ffi::c_int, output_index: *mut core::ffi::c_int)>,
-	#[cfg(feature = "api-18")]
 	pub GetAliasMap: Option<unsafe extern "system" fn(input_index: *mut *mut core::ffi::c_int, output_index: *mut *mut core::ffi::c_int) -> usize>,
-	#[cfg(feature = "api-18")]
 	pub ReleaseAliasMap: Option<unsafe extern "system" fn(input_index: *mut core::ffi::c_int, output_index: *mut core::ffi::c_int)>
 }
 #[repr(C)]

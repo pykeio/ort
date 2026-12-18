@@ -22,7 +22,7 @@ use crate::{
 /// # use std::sync::Arc;
 /// # use ort::{session::Session, value::{ValueType, Tensor, Shape, SymbolicDimensions, TensorElementType}};
 /// # fn main() -> ort::Result<()> {
-/// # 	let session = Session::builder(ort_test_util::test_env())?.commit_from_file("tests/data/upsample.onnx")?;
+/// # 	let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 /// // `ValueType`s can be obtained from session inputs/outputs:
 /// let input = &session.inputs()[0];
 /// assert_eq!(
@@ -201,7 +201,6 @@ impl ValueType {
 
 	/// Converts this type to an [`ort_sys::OrtTypeInfo`] using the Model Editor API, so it shouldn't be used outside of
 	/// `crate::editor`
-	#[cfg(feature = "api-22")]
 	pub(crate) fn to_type_info(&self) -> Result<*mut ort_sys::OrtTypeInfo> {
 		let mut info_ptr: *mut ort_sys::OrtTypeInfo = ptr::null_mut();
 		match self {
@@ -358,7 +357,6 @@ impl Outlet {
 		&self.dtype
 	}
 
-	#[cfg(feature = "api-22")]
 	pub(crate) fn make_value_info(name: &str, dtype: &ValueType) -> Option<NonNull<ort_sys::OrtValueInfo>> {
 		let type_info = dtype.to_type_info().ok()?;
 		let _guard = run_on_drop(|| ortsys![unsafe ReleaseTypeInfo(type_info)]);
@@ -371,11 +369,6 @@ impl Outlet {
 		.ok()
 	}
 
-	#[cfg(not(feature = "api-22"))]
-	pub(crate) fn make_value_info(_name: &str, _dtype: &ValueType) -> Option<NonNull<ort_sys::OrtValueInfo>> {
-		None
-	}
-
 	#[inline]
 	pub(crate) fn into_value_info_ptr(mut self) -> Option<NonNull<ort_sys::OrtValueInfo>> {
 		let value_info = self.value_info;
@@ -386,7 +379,6 @@ impl Outlet {
 
 impl Drop for Outlet {
 	fn drop(&mut self) {
-		#[cfg(feature = "api-22")]
 		if self.drop {
 			ortsys![unsafe ReleaseValueInfo(self.value_info.expect("OrtValueInfo should not be null").as_ptr())];
 		}
@@ -475,7 +467,6 @@ mod tests {
 	}
 
 	#[test]
-	#[cfg(feature = "api-22")]
 	fn test_tensor_to_from_type_info() -> crate::Result<()> {
 		let ty = ValueType::Tensor {
 			ty: TensorElementType::Float16,
@@ -492,7 +483,6 @@ mod tests {
 	}
 
 	#[test]
-	#[cfg(feature = "api-22")]
 	fn test_map_to_from_type_info() -> crate::Result<()> {
 		let ty = ValueType::Map {
 			key: TensorElementType::Float32,
@@ -508,7 +498,6 @@ mod tests {
 	}
 
 	#[test]
-	#[cfg(feature = "api-22")]
 	fn test_sequence_to_from_type_info() -> crate::Result<()> {
 		let ty = ValueType::Sequence(Box::new(ValueType::Tensor {
 			ty: TensorElementType::Float16,
@@ -525,7 +514,6 @@ mod tests {
 	}
 
 	#[test]
-	#[cfg(feature = "api-22")]
 	fn test_all_type_info() -> crate::Result<()> {
 		let ty = ValueType::Optional(Box::new(ValueType::Sequence(Box::new(ValueType::Tensor {
 			ty: TensorElementType::Float16,

@@ -44,7 +44,6 @@ pub mod util;
 pub mod value;
 #[doc(hidden)]
 pub mod api {
-	pub use super::api as ort;
 	#[cfg(all(feature = "training", not(all(target_family = "wasm", target_os = "unknown"))))]
 	pub use super::training::training_api as training;
 	pub use super::{api as ort, compiler::compile_api as compile, editor::editor_api as editor};

@@ -384,6 +384,10 @@ impl Session {
 	) -> Result<SessionOutputs<'b>> {
 		use crate::util::run_on_drop;
 
+		if !Arc::ptr_eq(&binding.session, &self.inner) {
+			return Err(Error::new_with_code(ErrorCode::InvalidArgument, "This `IoBinding` was created by a different session"));
+		}
+
 		self.inner.wait_for_async_run();
 		binding.rebind_dirty_inputs()?;
 		binding.prepare_outputs()?;
@@ -867,6 +871,16 @@ mod tests {
 
 		binding.clear_outputs();
 		assert!(session.run_binding(&binding).is_err());
+		Ok(())
+	}
+
+	#[test]
+	fn test_run_binding_from_another_session() -> Result<()> {
+		let session_a = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
+		let mut session_b = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
+		let binding = session_a.create_binding()?;
+		let err = session_b.run_binding(&binding).expect_err("");
+		assert_eq!(err.code(), ErrorCode::InvalidArgument);
 		Ok(())
 	}
 

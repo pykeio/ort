@@ -112,7 +112,7 @@ pub struct IoBinding {
 	pub(crate) output_values: MiniMap<String, BoundOutput>,
 	last_outputs: RefCell<SmallVec<[Weak<ValueInner>; STACK_SESSION_OUTPUTS]>>,
 	maybe_pending_copies: Cell<bool>,
-	_session: Arc<SharedSessionInner>
+	pub(crate) session: Arc<SharedSessionInner>
 }
 
 #[derive(Debug)]
@@ -210,7 +210,7 @@ impl IoBinding {
 			output_values: MiniMap::new(),
 			last_outputs: RefCell::new(SmallVec::new()),
 			maybe_pending_copies: Cell::new(false),
-			_session: session.inner()
+			session: session.inner()
 		})
 	}
 

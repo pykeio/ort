@@ -415,7 +415,7 @@ impl<O: SelectedOutputMarker> RunOptions<O> {
 
 	pub fn add_adapter(&mut self, adapter: &Adapter) -> Result<()> {
 		let Some(inner) = Arc::get_mut(&mut self.inner) else {
-			panic!("Expected RunOptions to have exclusive access");
+			return Err(Error::new("Expected RunOptions to have exclusive access"));
 		};
 		ortsys![unsafe RunOptionsAddActiveLoraAdapter(inner.ptr.as_ptr(), adapter.ptr())?];
 		inner.adapters.push(Arc::clone(&adapter.inner));

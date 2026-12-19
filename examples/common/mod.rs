@@ -12,7 +12,7 @@ pub fn init() -> ort::Result<()> {
 	};
 
 	#[cfg(all(not(feature = "backend-candle"), not(feature = "backend-tract")))]
-	ort::init()
+	let _ = ort::init()
 		.with_execution_providers([
 			#[cfg(feature = "tensorrt")]
 			TensorRT::default().build(),

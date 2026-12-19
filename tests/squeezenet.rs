@@ -18,7 +18,7 @@ use ort_test_util::download_model;
 fn squeezenet_mushroom() -> ort::Result<()> {
 	const IMAGE_TO_LOAD: &str = "mushroom.png";
 
-	ort::init().with_name("integration_test").commit();
+	let _ = ort::init().with_name("integration_test").commit();
 
 	let session = Session::builder()?
 		.with_optimization_level(GraphOptimizationLevel::Level1)?

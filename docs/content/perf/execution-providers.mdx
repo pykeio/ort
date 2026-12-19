@@ -173,7 +173,7 @@ You can configure EPs to be registered for all sessions created throughout the p
 use ort::{ep, session::Session};
 
 fn main() -> anyhow::Result<()> {
-    ort::init()
+    let _ = ort::init()
         .with_execution_providers([
             #[cfg(feature = "cuda")]
             ep::CUDA::default().build()

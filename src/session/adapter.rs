@@ -271,7 +271,7 @@ mod tests {
 	#[test]
 	#[cfg(feature = "std")]
 	fn test_lora_bad_inputs() -> crate::Result<()> {
-		ort::init().commit();
+		let _ = ort::init().commit();
 
 		assert!(Adapter::from_file("tests/data/adapter.orl", Some(&Allocator::default())).is_err());
 		let lora_bytes = std::fs::read("tests/data/adapter.orl").expect("");

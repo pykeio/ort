@@ -14,7 +14,7 @@ pub(crate) const STACK_SESSION_INPUTS: usize = 6;
 // maximum number of session inputs to store on stack (~40 bytes per, + 16 bytes for run_async)
 pub(crate) const STACK_SESSION_OUTPUTS: usize = 4;
 // maximum number of EPs to store on stack in both session options and environment (24 bytes per)
-pub(crate) const STACK_EXECUTION_PROVIDERS: usize = 6;
+pub(crate) const STACK_EXECUTION_PROVIDERS: usize = 2;
 // maximum size of a single string to use stack instead of allocation in with_cstr
 const STACK_CSTR_MAX: usize = 64;
 // maximum size of all strings in an array to use stack instead of allocation in with_cstr_ptr_array

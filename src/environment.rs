@@ -7,7 +7,7 @@
 //! ```no_run
 //! # use ort::ep;
 //! # fn main() -> ort::Result<()> {
-//! ort::init()
+//! let _ = ort::init()
 //! 	.with_execution_providers([
 //! 		#[cfg(feature = "cuda")]
 //! 		ep::CUDA::default().build()
@@ -26,7 +26,7 @@
 //! # use ort::ep;
 //! # fn main() -> ort::Result<()> {
 //! let lib_path = std::env::current_exe().unwrap().parent().unwrap().join("lib");
-//! ort::init_from(lib_path.join("onnxruntime.dll"))?
+//! let _ = ort::init_from(lib_path.join("onnxruntime.dll"))?
 //! 	.with_execution_providers([
 //! 		#[cfg(feature = "cuda")]
 //! 		ep::CUDA::default().build()
@@ -71,7 +71,6 @@ use crate::{
 };
 
 static CURRENT_ENV: OnceLock<Arc<Environment>> = OnceLock::new();
-static G_ENV_OPTIONS: OnceLock<EnvironmentBuilder> = OnceLock::new();
 static BUILD_LOCK: Mutex<()> = Mutex::new(());
 
 /// Holds shared global configuration for all [`Session`](crate::session::Session)s in the process.
@@ -95,19 +94,12 @@ impl Environment {
 	/// environment has fallen out of usage), a new environment will be created & committed.
 	///
 	/// [commit]: EnvironmentBuilder::commit
-	pub fn current() -> Result<Arc<Environment>> {
-		CURRENT_ENV.get_or_try_init(|| {
-			#[cfg(all(feature = "std", target_arch = "x86_64"))]
-			{
-				if ort_sys::USING_PYKE_BINARIES && !std::is_x86_feature_detected!("avx2") {
-					eprintln!(
-						"WARNING: This CPU does not support AVX2, which is required by ort's prebuilt ONNX Runtime binaries. The app will likely crash with an illegal instruction error; use a custom build of ONNX Runtime to fix."
-					);
-				}
-			}
+	pub fn current() -> Result<Arc<Environment>, Error> {
+		pre_commit();
 
-			G_ENV_OPTIONS.get_or_init(EnvironmentBuilder::new).create_environment()
-		}).map(Arc::clone)
+		CURRENT_ENV
+			.get_or_try_init(|| EnvironmentBuilder::new().create_environment())
+			.map(Arc::clone)
 	}
 
 	/// Sets the global log level.
@@ -531,7 +523,7 @@ impl EnvironmentBuilder {
 	/// # fn main() -> ort::Result<()> {
 	/// use std::sync::Arc;
 	///
-	/// ort::init()
+	/// let _ = ort::init()
 	/// 	.with_logger(Arc::new(
 	/// 		|level: ort::logging::LogLevel, category: &str, id: &str, code_location: &str, message: &str| {
 	/// 			// ...
@@ -642,12 +634,43 @@ impl EnvironmentBuilder {
 		}))
 	}
 
-	/// Commit the environment configuration.
+	/// Commit the environment, returning it.
 	///
-	/// Returns `true` if the environment configuration was successfully committed; returns `false` if an environment
-	/// has already been configured, indicating this config will not take effect.
-	pub fn commit(self) -> bool {
-		G_ENV_OPTIONS.try_insert_with(|| self)
+	/// Errors if the environment couldn't be created or if an environment already exists (retrieve it with
+	/// [`Environment::current`]). [`Error::recover`] can be used to get this `EnvironmentBuilder` back.
+	pub fn commit(self) -> Result<Arc<Environment>, Error<Self>> {
+		pre_commit();
+
+		let mut container = Some(self);
+		match CURRENT_ENV.get_or_try_init(|| {
+			let builder = unsafe { container.take().unwrap_unchecked() };
+			match builder.create_environment() {
+				Ok(env) => Ok(env),
+				Err(e) => {
+					container = Some(builder);
+					Err(e)
+				}
+			}
+		}) {
+			Ok(env) => {
+				if let Some(builder) = container {
+					return Err(Error::new("An environment already exists").with_recover(builder));
+				}
+				Ok(Arc::clone(env))
+			}
+			Err(e) => Err(e.with_recover(container.take().expect("unreachable")))
+		}
+	}
+}
+
+fn pre_commit() {
+	#[cfg(all(feature = "std", target_arch = "x86_64"))]
+	{
+		if ort_sys::USING_PYKE_BINARIES && !std::is_x86_feature_detected!("avx2") {
+			eprintln!(
+				"WARNING: This CPU does not support AVX2, which is required by ort's prebuilt ONNX Runtime binaries. The app will likely crash with an illegal instruction error; use a custom build of ONNX Runtime to fix."
+			);
+		}
 	}
 }
 
@@ -656,7 +679,7 @@ impl EnvironmentBuilder {
 /// ```
 /// # use ort::ep;
 /// # fn main() -> ort::Result<()> {
-/// ort::init()
+/// let _ = ort::init()
 /// 	.with_execution_providers([
 /// 		#[cfg(feature = "cuda")]
 /// 		ep::CUDA::default().build()
@@ -688,7 +711,7 @@ pub fn init() -> EnvironmentBuilder {
 /// # use ort::ep;
 /// # fn main() -> Result<(), ort::LoadDynamicError> {
 /// let lib_path = std::env::current_exe().unwrap().parent().unwrap().join("lib");
-/// ort::init_from(lib_path.join("onnxruntime.dll"))?
+/// let _ = ort::init_from(lib_path.join("onnxruntime.dll"))?
 /// 	.with_execution_providers([
 /// 		#[cfg(feature = "cuda")]
 /// 		ep::CUDA::default().build()

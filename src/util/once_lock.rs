@@ -105,10 +105,10 @@ impl<T> OnceLock<T> {
 		}
 	}
 
-	pub fn try_insert_with<F: FnOnce() -> T>(&self, inserter: F) -> bool {
+	pub fn try_insert_with<F: FnOnce() -> T>(&self, inserter: F) -> Result<(), &T> {
 		let mut container = Some(inserter);
-		self.get_or_init(|| (unsafe { container.take().unwrap_unchecked() })());
-		container.is_none()
+		let value = self.get_or_init(|| (unsafe { container.take().unwrap_unchecked() })());
+		if container.is_none() { Ok(()) } else { Err(value) }
 	}
 }
 
@@ -144,7 +144,7 @@ mod tests {
 		once.get_or_init(|| called += 1);
 		assert_eq!(called, 1);
 
-		assert!(!once.try_insert_with(|| called += 1));
+		assert!(!once.try_insert_with(|| called += 1).is_ok());
 		assert_eq!(called, 1);
 	}
 
@@ -152,8 +152,8 @@ mod tests {
 	fn test_once_try_insert() {
 		let once = OnceLock::new();
 		assert_eq!(once.get(), None);
-		assert!(once.try_insert_with(|| 1));
-		assert!(!once.try_insert_with(|| 2));
+		assert!(once.try_insert_with(|| 1).is_ok());
+		assert!(!once.try_insert_with(|| 2).is_ok());
 		assert_eq!(once.get(), Some(&1));
 	}
 

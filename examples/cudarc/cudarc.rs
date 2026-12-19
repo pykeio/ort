@@ -21,7 +21,7 @@ fn main() -> anyhow::Result<()> {
 		.init();
 
 	#[rustfmt::skip]
-	ort::init()
+	let _ = ort::init()
 		.with_execution_providers([
 			ep::CUDA::default()
 				.build()

@@ -23,7 +23,7 @@ fn test_data(name: &str) -> PathBuf {
 
 fn init_env() {
 	unsafe { ort::set_api(ort_candle::api()) };
-	ort::init().commit();
+	let _ = ort::init().commit();
 }
 
 #[test]

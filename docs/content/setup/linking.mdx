@@ -55,7 +55,7 @@ ort = { version = "2", features = [ "load-dynamic" ] }
             // `init_from` returns a `Result<EnvironmentBuilder>` which you can use to further configure the environment
             // before `.commit()`ing; see the Environment docs for more information on what you can configure.
             // `init_from` will return an `Err` if it fails to load the dylib.
-            ort::init_from(dylib_path)?.commit();
+            let _ = ort::init_from(dylib_path)?.commit();
 
             // Now we can use `ort`!
             let session = Session::builder()?.commit_from_file("model.onnx")?;

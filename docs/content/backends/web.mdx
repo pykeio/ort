@@ -165,7 +165,7 @@ use wasm_bindgen::JsError;
 async fn init() -> Result<(), JsError> {
     unsafe { ort::set_api(ort_web::api().await?) };
 
-    ort::init()
+    let _ = ort::init()
         .with_telemetry(false)
         .commit();
 

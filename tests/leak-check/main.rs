@@ -76,7 +76,7 @@ impl Operator for CustomOpTwo {
 }
 
 fn main() -> ort::Result<()> {
-	ort::init().with_execution_providers([ep::CPU::default().build()]).commit();
+	let _ = ort::init().with_execution_providers([ep::CPU::default().build()]).commit();
 
 	let session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(CustomOpOne)?.add(CustomOpTwo)?)?

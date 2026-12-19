@@ -57,7 +57,7 @@ impl ThreadManager for StdThreadManager {
 fn global_thread_manager() -> ort::Result<()> {
 	let stats = Arc::new(ThreadStats { active_threads: AtomicUsize::new(0) });
 
-	ort::init()
+	let _ = ort::init()
 		.with_name("integration_test")
 		.with_global_thread_pool(
 			GlobalThreadPoolOptions::default()

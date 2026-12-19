@@ -23,7 +23,7 @@ thread_local! {
 
 async fn mul_add_session() -> ort::Result<Session> {
 	unsafe { ort::set_api(ort_web::api(ort_web::FEATURE_NONE).await.expect("failed to load runtime")) };
-	ort::init().with_telemetry(false).commit();
+	let _ = ort::init().with_telemetry(false).commit();
 
 	Session::builder()?.commit_from_memory(MODEL_MUL_ADD).await
 }

@@ -521,7 +521,7 @@ mod tests {
 
 	#[test]
 	fn test_config_entries() -> Result<()> {
-		ort::init().commit();
+		let _ = ort::init().commit();
 
 		let mut options = RunOptions::new()?;
 		assert_eq!(options.get("foobar"), None);

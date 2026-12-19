@@ -1,5 +1,5 @@
 use ort::{
-	environment::{Environment, GlobalThreadPoolOptions},
+	environment::GlobalThreadPoolOptions,
 	ep,
 	logging::LogLevel,
 	session::Session,
@@ -8,7 +8,7 @@ use ort::{
 
 #[test]
 fn environment_options() -> ort::Result<()> {
-	ort::init()
+	let env = ort::init()
 		.with_name("env-test")
 		.with_telemetry(false)
 		.with_execution_providers([ep::CPU::default().with_arena_allocator(false).build()])
@@ -19,13 +19,13 @@ fn environment_options() -> ort::Result<()> {
 				.with_spin_control(false)?
 				.with_flush_to_zero()?
 		)
-		.commit();
+		.commit()
+		.map_err(|e| e.without_recover())?;
 
-	let env = Environment::current()?;
 	assert_eq!(env.execution_providers().len(), 1);
 	env.set_log_level(LogLevel::Warning);
 
-	assert!(!ort::init().commit(), "cannot commit after initializing an environment");
+	assert!(ort::init().commit().is_err(), "cannot commit after initializing an environment");
 
 	for builder in [
 		Session::builder()?,

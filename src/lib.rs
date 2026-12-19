@@ -261,7 +261,9 @@ fn setup_api() -> ApiPointer {
 /// backends (`ort-tract`, `ort-candle`, `ort-web`) do, but a flawed third-party backend can seriously mess up your
 /// program!
 pub unsafe fn set_api(api: ort_sys::OrtApi) -> bool {
-	G_ORT_API.try_insert_with(|| ApiPointer(unsafe { NonNull::new_unchecked(Box::leak(Box::new(api))) }))
+	G_ORT_API
+		.try_insert_with(|| ApiPointer(unsafe { NonNull::new_unchecked(Box::leak(Box::new(api))) }))
+		.is_ok()
 }
 
 /// Trait to access raw pointers from safe types which wrap unsafe [`ort_sys`] types.

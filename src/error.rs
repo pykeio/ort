@@ -174,6 +174,11 @@ impl<R: Sized> Error<R> {
 	pub fn recover(self) -> R {
 		self.recover
 	}
+
+	#[inline]
+	pub fn without_recover(self) -> Error {
+		Error { recover: (), inner: self.inner }
+	}
 }
 
 impl<R> fmt::Display for Error<R> {

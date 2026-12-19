@@ -51,7 +51,7 @@ use core::{
 	any::Any,
 	ffi::c_void,
 	fmt,
-	mem::forget,
+	mem::{ManuallyDrop, forget},
 	panic::AssertUnwindSafe,
 	ptr::{self, NonNull},
 	sync::atomic::{AtomicBool, Ordering}
@@ -293,7 +293,7 @@ impl GlobalThreadPoolOptions {
 	/// Use a custom [thread manager](ThreadManager) to spawn threads for the global thread pool.
 	pub fn with_thread_manager<T: ThreadManager + Any + 'static>(mut self, manager: T) -> Result<Self> {
 		let manager = Arc::new(manager);
-		ortsys![unsafe SetGlobalCustomThreadCreationOptions(self.ptr_mut(), (&*manager as *const T as *mut T).cast())?];
+		ortsys![unsafe SetGlobalCustomThreadCreationOptions(self.ptr_mut(), (Arc::into_raw(Arc::clone(&manager)) as *mut T).cast())?];
 		ortsys![unsafe SetGlobalCustomCreateThreadFn(self.ptr_mut(), Some(thread_create::<T>))?];
 		ortsys![unsafe SetGlobalCustomJoinThreadFn(self.ptr_mut(), Some(thread_join::<T>))?];
 		self.thread_manager = Some(manager as Arc<dyn Any>);
@@ -346,7 +346,7 @@ impl Drop for GlobalThreadPoolOptions {
 /// 		}))
 /// 	}
 ///
-/// 	fn join(thread: Self::Thread) -> ort::Result<()> {
+/// 	fn join(&self, thread: Self::Thread) -> ort::Result<()> {
 /// 		let _ = thread.join();
 /// 		Ok(())
 /// 	}
@@ -364,11 +364,12 @@ pub trait ThreadManager: Send + Sync {
 	fn create(&self, work: impl FnOnce() + Send + 'static) -> crate::Result<Self::Thread>;
 
 	/// Wait for the thread to finish, like [`std::thread::JoinHandle::join`].
-	fn join(thread: Self::Thread) -> crate::Result<()>;
+	fn join(&self, thread: Self::Thread) -> crate::Result<()>;
 }
 
-struct ManagedThread<Thread> {
-	thread: Thread,
+struct ManagedThread<T: ThreadManager> {
+	thread: T::Thread,
+	manager: Arc<T>,
 	finished: Arc<AtomicBool>
 }
 
@@ -393,9 +394,9 @@ pub(crate) unsafe extern "C" fn thread_create<T: ThreadManager + Any>(
 	let finished = Arc::new(AtomicBool::new(false));
 	let finish_guard = FinishOnDrop(Arc::clone(&finished));
 
+	let manager = ManuallyDrop::new(unsafe { Arc::from_raw(ort_custom_thread_creation_options.cast::<T>()) });
 	let runner = || {
-		let manager = unsafe { &mut *ort_custom_thread_creation_options.cast::<T>() };
-		<T as ThreadManager>::create(manager, move || {
+		<T as ThreadManager>::create(&manager, move || {
 			let _finish_guard = finish_guard;
 			let p = ort_worker_fn_param;
 			unsafe { (ort_thread_worker_fn)(p.0) }
@@ -403,7 +404,11 @@ pub(crate) unsafe extern "C" fn thread_create<T: ThreadManager + Any>(
 	};
 	let res = catch_unwind(AssertUnwindSafe(runner));
 	match res {
-		Ok(Ok(thread)) => (Box::leak(Box::new(ManagedThread { thread, finished })) as *mut ManagedThread<<T as ThreadManager>::Thread>)
+		Ok(Ok(thread)) => (Box::leak(Box::new(ManagedThread {
+			thread,
+			manager: Arc::clone(&manager),
+			finished
+		})) as *mut ManagedThread<T>)
 			.cast_const()
 			.cast::<ort_sys::OrtCustomHandleType>(),
 		Ok(Err(e)) => {
@@ -420,10 +425,10 @@ pub(crate) unsafe extern "C" fn thread_create<T: ThreadManager + Any>(
 }
 
 pub(crate) unsafe extern "C" fn thread_join<T: ThreadManager + Any>(ort_custom_thread_handle: ort_sys::OrtCustomThreadHandle) {
-	let handle = unsafe { Box::from_raw(ort_custom_thread_handle.cast_mut().cast::<ManagedThread<<T as ThreadManager>::Thread>>()) };
-	let ManagedThread { thread, finished } = *handle;
+	let handle = unsafe { Box::from_raw(ort_custom_thread_handle.cast_mut().cast::<ManagedThread<T>>()) };
+	let ManagedThread { thread, manager, finished } = *handle;
 
-	if let Err(e) = catch_unwind(AssertUnwindSafe(|| <T as ThreadManager>::join(thread)))
+	if let Err(e) = catch_unwind(AssertUnwindSafe(|| <T as ThreadManager>::join(&manager, thread)))
 		.map_err(|_| Error::new_with_code(ErrorCode::RuntimeException, "Panicked while trying to join thread"))
 	{
 		crate::error!("Failed to join thread using manager: {e}");
@@ -755,19 +760,19 @@ mod tests {
 	}
 
 	impl ThreadManager for MisbehavingThreadManager {
-		type Thread = (JoinHandle<()>, Arc<AtomicUsize>);
+		type Thread = JoinHandle<()>;
 
 		fn create(&self, work: impl FnOnce() + Send + 'static) -> Result<Self::Thread> {
 			match self.behavior {
 				Behavior::FailCreate => Err(Error::new("no threads today")),
 				Behavior::PanicOnCreate => panic!("no threads today"),
-				Behavior::FailJoin => Ok((thread::spawn(work), Arc::clone(&self.joined)))
+				Behavior::FailJoin => Ok(thread::spawn(work))
 			}
 		}
 
-		fn join((thread, joined): Self::Thread) -> Result<()> {
+		fn join(&self, thread: Self::Thread) -> Result<()> {
 			let _ = thread.join();
-			joined.fetch_add(1, Ordering::AcqRel);
+			self.joined.fetch_add(1, Ordering::AcqRel);
 			Err(Error::new("joined but complaining about it"))
 		}
 	}

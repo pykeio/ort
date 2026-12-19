@@ -47,7 +47,7 @@ impl ThreadManager for StdThreadManager {
 		Ok(StdThread::spawn(work, &self.stats))
 	}
 
-	fn join(thread: Self::Thread) -> ort::Result<()> {
+	fn join(&self, thread: Self::Thread) -> ort::Result<()> {
 		thread.join();
 		Ok(())
 	}

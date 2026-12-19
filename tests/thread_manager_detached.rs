@@ -21,7 +21,7 @@ impl ThreadManager for DetachedThreadManager {
 		Ok(())
 	}
 
-	fn join(_: Self::Thread) -> ort::Result<()> {
+	fn join(&self, _: Self::Thread) -> ort::Result<()> {
 		Ok(())
 	}
 }

@@ -405,7 +405,7 @@ impl<O: SelectedOutputMarker> RunOptions<O> {
 	/// # 	Ok(())
 	/// # }
 	/// ```
-	pub fn get(&mut self, key: impl AsRef<str>) -> Option<String> {
+	pub fn get(&self, key: impl AsRef<str>) -> Option<String> {
 		let cstr =
 			with_cstr(key.as_ref().as_bytes(), &|key| Ok(NonNull::new(ortsys![unsafe GetRunConfigEntry(self.inner.ptr.as_ptr(), key.as_ptr())].cast_mut())))
 				.ok()??;

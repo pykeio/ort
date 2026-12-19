@@ -4,10 +4,9 @@ use image::{ImageBuffer, Luma, Pixel, imageops::FilterType};
 use ort::{
 	inputs,
 	session::{Session, builder::GraphOptimizationLevel},
-	util::ArrayExt,
 	value::TensorRef
 };
-use ort_test_util::download_model;
+use ort_test_util::{download_model, softmax};
 
 #[test]
 fn mnist_5() -> ort::Result<()> {
@@ -52,9 +51,7 @@ fn mnist_5() -> ort::Result<()> {
 	// Perform the inference
 	let outputs = session.run(inputs![TensorRef::from_array_view(&array)?])?;
 
-	let mut probabilities: Vec<(usize, f32)> = outputs[0]
-		.try_extract_array()?
-		.softmax(ndarray::Axis(1))
+	let mut probabilities: Vec<(usize, f32)> = softmax(outputs[0].try_extract_array()?, ndarray::Axis(1))
 		.iter()
 		.copied()
 		.enumerate()

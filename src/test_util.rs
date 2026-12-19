@@ -69,14 +69,22 @@ pub fn download_model(url: &str) -> ort::Result<PathBuf> {
 	}
 }
 
+#[cfg(feature = "ndarray")]
+pub fn softmax(array: ndarray::ArrayViewD<f32>, axis: ndarray::Axis) -> ndarray::ArrayD<f32> {
+	let array = array.map(|v| v.exp());
+	let sum = array.sum_axis(axis).insert_axis(axis);
+	array / &sum
+}
+
 pub mod mnist {
 	use image::{ImageBuffer, Luma, Pixel};
 	use ndarray::{Array4, Axis};
 	use ort::{
 		Result,
-		util::ArrayExt,
 		value::{TensorValueTypeMarker, Value}
 	};
+
+	use super::softmax;
 
 	pub const MODEL_URL: &str = "https://cdn.pyke.io/0/pyke:ort-rs/example-models@0.0.0/mnist.onnx";
 
@@ -90,9 +98,7 @@ pub mod mnist {
 	}
 
 	pub fn extract_probabilities<T: TensorValueTypeMarker>(output: &Value<T>) -> Result<Vec<(usize, f32)>> {
-		let mut probabilities: Vec<(usize, f32)> = output
-			.try_extract_array()?
-			.softmax(Axis(1))
+		let mut probabilities: Vec<(usize, f32)> = softmax(output.try_extract_array()?, Axis(1))
 			.iter()
 			.copied()
 			.enumerate()

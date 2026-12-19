@@ -9,10 +9,9 @@ use ndarray::s;
 use ort::{
 	Error, inputs,
 	session::{Session, builder::GraphOptimizationLevel},
-	util::ArrayExt,
 	value::TensorRef
 };
-use ort_test_util::download_model;
+use ort_test_util::{download_model, softmax};
 
 #[test]
 fn squeezenet_mushroom() -> ort::Result<()> {
@@ -78,9 +77,7 @@ fn squeezenet_mushroom() -> ort::Result<()> {
 
 	// Downloaded model does not have a softmax as final layer; call softmax on second axis
 	// and iterate on resulting probabilities, creating an index to later access labels.
-	let mut probabilities: Vec<(usize, f32)> = outputs[0]
-		.try_extract_array()?
-		.softmax(ndarray::Axis(1))
+	let mut probabilities: Vec<(usize, f32)> = softmax(outputs[0].try_extract_array()?, ndarray::Axis(1))
 		.iter()
 		.copied()
 		.enumerate()

@@ -8,13 +8,13 @@ use crate::{
 	operator::{BoxedKernel, ComputeContext, Kernel, KernelContext, Operator, OperatorDomain, OperatorInput, OperatorOutput, ShapeInferenceContext},
 	session::Session,
 	util::Mutex,
-	value::{Outlet, Tensor, TensorElementType, TensorRef, TensorValueType}
+	value::{Outlet, Tensor, TensorElementType, TensorValueType}
 };
 
 struct CustomOpOne;
 
 impl Operator for CustomOpOne {
-	type Kernel<'attr> = BoxedKernel<'attr>;
+	type Kernel = BoxedKernel;
 
 	const INPLACES: &[(u32, u32)] = &[(0, 0), (1, 0)];
 
@@ -30,7 +30,7 @@ impl Operator for CustomOpOne {
 		[OperatorOutput::required(TensorElementType::Float32)]
 	}
 
-	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+	fn create_kernel(&self, _: &KernelContext) -> Result<Self::Kernel> {
 		Ok(Box::new(|ctx: &ComputeContext| {
 			let logger = ctx.logger()?;
 			crate::log!(logger, Warning @ "$sentinel1$");
@@ -57,7 +57,7 @@ impl Operator for CustomOpOne {
 struct CustomOpTwo;
 
 impl Operator for CustomOpTwo {
-	type Kernel<'attr> = BoxedKernel<'attr>;
+	type Kernel = BoxedKernel;
 
 	const INPLACES: &[(u32, u32)] = &[(0, 0)];
 
@@ -73,7 +73,7 @@ impl Operator for CustomOpTwo {
 		[OperatorOutput::required(TensorElementType::Int32)]
 	}
 
-	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+	fn create_kernel(&self, _: &KernelContext) -> Result<Self::Kernel> {
 		Ok(Box::new(|ctx: &ComputeContext| {
 			let logger = ctx.logger()?;
 			crate::log!(logger, Verbose @ "$sentinel2$");
@@ -133,7 +133,7 @@ fn test_custom_ops() -> Result<()> {
 struct AttrTesterIntFloat;
 
 impl Operator for AttrTesterIntFloat {
-	type Kernel<'attr> = BoxedKernel<'attr>;
+	type Kernel = BoxedKernel;
 
 	const INPLACES: &[(u32, u32)] = &[(0, 0)];
 
@@ -160,7 +160,7 @@ impl Operator for AttrTesterIntFloat {
 		Ok(())
 	}
 
-	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+	fn create_kernel(&self, _: &KernelContext) -> Result<Self::Kernel> {
 		Ok(Box::new(|ctx: &ComputeContext| {
 			let x = ctx.input(0)?.ok_or_else(|| Error::new("missing input"))?;
 			let (x_shape, x) = x.try_extract_tensor::<f32>()?;
@@ -177,7 +177,7 @@ impl Operator for AttrTesterIntFloat {
 struct AttrTesterString;
 
 impl Operator for AttrTesterString {
-	type Kernel<'attr> = BoxedKernel<'attr>;
+	type Kernel = BoxedKernel;
 
 	const INPLACES: &[(u32, u32)] = &[(0, 0)];
 
@@ -201,7 +201,7 @@ impl Operator for AttrTesterString {
 		Ok(())
 	}
 
-	fn create_kernel<'attr>(&self, ctx: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+	fn create_kernel(&self, ctx: &KernelContext) -> Result<Self::Kernel> {
 		#[cfg(feature = "api-25")]
 		assert_eq!(ctx.get::<Vec<String>>("strings"), Some(vec![String::from("more"), String::from("strings")]));
 
@@ -235,7 +235,7 @@ fn test_op_attrs() -> Result<()> {
 struct CopyTensorArrayAllVariadic;
 
 impl Operator for CopyTensorArrayAllVariadic {
-	type Kernel<'attr> = CopyVariadic;
+	type Kernel = CopyVariadic;
 
 	fn name(&self) -> &str {
 		"CopyTensorArrayAllVariadic"
@@ -257,7 +257,7 @@ impl Operator for CopyTensorArrayAllVariadic {
 		Ok(())
 	}
 
-	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+	fn create_kernel(&self, _: &KernelContext) -> Result<Self::Kernel> {
 		Ok(CopyVariadic { start: 0 })
 	}
 }
@@ -283,7 +283,7 @@ impl Kernel for CopyVariadic {
 struct CopyTensorArrayCombined;
 
 impl Operator for CopyTensorArrayCombined {
-	type Kernel<'attr> = BoxedKernel<'attr>;
+	type Kernel = BoxedKernel;
 
 	fn name(&self) -> &str {
 		"CopyTensorArrayCombined"
@@ -305,7 +305,7 @@ impl Operator for CopyTensorArrayCombined {
 		Ok(())
 	}
 
-	fn create_kernel<'attr>(&self, _info: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+	fn create_kernel(&self, _info: &KernelContext) -> Result<Self::Kernel> {
 		Ok(Box::new(move |ctx: &ComputeContext| {
 			if let Ok(Some(input)) = ctx.input(0) {
 				let mut output = ctx
@@ -362,7 +362,7 @@ struct PreallocatedOutputOp(Arc<Mutex<Vec<Option<Vec<i64>>>>>);
 
 #[cfg(feature = "api-30")]
 impl Operator for PreallocatedOutputOp {
-	type Kernel<'attr> = BoxedKernel<'attr>;
+	type Kernel = BoxedKernel;
 
 	fn name(&self) -> &str {
 		"CustomOpTwo"
@@ -376,7 +376,7 @@ impl Operator for PreallocatedOutputOp {
 		[OperatorOutput::required(TensorElementType::Int32)]
 	}
 
-	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+	fn create_kernel(&self, _: &KernelContext) -> Result<Self::Kernel> {
 		let seen = Arc::clone(&self.0);
 		Ok(Box::new(move |ctx: &ComputeContext| {
 			let x = ctx.input(0)?.ok_or_else(|| Error::new("missing input"))?;
@@ -446,7 +446,7 @@ struct AddOne {
 }
 
 impl Operator for AddOne {
-	type Kernel<'attr> = BoxedKernel<'attr>;
+	type Kernel = BoxedKernel;
 
 	const INPLACES: &[(u32, u32)] = &[(0, 0)];
 
@@ -467,7 +467,7 @@ impl Operator for AddOne {
 		ctx.set_output(0, &input)
 	}
 
-	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+	fn create_kernel(&self, _: &KernelContext) -> Result<Self::Kernel> {
 		let (in_place, checks_passed) = (Arc::clone(&self.in_place), Arc::clone(&self.checks_passed));
 		Ok(Box::new(move |ctx: &ComputeContext| {
 			let missing = || Error::new("missing input/output");
@@ -530,7 +530,7 @@ struct IdentityAddOne {
 }
 
 impl Operator for IdentityAddOne {
-	type Kernel<'attr> = BoxedKernel<'attr>;
+	type Kernel = BoxedKernel;
 
 	const ALIASES: &[(u32, u32)] = &[(0, 0)];
 
@@ -551,7 +551,7 @@ impl Operator for IdentityAddOne {
 		ctx.set_output(0, &input)
 	}
 
-	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+	fn create_kernel(&self, _: &KernelContext) -> Result<Self::Kernel> {
 		let check_passed = Arc::clone(&self.check_passed);
 		Ok(Box::new(move |ctx: &ComputeContext| {
 			let missing = || Error::new("missing input/output");
@@ -612,7 +612,7 @@ struct KernelInfoRecord {
 struct KernelInfoTester(Arc<Mutex<KernelInfoRecord>>);
 
 impl Operator for KernelInfoTester {
-	type Kernel<'attr> = BoxedKernel<'attr>;
+	type Kernel = BoxedKernel;
 
 	fn name(&self) -> &str {
 		"KernelInfoTester"
@@ -626,7 +626,7 @@ impl Operator for KernelInfoTester {
 		[OperatorOutput::required(TensorElementType::Float32)]
 	}
 
-	fn create_kernel<'attr>(&self, ctx: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+	fn create_kernel(&self, ctx: &KernelContext) -> Result<Self::Kernel> {
 		let mut record = self.0.lock();
 		record.float = ctx.get::<f32>("float");
 		record.floats = ctx.get::<Vec<f32>>("floats");
@@ -634,7 +634,7 @@ impl Operator for KernelInfoTester {
 		record.ints = ctx.get::<Vec<i64>>("ints");
 		record.string = ctx.get::<String>("string");
 		record.strings = ctx.get::<Vec<String>>("strings");
-		record.tensor = ctx.get::<TensorRef<'attr, f32>>("tensor").map(|t| {
+		record.tensor = ctx.get::<Tensor<f32>>("tensor").map(|t| {
 			let (shape, data) = t.extract_tensor();
 			(shape.to_vec(), data.to_vec())
 		});
@@ -726,7 +726,7 @@ struct FailingOp {
 }
 
 impl Operator for FailingOp {
-	type Kernel<'attr> = BoxedKernel<'attr>;
+	type Kernel = BoxedKernel;
 
 	fn name(&self) -> &str {
 		"KernelInfoTester"
@@ -740,7 +740,7 @@ impl Operator for FailingOp {
 		[OperatorOutput::required(TensorElementType::Float32)]
 	}
 
-	fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+	fn create_kernel(&self, _: &KernelContext) -> Result<Self::Kernel> {
 		if self.fail_creation {
 			return Err(Error::new("$no kernel for you$"));
 		}

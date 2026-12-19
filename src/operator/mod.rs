@@ -36,7 +36,7 @@ use crate::{
 /// [`Operator`] structs can return the same name in [`Operator::name`] so that they are usable as simply
 /// `my.domain:Sort` in the graph.
 pub trait Operator: Send + Sync {
-	type Kernel<'attr>: Kernel + 'attr;
+	type Kernel: Kernel;
 
 	/// A list of which inputs can be reused for an output if the shapes are identical; i.e. the operation for
 	/// those outputs can be performed inplace, allowing the graph optimizer to save memory.
@@ -79,7 +79,7 @@ pub trait Operator: Send + Sync {
 	fn inputs(&self) -> impl IntoIterator<Item = OperatorInput>;
 	fn outputs(&self) -> impl IntoIterator<Item = OperatorOutput>;
 
-	fn create_kernel<'attr>(&self, kctx: &KernelContext<'attr>) -> crate::Result<Self::Kernel<'attr>>;
+	fn create_kernel(&self, kctx: &KernelContext) -> crate::Result<Self::Kernel>;
 
 	fn infer_shape(&self, ctx: &mut ShapeInferenceContext) -> crate::Result<()> {
 		let _ = ctx;

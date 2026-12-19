@@ -339,7 +339,7 @@ mod tests {
 	}
 
 	impl Operator for SlowOp {
-		type Kernel<'attr> = BoxedKernel<'attr>;
+		type Kernel = BoxedKernel;
 
 		fn name(&self) -> &str {
 			self.name
@@ -353,7 +353,7 @@ mod tests {
 			[OperatorOutput::required(self.output_type)]
 		}
 
-		fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> Result<Self::Kernel<'attr>> {
+		fn create_kernel(&self, _: &KernelContext) -> Result<Self::Kernel> {
 			let activity = Arc::clone(&self.activity);
 			Ok(Box::new(move |ctx: &ComputeContext| {
 				activity.calls.fetch_add(1, Ordering::SeqCst);

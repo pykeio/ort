@@ -15,7 +15,7 @@ use crate::{Result, error::IntoStatus};
 // `Operator` itself isn't dyn-compatible, which we'd need for some methods, so we have to manually emulate `dyn` for
 // those.
 struct OperatorVTable {
-	create_kernel: for<'attr> fn(*const (), attributes: &KernelContext<'attr>) -> crate::Result<Box<dyn Kernel + 'attr>>,
+	create_kernel: fn(*const (), attributes: &KernelContext) -> crate::Result<Box<dyn Kernel>>,
 	infer_shape: fn(*const (), ctx: &mut ShapeInferenceContext) -> crate::Result<()>,
 	versions: fn(*const ()) -> RangeInclusive<u32>,
 	drop: fn(*mut ())
@@ -28,7 +28,7 @@ struct DynOperator {
 
 impl DynOperator {
 	pub fn create<O: Operator>(op: O) -> DynOperator {
-		fn create_kernel<'attr, O: Operator>(op: *const (), attributes: &KernelContext<'attr>) -> crate::Result<Box<dyn Kernel + 'attr>> {
+		fn create_kernel<O: Operator>(op: *const (), attributes: &KernelContext) -> crate::Result<Box<dyn Kernel>> {
 			let op = unsafe { &*op.cast::<O>() };
 			op.create_kernel(attributes).map(|k| Box::new(k) as Box<dyn Kernel>)
 		}
@@ -56,7 +56,7 @@ impl DynOperator {
 	}
 
 	#[inline(always)]
-	pub fn create_kernel<'attr>(&self, attributes: &KernelContext<'attr>) -> crate::Result<Box<dyn Kernel + 'attr>> {
+	pub fn create_kernel(&self, attributes: &KernelContext) -> crate::Result<Box<dyn Kernel>> {
 		(self.vtable.create_kernel)(self.op, attributes)
 	}
 	#[inline(always)]
@@ -348,7 +348,7 @@ mod tests {
 	struct Pairs<const N: usize>;
 
 	impl<const N: usize> Operator for Pairs<N> {
-		type Kernel<'attr> = BoxedKernel<'attr>;
+		type Kernel = BoxedKernel;
 
 		const INPLACES: &[(u32, u32)] = [(0, 0), (1, 0)].split_at(N).0;
 		const ALIASES: &[(u32, u32)] = [(1, 0), (0, 0)].split_at(N).0;
@@ -365,7 +365,7 @@ mod tests {
 			[OperatorOutput::required(TensorElementType::Float32)]
 		}
 
-		fn create_kernel<'attr>(&self, _: &KernelContext<'attr>) -> crate::Result<Self::Kernel<'attr>> {
+		fn create_kernel(&self, _: &KernelContext) -> crate::Result<Self::Kernel> {
 			Ok(Box::new(|_: &ComputeContext| Ok(())))
 		}
 	}

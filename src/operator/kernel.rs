@@ -10,7 +10,6 @@ use alloc::{
 use core::{
 	cell::{RefCell, RefMut},
 	ffi::{c_char, c_void},
-	marker::PhantomData,
 	panic::AssertUnwindSafe,
 	ptr::{self, NonNull},
 	slice
@@ -30,39 +29,38 @@ use crate::{
 	value::{DowncastableTarget, DynValue, IntoShape, Outlet, Value, ValueInner, ValueRef, ValueRefMut, ValueType}
 };
 
-pub trait Kernel: Send + Sync {
+pub trait Kernel: Send + Sync + 'static {
 	fn compute(&self, ctx: &ComputeContext) -> crate::Result<()>;
 }
 
 impl<F> Kernel for F
 where
-	F: Fn(&ComputeContext) -> crate::Result<()> + Send + Sync
+	F: Fn(&ComputeContext) -> crate::Result<()> + Send + Sync + 'static
 {
 	fn compute(&self, ctx: &ComputeContext) -> crate::Result<()> {
 		self(ctx)
 	}
 }
 
-pub type BoxedKernel<'ctx> = Box<dyn Kernel + 'ctx>;
+pub type BoxedKernel = Box<dyn Kernel>;
 
-impl Kernel for BoxedKernel<'_> {
+impl Kernel for BoxedKernel {
 	fn compute(&self, ctx: &ComputeContext) -> crate::Result<()> {
 		Kernel::compute(&**self, ctx)
 	}
 }
 
-pub struct KernelContext<'ctx> {
+pub struct KernelContext {
 	ptr: NonNull<ort_sys::OrtKernelInfo>,
-	should_release: bool,
-	_p: PhantomData<&'ctx ()>
+	should_release: bool
 }
 
-impl<'ctx> KernelContext<'ctx> {
+impl KernelContext {
 	pub(crate) fn from_ptr(ptr: NonNull<ort_sys::OrtKernelInfo>, should_release: bool) -> Self {
-		Self { ptr, should_release, _p: PhantomData }
+		Self { ptr, should_release }
 	}
 
-	pub fn get<T: FromKernelContext<'ctx>>(&self, name: impl AsRef<str>) -> Option<T> {
+	pub fn get<T: FromKernelContext>(&self, name: impl AsRef<str>) -> Option<T> {
 		with_cstr(name.as_ref().as_bytes(), &|name| unsafe { T::from_info(self.ptr.as_ptr(), name.as_ptr()) }).ok()
 	}
 
@@ -104,7 +102,7 @@ impl<'ctx> KernelContext<'ctx> {
 		Ok(outputs)
 	}
 
-	pub fn constant_input<T: DowncastableTarget>(&self, idx: usize) -> Result<ValueRef<'ctx, T>> {
+	pub fn constant_input<T: DowncastableTarget>(&self, idx: usize) -> Result<ValueRef<'_, T>> {
 		let mut value_ptr: *const ort_sys::OrtValue = ptr::null();
 		let mut is_constant = 0;
 		ortsys![unsafe KernelInfoGetConstantInput_tensor(self.ptr.as_ptr(), idx, &mut is_constant, &mut value_ptr)?];
@@ -133,28 +131,23 @@ impl<'ctx> KernelContext<'ctx> {
 		Ok(unsafe { Allocator::from_raw(ptr, false) })
 	}
 
-	pub fn logger(&self) -> Result<Logger<'ctx>> {
+	pub fn logger(&self) -> Result<Logger<'_>> {
 		let mut logger: *const ort_sys::OrtLogger = ptr::null_mut();
 		ortsys![unsafe KernelInfo_GetLogger(self.ptr.as_ptr(), &mut logger)?; nonNull(logger)];
 		Ok(unsafe { Logger::from_raw(logger) })
 	}
 }
 
-// TODO: The cloned context is still bound to 'ctx. Should it be 'static? When would one even use this?
-impl Clone for KernelContext<'_> {
+impl Clone for KernelContext {
 	fn clone(&self) -> Self {
 		let mut ptr = ptr::null_mut();
 		ortsys![unsafe CopyKernelInfo(self.ptr.as_ptr(), &mut ptr).expect("failed to clone KernelAttributes"); nonNull(ptr)];
 		crate::logging::create!(KernelAttributes, ptr);
-		Self {
-			ptr,
-			should_release: true,
-			_p: PhantomData
-		}
+		Self { ptr, should_release: true }
 	}
 }
 
-impl AsPointer for KernelContext<'_> {
+impl AsPointer for KernelContext {
 	type Sys = ort_sys::OrtKernelInfo;
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
@@ -162,7 +155,7 @@ impl AsPointer for KernelContext<'_> {
 	private_impl!();
 }
 
-impl Drop for KernelContext<'_> {
+impl Drop for KernelContext {
 	fn drop(&mut self) {
 		if self.should_release {
 			ortsys![unsafe ReleaseKernelInfo(self.ptr.as_ptr())];

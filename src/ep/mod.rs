@@ -217,7 +217,7 @@ impl fmt::Display for ArenaExtendStrategy {
 }
 
 #[derive(Default, Debug, Clone)]
-pub struct ExecutionProviderOptions(MiniMap<CString, CString>);
+pub struct ExecutionProviderOptions(MiniMap<CString, CString, 2>);
 
 impl ExecutionProviderOptions {
 	pub(crate) fn set(&mut self, key: impl Into<Vec<u8>>, value: impl Into<Vec<u8>>) {

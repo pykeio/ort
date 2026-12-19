@@ -57,7 +57,7 @@ pub struct OutputSelector {
 	use_defaults: bool,
 	default_blocklist: Vec<String>,
 	allowlist: Vec<String>,
-	preallocated_outputs: MiniMap<String, Value>
+	preallocated_outputs: MiniMap<String, Value, 0>
 }
 
 impl Default for OutputSelector {

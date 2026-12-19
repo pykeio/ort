@@ -4,23 +4,23 @@ use smallvec::SmallVec;
 
 // generally as performant or faster than HashMap<K, V> for <50 items. good enough for #[no_std]
 #[derive(Clone, PartialEq, Eq)]
-pub(crate) struct MiniMap<K, V> {
-	values: SmallVec<[(K, V); 6]>
+pub(crate) struct MiniMap<K, V, const N: usize = 6> {
+	values: SmallVec<[(K, V); N]>
 }
 
-impl<K, V> Default for MiniMap<K, V> {
+impl<K, V, const N: usize> Default for MiniMap<K, V, N> {
 	fn default() -> Self {
 		Self { values: SmallVec::new() }
 	}
 }
 
-impl<K, V> MiniMap<K, V> {
+impl<K, V, const N: usize> MiniMap<K, V, N> {
 	pub fn new() -> Self {
 		Self { values: SmallVec::new() }
 	}
 }
 
-impl<K: Eq, V> MiniMap<K, V> {
+impl<K: Eq, V, const N: usize> MiniMap<K, V, N> {
 	pub fn get<Q>(&self, key: &Q) -> Option<&V>
 	where
 		K: Borrow<Q>,
@@ -72,7 +72,7 @@ impl<K: Eq, V> MiniMap<K, V> {
 	}
 }
 
-impl<K: fmt::Debug, V: fmt::Debug> fmt::Debug for MiniMap<K, V> {
+impl<K: fmt::Debug, V: fmt::Debug, const N: usize> fmt::Debug for MiniMap<K, V, N> {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		f.debug_map().entries(self.values.iter().map(|(k, v)| (k, v))).finish()
 	}

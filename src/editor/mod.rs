@@ -153,7 +153,7 @@ impl Drop for Node {
 #[derive(Debug)]
 pub struct Graph {
 	ptr: NonNull<ort_sys::OrtGraph>,
-	_initializer_allocators: MiniMap<usize, Arc<AllocatorHandle>>
+	_initializer_allocators: MiniMap<usize, Arc<AllocatorHandle>, 0>
 }
 
 impl Graph {

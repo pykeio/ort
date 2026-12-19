@@ -31,7 +31,7 @@ struct IdentitySession {
 
 /// A simple graph in `.ort` format with a single `Identity` node between the input & output.
 static IDENTITY_MODEL: &[u8] = include_bytes!("./identity.ort");
-static SESSIONS: OnceLock<Mutex<MiniMap<IdentitySessionKey, IdentitySession>>> = OnceLock::new();
+static SESSIONS: OnceLock<Mutex<MiniMap<IdentitySessionKey, IdentitySession, 2>>> = OnceLock::new();
 /// `RunOptions` with [`RunOptions::disable_device_sync`], shared across `to_async()` calls to reduce allocations.
 static ASYNC_RUN_OPTIONS: OnceLock<RunOptions<NoSelectedOutputs>> = OnceLock::new();
 
@@ -295,7 +295,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Clone for Value<Type> {
 struct IdentitySessionHandle<'s> {
 	inner: &'static mut IdentitySession,
 	_src: DynTensorRef<'s>,
-	_guard: MutexGuard<'static, MiniMap<IdentitySessionKey, IdentitySession>>
+	_guard: MutexGuard<'static, MiniMap<IdentitySessionKey, IdentitySession, 2>>
 }
 
 impl<'s> IdentitySessionHandle<'s> {

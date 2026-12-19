@@ -108,8 +108,8 @@ use crate::{
 #[derive(Debug)]
 pub struct IoBinding {
 	ptr: NonNull<ort_sys::OrtIoBinding>,
-	held_inputs: MiniMap<String, BoundInput>,
-	pub(crate) output_values: MiniMap<String, BoundOutput>,
+	held_inputs: MiniMap<String, BoundInput, 4>,
+	pub(crate) output_values: MiniMap<String, BoundOutput, 4>,
 	last_outputs: RefCell<SmallVec<[Weak<ValueInner>; STACK_SESSION_OUTPUTS]>>,
 	maybe_pending_copies: Cell<bool>,
 	pub(crate) session: Arc<SharedSessionInner>

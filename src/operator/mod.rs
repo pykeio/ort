@@ -134,10 +134,10 @@ impl ShapeInferenceContext {
 
 impl AsPointer for ShapeInferenceContext {
 	type Sys = ort_sys::OrtShapeInferContext;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr
 	}
+	private_impl!();
 }
 
 pub struct OperatorDomain {
@@ -175,10 +175,10 @@ impl OperatorDomain {
 
 impl AsPointer for OperatorDomain {
 	type Sys = ort_sys::OrtCustomOpDomain;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for OperatorDomain {

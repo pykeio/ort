@@ -604,14 +604,10 @@ impl PrepackedWeights {
 
 impl AsPointer for PrepackedWeights {
 	type Sys = ort_sys::OrtPrepackedWeightsContainer;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.inner.0
 	}
-
-	fn ptr_mut(&mut self) -> *mut Self::Sys {
-		self.inner.0
-	}
+	private_impl!();
 }
 
 /// The policy used for [automatic device selection](SessionBuilder::with_auto_device).

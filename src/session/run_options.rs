@@ -473,10 +473,10 @@ impl<O: SelectedOutputMarker> RunOptions<O> {
 
 impl<O: SelectedOutputMarker> AsPointer for RunOptions<O> {
 	type Sys = ort_sys::OrtRunOptions;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.inner.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 #[cfg(test)]

@@ -474,10 +474,10 @@ unsafe impl Send for IoBinding {}
 
 impl AsPointer for IoBinding {
 	type Sys = ort_sys::OrtIoBinding;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for IoBinding {

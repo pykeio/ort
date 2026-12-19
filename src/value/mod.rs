@@ -164,10 +164,10 @@ impl ValueInner {
 
 impl AsPointer for ValueInner {
 	type Sys = ort_sys::OrtValue;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for ValueInner {
@@ -481,10 +481,10 @@ impl Value<DynValueTypeMarker> {
 
 impl<Type: ValueTypeMarker + ?Sized> AsPointer for Value<Type> {
 	type Sys = ort_sys::OrtValue;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.inner.ptr()
 	}
+	private_impl!();
 }
 
 #[cfg(test)]

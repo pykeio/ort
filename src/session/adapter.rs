@@ -17,10 +17,10 @@ pub(crate) struct AdapterInner {
 
 impl AsPointer for AdapterInner {
 	type Sys = ort_sys::OrtLoraAdapter;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for AdapterInner {
@@ -202,10 +202,10 @@ impl Adapter {
 
 impl AsPointer for Adapter {
 	type Sys = ort_sys::OrtLoraAdapter;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.inner.ptr()
 	}
+	private_impl!();
 }
 
 #[cfg(test)]

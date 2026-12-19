@@ -279,6 +279,8 @@ pub trait AsPointer {
 	fn ptr_mut(&mut self) -> *mut Self::Sys {
 		self.ptr().cast_mut()
 	}
+
+	private_trait!();
 }
 
 #[macro_export]

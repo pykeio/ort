@@ -204,10 +204,10 @@ impl<'a> Logger<'a> {
 
 impl<'a> AsPointer for Logger<'a> {
 	type Sys = ort_sys::OrtLogger;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 /// Logs a message to a given [`Logger`].

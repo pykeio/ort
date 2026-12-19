@@ -191,10 +191,10 @@ impl From<String> for Property {
 
 impl AsPointer for Checkpoint {
 	type Sys = ort_sys::OrtCheckpointState;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for Checkpoint {

@@ -96,10 +96,10 @@ impl<'e> Device<'e> {
 
 impl AsPointer for Device<'_> {
 	type Sys = ort_sys::OrtEpDevice;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 pub struct HardwareDevice<'e> {
@@ -154,10 +154,10 @@ impl<'e> HardwareDevice<'e> {
 
 impl AsPointer for HardwareDevice<'_> {
 	type Sys = ort_sys::OrtHardwareDevice;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 #[cfg(feature = "api-24")]

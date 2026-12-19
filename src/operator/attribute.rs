@@ -35,10 +35,10 @@ impl Drop for Attribute {
 
 impl AsPointer for Attribute {
 	type Sys = ort_sys::OrtOpAttr;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.0.as_ptr()
 	}
+	private_impl!();
 }
 
 #[diagnostic::on_unimplemented(message = "`{Self}` is not a supported operator attribute")]

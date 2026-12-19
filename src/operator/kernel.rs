@@ -156,10 +156,10 @@ impl Clone for KernelContext<'_> {
 
 impl AsPointer for KernelContext<'_> {
 	type Sys = ort_sys::OrtKernelInfo;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for KernelContext<'_> {
@@ -391,10 +391,10 @@ impl ComputeContext {
 
 impl AsPointer for ComputeContext {
 	type Sys = ort_sys::OrtKernelContext;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 extern "C" fn parallel_for_cb(user_data: *mut c_void, iterator: usize) {

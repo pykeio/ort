@@ -210,10 +210,10 @@ impl Default for Allocator {
 
 impl AsPointer for Allocator {
 	type Sys = ort_sys::OrtAllocator;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 /// A block of memory allocated by an [`Allocator`].
@@ -576,10 +576,10 @@ impl Hash for MemoryInfo<'_> {
 
 impl AsPointer for MemoryInfo<'_> {
 	type Sys = ort_sys::OrtMemoryInfo;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for MemoryInfo<'_> {

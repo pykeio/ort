@@ -169,10 +169,10 @@ impl Deref for DMLResource {
 
 impl AsPointer for DMLResource {
 	type Sys = ();
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.0.cast()
 	}
+	private_impl!();
 }
 
 impl Drop for DMLResource {

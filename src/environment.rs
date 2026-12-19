@@ -209,10 +209,10 @@ impl fmt::Debug for Environment {
 
 impl AsPointer for Environment {
 	type Sys = ort_sys::OrtEnv;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for Environment {
@@ -303,10 +303,10 @@ impl GlobalThreadPoolOptions {
 
 impl AsPointer for GlobalThreadPoolOptions {
 	type Sys = ort_sys::OrtThreadingOptions;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr
 	}
+	private_impl!();
 }
 
 impl Drop for GlobalThreadPoolOptions {

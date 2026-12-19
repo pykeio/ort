@@ -286,10 +286,10 @@ impl Trainer {
 
 impl AsPointer for Trainer {
 	type Sys = ort_sys::OrtTrainingSession;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.inner.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 #[derive(Clone, Copy)]

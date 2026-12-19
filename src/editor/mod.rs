@@ -139,6 +139,7 @@ impl AsPointer for Node {
 	fn ptr(&self) -> *const Self::Sys {
 		self.0.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for Node {
@@ -250,6 +251,7 @@ impl AsPointer for Graph {
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for Graph {
@@ -336,6 +338,7 @@ impl AsPointer for Model {
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for Model {

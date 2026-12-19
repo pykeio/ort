@@ -126,10 +126,10 @@ impl ModelMetadata<'_> {
 
 impl AsPointer for ModelMetadata<'_> {
 	type Sys = ort_sys::OrtModelMetadata;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for ModelMetadata<'_> {

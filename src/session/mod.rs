@@ -131,10 +131,10 @@ impl SharedSessionInner {
 
 impl AsPointer for SharedSessionInner {
 	type Sys = ort_sys::OrtSession;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.session_ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for SharedSessionInner {
@@ -372,10 +372,10 @@ unsafe impl Sync for Session {}
 
 impl AsPointer for Session {
 	type Sys = ort_sys::OrtSession;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.inner.ptr()
 	}
+	private_impl!();
 }
 
 #[derive(Debug, Clone)]

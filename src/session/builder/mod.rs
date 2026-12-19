@@ -184,10 +184,10 @@ impl SessionBuilder {
 
 impl AsPointer for SessionBuilder {
 	type Sys = ort_sys::OrtSessionOptions;
-
 	fn ptr(&self) -> *const Self::Sys {
 		self.session_options_ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 /// A handle which can be used to remotely terminate an in-progress session load.

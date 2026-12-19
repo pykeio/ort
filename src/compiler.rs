@@ -202,6 +202,7 @@ impl AsPointer for ModelCompiler<'_> {
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
 	}
+	private_impl!();
 }
 
 impl Drop for ModelCompiler<'_> {

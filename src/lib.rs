@@ -283,6 +283,7 @@ pub trait AsPointer {
 	private_trait!();
 }
 
+#[doc(hidden)]
 #[macro_export]
 macro_rules! ortsys {
 	($method:ident) => {

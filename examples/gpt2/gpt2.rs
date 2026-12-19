@@ -37,7 +37,7 @@ fn main() -> ort::Result<()> {
 	let mut rng = rand::rng();
 
 	// Load our model
-	let mut session = Session::builder()?
+	let session = Session::builder()?
 		.with_optimization_level(GraphOptimizationLevel::Level1)?
 		.with_intra_threads(1)?
 		.commit_from_file(ort_test_util::download_model("https://cdn.pyke.io/0/pyke:ort-rs/example-models@0.0.0/gpt2.onnx")?)?;

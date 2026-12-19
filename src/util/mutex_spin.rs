@@ -1,5 +1,6 @@
 use core::{
 	cell::UnsafeCell,
+	fmt,
 	ops::{Deref, DerefMut},
 	sync::atomic::{AtomicBool, Ordering}
 };
@@ -11,6 +12,12 @@ pub struct Mutex<T> {
 
 unsafe impl<T: Send> Send for Mutex<T> {}
 unsafe impl<T: Send> Sync for Mutex<T> {}
+
+impl<T> fmt::Debug for Mutex<T> {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.debug_struct("Mutex").field("is_locked", &self.is_locked).finish_non_exhaustive()
+	}
+}
 
 impl<T> Mutex<T> {
 	pub const fn new(data: T) -> Self {

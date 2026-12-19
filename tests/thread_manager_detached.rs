@@ -30,7 +30,7 @@ impl ThreadManager for DetachedThreadManager {
 fn detached_thread_manager() -> ort::Result<()> {
 	let created = Arc::new(AtomicUsize::new(0));
 	for _ in 0..8 {
-		let mut session = Session::builder()?
+		let session = Session::builder()?
 			.with_intra_threads(4)?
 			.with_thread_manager(DetachedThreadManager { created: Arc::clone(&created) })?
 			.commit_from_file("tests/data/upsample.onnx")?;

@@ -30,15 +30,15 @@ use crate::{
 	value::{DowncastableTarget, DynValue, IntoShape, Outlet, Value, ValueInner, ValueRef, ValueRefMut, ValueType}
 };
 
-pub trait Kernel: Send {
-	fn compute(&mut self, ctx: &ComputeContext) -> crate::Result<()>;
+pub trait Kernel: Send + Sync {
+	fn compute(&self, ctx: &ComputeContext) -> crate::Result<()>;
 }
 
 impl<F> Kernel for F
 where
-	F: FnMut(&ComputeContext) -> crate::Result<()> + Send
+	F: Fn(&ComputeContext) -> crate::Result<()> + Send + Sync
 {
-	fn compute(&mut self, ctx: &ComputeContext) -> crate::Result<()> {
+	fn compute(&self, ctx: &ComputeContext) -> crate::Result<()> {
 		self(ctx)
 	}
 }
@@ -46,8 +46,8 @@ where
 pub type BoxedKernel<'ctx> = Box<dyn Kernel + 'ctx>;
 
 impl Kernel for BoxedKernel<'_> {
-	fn compute(&mut self, ctx: &ComputeContext) -> crate::Result<()> {
-		Kernel::compute(&mut **self, ctx)
+	fn compute(&self, ctx: &ComputeContext) -> crate::Result<()> {
+		Kernel::compute(&**self, ctx)
 	}
 }
 

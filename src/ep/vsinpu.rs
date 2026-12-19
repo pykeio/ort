@@ -17,6 +17,8 @@ impl ExecutionProvider for VSINPU {
 
 	fn register(&self, session_builder: &mut SessionBuilder) -> Result<()> {
 		super::define_ep_register!(OrtSessionOptionsAppendExecutionProvider_VSINPU(options: *mut ort_sys::OrtSessionOptions) -> ort_sys::OrtStatusPtr);
-		unsafe { Error::result_from_status(OrtSessionOptionsAppendExecutionProvider_VSINPU(session_builder.ptr_mut())) }
+		unsafe { Error::result_from_status(OrtSessionOptionsAppendExecutionProvider_VSINPU(session_builder.ptr_mut())) }?;
+		session_builder.record_execution_provider(false);
+		Ok(())
 	}
 }

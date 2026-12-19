@@ -99,6 +99,8 @@ impl<E: SimpleExecutionProvider> ExecutionProvider for E {
 			ffi_options.value_ptrs(),
 			ffi_options.len(),
 		)?];
+		// TODO: check these
+		session_builder.record_execution_provider(false);
 		Ok(())
 	}
 }
@@ -223,6 +225,13 @@ impl ExecutionProviderOptions {
 			.insert(CString::new(key).expect("unexpected nul in key string"), CString::new(value).expect("unexpected nul in value string"));
 	}
 
+	pub(crate) fn get(&self, key: &str) -> Option<&str> {
+		self.0
+			.iter()
+			.find(|(k, _)| k.as_bytes() == key.as_bytes())
+			.and_then(|(_, v)| v.to_str().ok())
+	}
+
 	#[allow(unused)]
 	pub(crate) fn to_ffi(&self) -> ExecutionProviderOptionsFFI {
 		let (key_ptrs, value_ptrs) = self.0.iter().map(|(k, v)| (k.as_ptr(), v.as_ptr())).unzip();
@@ -281,7 +290,7 @@ pub(crate) use define_ep_register;
 /// Registers an EP whose options go through a `Create*ProviderOptions` struct, filled via `Update*ProviderOptions`.
 #[allow(unused)]
 macro_rules! register_with_options_struct {
-	($options:expr, $session_builder:expr, $ty:ty, $create:ident, $update:ident, $release:ident, $append:ident) => {{
+	($options:expr, $session_builder:expr, $ty:ty, $create:ident, $update:ident, $release:ident, $append:ident, $concurrent_runs:expr) => {{
 		let mut options: *mut $ty = ::core::ptr::null_mut();
 		$crate::ortsys![unsafe $create(&mut options)?];
 		let _guard = $crate::util::run_on_drop(|| $crate::ortsys![unsafe $release(options)]);
@@ -289,6 +298,7 @@ macro_rules! register_with_options_struct {
 		let ffi_options = $options.to_ffi();
 		$crate::ortsys![unsafe $update(options, ffi_options.key_ptrs(), ffi_options.value_ptrs(), ffi_options.len())?];
 		$crate::ortsys![unsafe $append($session_builder.ptr_mut(), options)?];
+		$session_builder.record_execution_provider($concurrent_runs);
 		Ok(())
 	}};
 }

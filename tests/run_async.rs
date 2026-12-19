@@ -7,7 +7,7 @@ use ort::{
 
 #[test]
 fn run_async_rejects_extra_inputs() -> ort::Result<()> {
-	let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
+	let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	let input = Tensor::<f32>::new(&Allocator::default(), [1i64, 64, 64, 3])?;
 	let options = RunOptions::new()?;
 
@@ -23,10 +23,10 @@ fn run_async_error_and_success() -> ort::Result<()> {
 	let options = RunOptions::new()?;
 
 	// ONNX Runtime refuses to run async with a single intra-op thread, which fails before the callback is set up.
-	let mut session = Session::builder()?.with_intra_threads(1)?.commit_from_file("tests/data/upsample.onnx")?;
+	let session = Session::builder()?.with_intra_threads(1)?.commit_from_file("tests/data/upsample.onnx")?;
 	assert!(session.run_async(ort::inputs![input.clone()], &options).is_err());
 
-	let mut session = Session::builder()?.with_intra_threads(2)?.commit_from_file("tests/data/upsample.onnx")?;
+	let session = Session::builder()?.with_intra_threads(2)?.commit_from_file("tests/data/upsample.onnx")?;
 	let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
 	for _ in 0..3 {
 		let outputs = rt.block_on(session.run_async(ort::inputs![input.clone()], &options)?)?;
@@ -37,7 +37,7 @@ fn run_async_error_and_success() -> ort::Result<()> {
 
 #[test]
 fn run_async_preallocated_output() -> ort::Result<()> {
-	let mut session = Session::builder()?.with_intra_threads(2)?.commit_from_file("tests/data/upsample.onnx")?;
+	let session = Session::builder()?.with_intra_threads(2)?.commit_from_file("tests/data/upsample.onnx")?;
 	let input = Tensor::<f32>::new(&Allocator::default(), [1i64, 64, 64, 3])?;
 	let output0 = session.outputs()[0].name().to_string();
 	let options = RunOptions::new()?.with_outputs(

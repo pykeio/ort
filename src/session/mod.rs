@@ -3,7 +3,7 @@
 //! ```
 //! # use ort::{session::Session, value::TensorRef};
 //! # fn main() -> ort::Result<()> {
-//! let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
+//! let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 //! let input = ndarray::Array4::<f32>::zeros((1, 64, 64, 3));
 //! let outputs = session.run(ort::inputs![TensorRef::from_array_view(&input)?])?;
 //! # 	Ok(())
@@ -47,6 +47,8 @@ mod output;
 mod run;
 mod run_options;
 #[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
+mod run_queue;
+#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
 pub use self::r#async::InferenceFut;
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 pub use self::io_binding::{BindableInput, BindableOutput, IoBinding};
@@ -72,8 +74,16 @@ pub struct SharedSessionInner {
 	session_ptr: NonNull<ort_sys::OrtSession>,
 	pub(crate) allocator: Allocator,
 	pub(crate) initialized: bool,
+
+	/// Whether runs of this session can't overlap because one of its EPs doesn't support concurrent runs.
+	pub(crate) exclusive_runs: bool,
 	#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
-	pub(crate) async_gate: r#async::AsyncRunGate,
+	pub(crate) run_queue: run_queue::RunQueue,
+	#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
+	pub(crate) async_runs: r#async::AsyncRunTracker,
+	#[cfg(not(feature = "std"))]
+	pub(crate) run_lock: crate::util::Mutex<()>,
+
 	/// Additional things we may need to hold onto for the duration of this session, like `OperatorDomain`s and
 	/// DLL handles for operator libraries.
 	_extras: SmallVec<[Arc<dyn Any>; 4]>,
@@ -83,14 +93,39 @@ pub struct SharedSessionInner {
 unsafe impl Send for SharedSessionInner {}
 unsafe impl Sync for SharedSessionInner {}
 
+#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
+pub(crate) type RunGuard<'s> = run_queue::RunGuard<'s>;
+#[cfg(not(feature = "std"))]
+pub(crate) type RunGuard<'s> = crate::util::MutexGuard<'s, ()>;
+#[cfg(all(feature = "std", target_family = "wasm", target_os = "unknown"))]
+pub(crate) type RunGuard<'s> = PhantomData<&'s ()>;
+
 impl SharedSessionInner {
-	/// Blocks until ONNX Runtime has finished a [`Session::run_async`] call whose future was dropped or forgotten.
-	///
-	/// This must be called before using the session in a way that requires exclusive access to it.
+	/// Acquires a lock if runs on this session can't overlap ([`SharedSessionInner::exclusive_runs`])
 	#[inline]
-	pub(crate) fn wait_for_async_run(&self) {
+	pub(crate) fn lock_for_runs(&self) -> Option<RunGuard<'_>> {
+		if !self.exclusive_runs {
+			return None;
+		}
 		#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
-		self.async_gate.wait();
+		return Some(self.run_queue.acquire());
+		#[cfg(not(feature = "std"))]
+		return Some(self.run_lock.lock());
+		#[cfg(all(feature = "std", target_family = "wasm", target_os = "unknown"))]
+		return None;
+	}
+
+	/// Ensures no run is going on, regardless of `exclusive_runs`, for things that mutate internal state
+	/// (e.g. `set_workload_type`)
+	#[inline]
+	pub(crate) fn wait_for_runs(&self) -> Option<RunGuard<'_>> {
+		#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
+		if !self.exclusive_runs {
+			self.async_runs.wait_for_idle();
+			return None;
+		}
+
+		self.lock_for_runs()
 	}
 }
 
@@ -116,20 +151,12 @@ impl Drop for SharedSessionInner {
 /// ```
 /// # use ort::{session::Session, value::TensorRef};
 /// # fn main() -> ort::Result<()> {
-/// let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
+/// let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 /// let input = ndarray::Array4::<f32>::zeros((1, 64, 64, 3));
 /// let outputs = session.run(ort::inputs![TensorRef::from_array_view(&input)?])?;
 /// # 	Ok(())
 /// # }
 /// ```
-///
-/// ### Why does `run` take `&mut self`?
-/// `run_*` methods take `&mut self` not because they mutate internal state, but because various ONNX Runtime
-/// internals -- like certain EP allocators or statistics trackers -- are not thread safe. Previous versions of
-/// `ort` that allowed concurrent inference often saw crashes and memory corruption, hence the change.
-///
-/// If you need concurrent inference, we recommend creating one session per thread or batching multiple requests
-/// at once until ONNX Runtime's thread safety issues are fixed.
 #[derive(Debug)]
 pub struct Session {
 	pub(crate) inner: Arc<SharedSessionInner>,
@@ -238,8 +265,7 @@ impl Session {
 	}
 
 	pub(crate) fn set_dynamic_option(&mut self, key: *const c_char, value: *const c_char) -> Result<()> {
-		self.inner.wait_for_async_run();
-
+		let _run_guard = self.inner.wait_for_runs();
 		ortsys![unsafe SetEpDynamicOptions(self.inner.session_ptr.as_ptr(), &key, &value, 1)?];
 		Ok(())
 	}
@@ -291,40 +317,14 @@ macro_rules! mut_methods {
 			)*
 		}
 	};
-
-	($(
-		$(#[$m:meta])*
-		$vis:vis async fn $name:ident $([$($fn_bounds:tt)*])? (&$($lt:lifetime)? mut $self:ident $(, $arg:ident: $arg_ty:ty)*) $(-> $ret:ty)?
-		$body:block
-	)*) => {
-		impl $crate::session::Session {
-			$(
-				$(#[$m])*
-				$vis async fn $name $(<$($fn_bounds)*>)? (&$($lt)? mut $self $(, $arg: $arg_ty)*) $(-> $ret)?
-				$body
-			)*
-		}
-
-		impl<'ims> $crate::session::InMemorySession<'ims> {
-			$(
-				$(#[$m])*
-				$vis async fn $name $(<$($fn_bounds)*>)? (&$($lt)? mut $self $(, $arg: $arg_ty)*) $(-> $ret)?
-				{
-					$self.session.$name($($arg),*).await
-				}
-			)*
-		}
-	};
 }
-pub(crate) use mut_methods;
 
 mut_methods! {
 	/// Ends profiling for this session. Returns the file name of the finalized profile.
 	///
 	/// Note that this must be explicitly called at the end of profiling, otherwise the profiling file will be empty.
 	pub fn end_profiling(&mut self) -> Result<String> {
-		self.inner.wait_for_async_run();
-
+		let _run_guard = self.inner.wait_for_runs();
 		let mut profiling_name: *mut c_char = ptr::null_mut();
 		ortsys![unsafe SessionEndProfiling(self.inner.session_ptr.as_ptr(), self.inner.allocator.ptr().cast_mut(), &mut profiling_name)?; nonNull(profiling_name)];
 		unsafe { AllocatedString::from_ptr(profiling_name.as_ptr(), &self.inner.allocator) }.map(|x| x.to_string())

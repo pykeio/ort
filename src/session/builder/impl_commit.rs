@@ -222,8 +222,13 @@ impl SessionBuilder {
 				session_ptr: ptr,
 				allocator,
 				initialized,
+				exclusive_runs: self.exclusive_runs,
 				#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
-				async_gate: Default::default(),
+				run_queue: Default::default(),
+				#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
+				async_runs: Default::default(),
+				#[cfg(not(feature = "std"))]
+				run_lock: crate::util::Mutex::new(()),
 				_extras: extras,
 				_environment: self.environment.clone()
 			}),
@@ -313,7 +318,7 @@ mod tests {
 		let mut model_bytes = fs::read("tests/data/add_constant.ort").expect("failed to read model");
 		let input = Tensor::<f32>::from_array(([64_usize], vec![1.0; 64]))?;
 
-		let mut session = Session::builder()?
+		let session = Session::builder()?
 			.with_config_entry("session.use_ort_model_bytes_directly", "1")?
 			.with_config_entry("session.use_ort_model_bytes_for_initializers", "1")?
 			.commit_from_memory(&model_bytes)?;

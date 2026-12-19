@@ -266,13 +266,13 @@ mod tests {
 	fn test_1_30_config_keys() -> crate::Result<()> {
 		let input = Tensor::<f32>::from_array(([1_usize, 64, 64, 3], vec![0.5_f32; 64 * 64 * 3]))?;
 		for enable in [false, true] {
-			let mut session = Session::builder()?
+			let session = Session::builder()?
 				.with_saved_runtime_optimizations(enable)?
 				.commit_from_file("tests/data/upsample.ort")?;
 			session.run(crate::inputs![&input])?;
 		}
 
-		let mut session = Session::builder()?
+		let session = Session::builder()?
 			.with_nchwc_pointwise_conv_max_input_channel_batch(256)?
 			.commit_from_file("tests/data/upsample.onnx")?;
 		session.run(crate::inputs![&input])?;

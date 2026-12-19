@@ -32,7 +32,7 @@ fn environment_options() -> ort::Result<()> {
 		Session::builder()?.with_independent_thread_pool()?.with_intra_threads(1)?,
 		Session::builder()?.with_no_environment_execution_providers()?
 	] {
-		let mut session = builder.clone().commit_from_file("tests/data/mul_add.onnx")?;
+		let session = builder.clone().commit_from_file("tests/data/mul_add.onnx")?;
 		let x = [1.0_f32, 2.0, 3.0];
 		let outputs = session.run(ort::inputs![TensorRef::from_array_view(([1_usize, 3], &x[..]))?])?;
 		assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
@@ -46,7 +46,7 @@ fn environment_options() -> ort::Result<()> {
 		.expect_err("registering a missing library should fail");
 	assert!(!err.message().is_empty());
 
-	let mut session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
+	let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	session.run(ort::inputs![Tensor::<f32>::new(session.allocator(), [1_usize, 8, 8, 3])?])?;
 
 	Ok(())

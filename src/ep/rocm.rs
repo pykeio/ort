@@ -53,7 +53,8 @@ impl ExecutionProvider for ROCm {
 			CreateROCMProviderOptions,
 			UpdateROCMProviderOptions,
 			ReleaseROCMProviderOptions,
-			SessionOptionsAppendExecutionProvider_ROCM
+			SessionOptionsAppendExecutionProvider_ROCM,
+			false
 		)
 	}
 }

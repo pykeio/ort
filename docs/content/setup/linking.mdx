@@ -58,8 +58,7 @@ ort = { version = "2", features = [ "load-dynamic" ] }
             ort::init_from(dylib_path)?.commit();
 
             // Now we can use `ort`!
-            let mut session = Session::builder()?
-                .commit_from_file("model.onnx")?;
+            let session = Session::builder()?.commit_from_file("model.onnx")?;
 
             Ok(())
         }

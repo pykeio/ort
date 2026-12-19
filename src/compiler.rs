@@ -272,7 +272,7 @@ mod tests {
 			.with_external_initializers(0, "weights.bin")?
 			.compile_to_file(&output)
 			.and_then(|()| {
-				let mut session = SessionBuilder::new()?.commit_from_file(&output)?;
+				let session = SessionBuilder::new()?.commit_from_file(&output)?;
 				let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
 				let outputs = session.run(crate::inputs![&x])?;
 				assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);

@@ -111,6 +111,8 @@ impl ExecutionProvider for DirectML {
 			unsafe { Error::result_from_status((api.SessionOptionsAppendExecutionProvider_DML2)(session_builder.ptr_mut(), &device_options)) }?;
 		}
 
+		session_builder.record_execution_provider(false);
+
 		Ok(())
 	}
 }

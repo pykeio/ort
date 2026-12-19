@@ -112,7 +112,8 @@ impl ExecutionProvider for TensorRT {
 			CreateTensorRTProviderOptions,
 			UpdateTensorRTProviderOptions,
 			ReleaseTensorRTProviderOptions,
-			SessionOptionsAppendExecutionProvider_TensorRT_V2
+			SessionOptionsAppendExecutionProvider_TensorRT_V2,
+			false
 		)
 	}
 }

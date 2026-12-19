@@ -47,7 +47,7 @@ async fn test_input_output_info() -> ort::Result<()> {
 
 #[wasm_bindgen_test]
 async fn test_run() -> ort::Result<()> {
-	let mut session = mul_add_session().await?;
+	let session = mul_add_session().await?;
 
 	let options = RunOptions::new()?;
 	let outputs = session
@@ -62,7 +62,7 @@ async fn test_run() -> ort::Result<()> {
 
 #[wasm_bindgen_test]
 async fn test_sync_outputs() -> ort::Result<()> {
-	let mut session = mul_add_session().await?;
+	let session = mul_add_session().await?;
 
 	let options = RunOptions::new()?;
 	let mut outputs = session
@@ -81,7 +81,7 @@ async fn test_sync_outputs() -> ort::Result<()> {
 
 #[wasm_bindgen_test]
 async fn test_memory_growth() -> ort::Result<()> {
-	let mut session = mul_add_session().await?;
+	let session = mul_add_session().await?;
 
 	let input_tensor = Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?;
 	let lotsa_data = vec![1u8; 64 * 1024 * 1024];
@@ -96,7 +96,7 @@ async fn test_memory_growth() -> ort::Result<()> {
 
 #[wasm_bindgen_test]
 async fn test_new_input() -> ort::Result<()> {
-	let mut session = mul_add_session().await?;
+	let session = mul_add_session().await?;
 
 	let mut input = Tensor::<f32>::new(&Allocator::default(), [1_usize, 3])?;
 	input.extract_tensor_mut().1.copy_from_slice(&[1.0, 2.0, 3.0]);
@@ -110,7 +110,7 @@ async fn test_new_input() -> ort::Result<()> {
 
 #[wasm_bindgen_test]
 async fn test_output_selector() -> ort::Result<()> {
-	let mut session = mul_add_session().await?;
+	let session = mul_add_session().await?;
 
 	let options = RunOptions::new()?.with_outputs(OutputSelector::no_default().with("z"));
 	let outputs = session
@@ -124,7 +124,7 @@ async fn test_output_selector() -> ort::Result<()> {
 
 #[wasm_bindgen_test]
 async fn test_preallocated_outputs() -> ort::Result<()> {
-	let mut session = mul_add_session().await?;
+	let session = mul_add_session().await?;
 
 	let options = RunOptions::new()?.with_outputs(OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [1_usize, 3])?));
 	let outputs = session
@@ -153,7 +153,7 @@ async fn test_preallocated_outputs() -> ort::Result<()> {
 
 #[wasm_bindgen_test]
 async fn test_run_options() -> ort::Result<()> {
-	let mut session = mul_add_session().await?;
+	let session = mul_add_session().await?;
 
 	let mut options = RunOptions::new()?;
 	options.set_tag("xyzw")?;
@@ -176,7 +176,7 @@ async fn test_run_options() -> ort::Result<()> {
 
 #[wasm_bindgen_test]
 async fn test_session_options() -> ort::Result<()> {
-	let mut session = Session::builder()?
+	let session = Session::builder()?
 		.with_optimization_level(GraphOptimizationLevel::Disable)?
 		.with_intra_threads(1)?
 		.with_dimension_override("batch", 2)?
@@ -194,7 +194,7 @@ async fn test_session_options() -> ort::Result<()> {
 
 #[wasm_bindgen_test]
 async fn test_exotic_dtypes() -> ort::Result<()> {
-	let mut session = Session::builder()?.commit_from_memory(MODEL_OVERRIDABLE_INITIALIZER).await?;
+	let session = Session::builder()?.commit_from_memory(MODEL_OVERRIDABLE_INITIALIZER).await?;
 
 	let options = RunOptions::new()?;
 	let outputs = session

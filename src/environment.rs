@@ -144,7 +144,7 @@ impl Environment {
 	/// let env = Environment::current()?;
 	/// env.register_ep_library("CUDA", "/path/to/onnxruntime_providers_cuda.dll")?;
 	///
-	/// let mut session = Session::builder()?
+	/// let session = Session::builder()?
 	/// 	// plugin EPs go through the device API, not the traditional `ort::ep` API
 	/// 	.with_devices(env.devices().filter(|dev| dev.hardware_device().ty() == DeviceType::GPU), None)?
 	/// 	.commit_from_file("tests/data/upsample.onnx")?;
@@ -767,7 +767,7 @@ mod tests {
 	#[test]
 	fn test_thread_manager_join_failure() -> Result<()> {
 		let joined = Arc::new(AtomicUsize::new(0));
-		let mut session = commit(Behavior::FailJoin, &joined)?;
+		let session = commit(Behavior::FailJoin, &joined)?;
 		session.run(crate::inputs![Tensor::<f32>::new(session.allocator(), [1_usize, 8, 8, 3])?])?;
 		drop(session);
 		assert_eq!(joined.load(Ordering::Acquire), 1);

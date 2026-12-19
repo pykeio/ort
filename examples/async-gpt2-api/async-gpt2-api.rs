@@ -83,7 +83,7 @@ fn generate_stream(
 	async_stream_lite::try_async_stream(|yielder| async move {
 		for _ in 0..gen_tokens {
 			let probabilities = {
-				let mut session = session.lock().await;
+				let session = session.lock().await;
 				let options = RunOptions::new()?;
 				let outputs = session
 					.run_async(ort::inputs![Tensor::from_array((vec![1, 1, tokens.len() as i64], tokens.clone()))?], &options)?

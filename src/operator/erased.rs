@@ -117,7 +117,7 @@ pub(super) fn erase<O: Operator + 'static>(operator: O) -> Result<ErasedOperator
 		context: *mut ort_sys::OrtKernelContext
 	) -> ort_sys::OrtStatusPtr {
 		let context = ComputeContext::new(context, O::ALIASES.iter().map(|(_, o)| *o as usize).collect());
-		unsafe { &mut *kernel_ptr.cast::<Box<dyn Kernel>>() }.compute(&context).into_status()
+		unsafe { &*kernel_ptr.cast::<Box<dyn Kernel>>() }.compute(&context).into_status()
 	}
 
 	unsafe extern "system" fn destroy_kernel(op_kernel: *mut ort_sys::c_void) {

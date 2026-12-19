@@ -143,6 +143,7 @@ impl OutputSelector {
 		for name in if self.use_defaults { outputs.iter() } else { [].iter() }
 			.map(|o| o.name())
 			.filter(|n| !self.default_blocklist.iter().any(|e| e == n))
+			.chain(self.preallocated_outputs.iter().map(|(k, v)| k.as_str()))
 			.chain(self.allowlist.iter().map(|x| x.as_str()))
 		{
 			if names.contains(&name) {

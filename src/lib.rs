@@ -52,6 +52,8 @@ pub mod api {
 use alloc::boxed::Box;
 use core::{ffi::CStr, ptr::NonNull, str};
 
+/// ## Semver note
+/// `ort-sys` types like `ort::sys` are exempt from semver and may change at any time.
 pub use ort_sys as sys;
 
 #[cfg(all(feature = "load-dynamic", not(all(target_family = "wasm", target_os = "unknown"))))]
@@ -192,11 +194,14 @@ static G_ORT_API: OnceLock<ApiPointer> = OnceLock::new();
 
 /// Returns a reference to the global [`ort_sys::OrtApi`] object.
 ///
-/// # Panics
+/// ## Panics
 /// May panic if:
 /// - The `alternative-backend` feature is enabled and [`set_api`] was not yet called.
 /// - Getting the `OrtApi` struct fails, due to `ort` loading an unsupported version of ONNX Runtime.
 /// - Loading the ONNX Runtime dynamic library fails if the `load-dynamic` feature is enabled.
+///
+/// ## Semver note
+/// `ort-sys` types like [`ort_sys::OrtApi`] are exempt from semver and may change at any time.
 #[inline]
 pub fn api() -> &'static ort_sys::OrtApi {
 	#[cfg(any(feature = "alternative-backend", all(target_family = "wasm", target_os = "unknown")))]
@@ -269,6 +274,9 @@ pub unsafe fn set_api(api: ort_sys::OrtApi) -> bool {
 /// Trait to access raw pointers from safe types which wrap unsafe [`ort_sys`] types.
 pub trait AsPointer {
 	/// This safe type's corresponding [`ort_sys`] type.
+	///
+	/// ## Semver note
+	/// `ort-sys` types are exempt from semver and may change at any time.
 	type Sys;
 
 	/// Returns the underlying [`ort_sys`] type pointer this safe type wraps. The pointer is guaranteed to be non-null.

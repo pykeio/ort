@@ -19,8 +19,7 @@ fn environment_options() -> ort::Result<()> {
 				.with_spin_control(false)?
 				.with_flush_to_zero()?
 		)
-		.commit()
-		.map_err(|e| e.without_recover())?;
+		.commit()?;
 
 	assert_eq!(env.execution_providers().len(), 1);
 	env.set_log_level(LogLevel::Warning);
@@ -29,8 +28,16 @@ fn environment_options() -> ort::Result<()> {
 
 	for builder in [
 		Session::builder()?,
-		Session::builder()?.with_independent_thread_pool()?.with_intra_threads(1)?,
-		Session::builder()?.with_no_environment_execution_providers()?
+		{
+			let mut builder = Session::builder()?;
+			builder.with_independent_thread_pool()?.with_intra_threads(1)?;
+			builder
+		},
+		{
+			let mut builder = Session::builder()?;
+			builder.with_no_environment_execution_providers()?;
+			builder
+		}
 	] {
 		let session = builder.clone().commit_from_file("tests/data/mul_add.onnx")?;
 		let x = [1.0_f32, 2.0, 3.0];

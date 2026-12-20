@@ -101,7 +101,8 @@ fn test_model_without_graph() -> Result<()> {
 fn test_editable_session_allocator() -> Result<()> {
 	let memory_info = || MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Arena, MemoryType::Default);
 
-	let mut builder = SessionBuilder::new()?.with_allocator(memory_info()?)?;
+	let mut builder = SessionBuilder::new()?;
+	builder.with_allocator(memory_info()?)?;
 	let editable = builder.edit_from_file("tests/data/upsample.onnx")?;
 	assert!(Allocator::new(&editable, memory_info()?).is_err());
 
@@ -137,7 +138,8 @@ fn negate_z_graph() -> Result<Graph> {
 fn test_edit_existing_model() -> Result<()> {
 	let model_bytes = fs::read("tests/data/mul_add.onnx").expect("failed to read model");
 	let weights = PrepackedWeights::new();
-	let mut builder = SessionBuilder::new()?.with_prepacked_weights(&weights)?;
+	let mut builder = SessionBuilder::new()?;
+	builder.with_prepacked_weights(&weights)?;
 	drop(weights);
 
 	let mut editable = builder.edit_from_memory(&model_bytes)?;

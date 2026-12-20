@@ -1,5 +1,3 @@
-#![allow(deprecated)]
-
 use super::ExecutionProvider;
 use crate::{
 	AsPointer,

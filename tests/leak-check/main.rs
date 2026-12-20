@@ -161,7 +161,8 @@ fn main() -> ort::Result<()> {
 	{
 		// CPU-only builds can't create a CUDA allocator, so the commit fails after the session is created.
 		let cuda = MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::CPUOutput)?;
-		let mut builder = Session::builder()?.with_allocator(cuda)?;
+		let mut builder = Session::builder()?;
+		builder.with_allocator(cuda)?;
 		assert!(builder.commit_from_file("tests/data/upsample.onnx").is_err());
 	}
 

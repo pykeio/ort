@@ -377,7 +377,8 @@ mod tests {
 			output_type,
 			activity: Arc::clone(activity)
 		};
-		let mut builder = Session::builder()?.with_intra_threads(2)?.with_operators(
+		let mut builder = Session::builder()?;
+		builder.with_intra_threads(2)?.with_operators(
 			OperatorDomain::new("test.customop")?
 				.add(slow_op("CustomOpOne", 2, TensorElementType::Float32))?
 				.add(slow_op("CustomOpTwo", 1, TensorElementType::Int32))?

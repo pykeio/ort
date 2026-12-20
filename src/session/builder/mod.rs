@@ -10,7 +10,7 @@ use core::{
 use smallvec::SmallVec;
 
 use crate::{
-	AsPointer, Error, environment::Environment, error::Result, logging::LoggerFunction, memory::MemoryInfo, operator::OperatorDomain, ortsys, util::with_cstr,
+	AsPointer, environment::Environment, error::Result, logging::LoggerFunction, memory::MemoryInfo, operator::OperatorDomain, ortsys, util::with_cstr,
 	value::DynValue
 };
 
@@ -20,22 +20,6 @@ mod impl_config_keys;
 mod impl_options;
 
 pub use self::{editable::*, impl_config_keys::GqaValueLayout, impl_options::*};
-
-/// `Result` type returned by [`SessionBuilder`] methods.
-///
-/// This type supports [error recovery](Error::recover):
-/// ```
-/// # use ort::session::{builder::GraphOptimizationLevel, Session};
-/// # fn main() -> ort::Result<()> {
-/// let session = Session::builder()?
-/// 	.with_optimization_level(GraphOptimizationLevel::All)
-/// 	// Optimization isn't enabled in minimal builds of ONNX Runtime, so it throws an error. We can just ignore it.
-/// 	.unwrap_or_else(|e| e.recover())
-/// 	.commit_from_file("tests/data/upsample.onnx")?;
-/// # Ok(())
-/// # }
-/// ```
-pub type BuilderResult = Result<SessionBuilder, Error<SessionBuilder>>;
 
 /// Creates a session using the builder pattern.
 ///
@@ -154,9 +138,8 @@ impl SessionBuilder {
 	/// # use ort::session::{builder::GraphOptimizationLevel, Session};
 	/// # use std::{thread, time::Duration};
 	/// # fn main() -> ort::Result<()> {
-	/// let mut builder = Session::builder()?
-	/// 	.with_optimization_level(GraphOptimizationLevel::Level1)?
-	/// 	.with_intra_threads(1)?;
+	/// let mut builder = Session::builder()?;
+	/// builder.with_optimization_level(GraphOptimizationLevel::Level1)?.with_intra_threads(1)?;
 	///
 	/// let canceler = builder.canceler();
 	/// thread::spawn(move || {
@@ -174,11 +157,9 @@ impl SessionBuilder {
 	}
 
 	/// Adds a custom configuration entry to the session.
-	pub fn with_config_entry(mut self, key: impl AsRef<str>, value: impl AsRef<str>) -> BuilderResult {
-		match self.add_config_entry(key.as_ref(), value.as_ref()) {
-			Ok(()) => Ok(self),
-			Err(e) => Err(e.with_recover(self))
-		}
+	pub fn with_config_entry(&mut self, key: impl AsRef<str>, value: impl AsRef<str>) -> Result<&mut Self> {
+		self.add_config_entry(key.as_ref(), value.as_ref())?;
+		Ok(self)
 	}
 }
 
@@ -206,9 +187,8 @@ impl LoadCanceler {
 	/// # use ort::session::{builder::GraphOptimizationLevel, Session};
 	/// # use std::{thread, time::Duration};
 	/// # fn main() -> ort::Result<()> {
-	/// let mut builder = Session::builder()?
-	/// 	.with_optimization_level(GraphOptimizationLevel::Level1)?
-	/// 	.with_intra_threads(1)?;
+	/// let mut builder = Session::builder()?;
+	/// builder.with_optimization_level(GraphOptimizationLevel::Level1)?.with_intra_threads(1)?;
 	///
 	/// let canceler = builder.canceler();
 	/// thread::spawn(move || {
@@ -264,7 +244,8 @@ mod tests {
 	#[test]
 	fn test_session_builder_clone() -> crate::Result<()> {
 		let was_called = Arc::new(AtomicBool::new(false));
-		let builder = SessionBuilder::new()?.with_logger(Arc::new({
+		let mut builder = SessionBuilder::new()?;
+		builder.with_logger(Arc::new({
 			let was_called = Arc::clone(&was_called);
 			move |_level: crate::logging::LogLevel, _category: &str, _id: &str, _code_location: &str, _message: &str| {
 				was_called.store(true, Ordering::Release);

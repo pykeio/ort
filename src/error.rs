@@ -72,12 +72,11 @@ impl Drop for ErrorInternal {
 }
 
 /// An error returned by any `ort` API.
-pub struct Error<R = ()> {
-	recover: R,
+pub struct Error {
 	inner: Box<ErrorInternal>
 }
 
-impl<R> fmt::Debug for Error<R> {
+impl fmt::Debug for Error {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		f.debug_struct("Error")
 			.field("code", &self.inner.code)
@@ -87,7 +86,7 @@ impl<R> fmt::Debug for Error<R> {
 	}
 }
 
-impl Error<()> {
+impl Error {
 	/// Converts an [`ort_sys::OrtStatusPtr`] to a [`Result`].
 	///
 	/// This takes ownership of the status pointer.
@@ -102,7 +101,6 @@ impl Error<()> {
 				cold();
 
 				Err(Self {
-					recover: (),
 					inner: Box::new(unsafe { ErrorInternal::from_ptr(ptr) })
 				})
 			}
@@ -131,7 +129,6 @@ impl Error<()> {
 		let message = message.into();
 		let ptr = with_cstr(message.as_bytes(), &|message| Ok(ortsys![unsafe CreateStatus(code.into(), message.as_ptr())])).expect("invalid error message");
 		Self {
-			recover: (),
 			inner: Box::new(ErrorInternal {
 				code,
 				message,
@@ -141,12 +138,6 @@ impl Error<()> {
 		}
 	}
 
-	pub(crate) fn with_recover<R>(self, recover: R) -> Error<R> {
-		Error { recover, inner: self.inner }
-	}
-}
-
-impl<R> Error<R> {
 	pub fn code(&self) -> ErrorCode {
 		self.inner.code
 	}
@@ -156,38 +147,13 @@ impl<R> Error<R> {
 	}
 }
 
-impl<R: Sized> Error<R> {
-	/// Recovers from this error.
-	///
-	/// ```
-	/// # use ort::session::{builder::GraphOptimizationLevel, Session};
-	/// # fn main() -> ort::Result<()> {
-	/// let session = Session::builder()?
-	/// 	.with_optimization_level(GraphOptimizationLevel::All)
-	/// 	// Optimization isn't enabled in minimal builds of ONNX Runtime, so it throws an error. We can just ignore it.
-	/// 	.unwrap_or_else(|e| e.recover())
-	/// 	.commit_from_file("tests/data/upsample.onnx")?;
-	/// # Ok(())
-	/// # }
-	/// ```
-	#[inline]
-	pub fn recover(self) -> R {
-		self.recover
-	}
-
-	#[inline]
-	pub fn without_recover(self) -> Error {
-		Error { recover: (), inner: self.inner }
-	}
-}
-
-impl<R> fmt::Display for Error<R> {
+impl fmt::Display for Error {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		f.write_str(&self.inner.message)
 	}
 }
 
-impl<R> CoreError for Error<R> {
+impl CoreError for Error {
 	fn source(&self) -> Option<&(dyn CoreError + 'static)> {
 		self.inner.cause.as_ref().map(|x| &**x as &dyn CoreError)
 	}
@@ -232,12 +198,6 @@ impl From<alloc::ffi::FromVecWithNulError> for Error {
 impl From<alloc::ffi::IntoStringError> for Error {
 	fn from(e: alloc::ffi::IntoStringError) -> Self {
 		Error::new(format!("C returned invalid string: {e}"))
-	}
-}
-
-impl From<Error<crate::session::builder::SessionBuilder>> for Error<()> {
-	fn from(err: Error<crate::session::builder::SessionBuilder>) -> Self {
-		Self { recover: (), inner: err.inner }
 	}
 }
 
@@ -317,7 +277,7 @@ mod tests {
 	use std::io;
 
 	use super::{Error, ErrorCode, IntoStatus};
-	use crate::{Result, ortsys, session::Session};
+	use crate::ortsys;
 
 	const ALL_CODES: [ErrorCode; 16] = [
 		ErrorCode::Ok,
@@ -420,24 +380,5 @@ mod tests {
 				.expect_err("should be invalid UTF-8")
 		);
 		assert!(err.message().starts_with("C returned invalid string"), "{err}");
-	}
-
-	#[test]
-	fn test_error_recover() -> Result<()> {
-		let builder = Session::builder()?;
-		let Err(err) = builder.with_config_entry("bad\0key", "value") else {
-			panic!("config entry should have been rejected");
-		};
-		assert!(!err.message().is_empty());
-
-		let mut builder = err.recover();
-		let _session = builder.commit_from_file("tests/data/upsample.onnx")?;
-
-		let Err(err) = Session::builder()?.with_config_entry("bad\0key", "value") else {
-			panic!("config entry should have been rejected");
-		};
-		let err = Error::<()>::from(err);
-		assert_eq!(err.code(), ErrorCode::GenericFailure);
-		Ok(())
 	}
 }

@@ -641,9 +641,8 @@ impl EnvironmentBuilder {
 
 	/// Commit the environment, returning it.
 	///
-	/// Errors if the environment couldn't be created or if an environment already exists (retrieve it with
-	/// [`Environment::current`]). [`Error::recover`] can be used to get this `EnvironmentBuilder` back.
-	pub fn commit(self) -> Result<Arc<Environment>, Error<Self>> {
+	/// Errors if the environment couldn't be created or if an environment already exists.
+	pub fn commit(&self) -> Result<Arc<Environment>, Error> {
 		pre_commit();
 
 		let mut container = Some(self);
@@ -658,12 +657,12 @@ impl EnvironmentBuilder {
 			}
 		}) {
 			Ok(env) => {
-				if let Some(builder) = container {
-					return Err(Error::new("An environment already exists").with_recover(builder));
+				if container.is_some() {
+					return Err(Error::new("An environment already exists"));
 				}
 				Ok(Arc::clone(env))
 			}
-			Err(e) => Err(e.with_recover(container.take().expect("unreachable")))
+			Err(e) => Err(e)
 		}
 	}
 }

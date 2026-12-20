@@ -22,19 +22,20 @@
 //! # use std::path::PathBuf;
 //! # use ort::{compiler::ModelCompiler, session::Session, ep};
 //! # fn main() -> ort::Result<()> {
-//! let mut session_options = Session::builder()?.with_execution_providers([
+//! let mut builder = Session::builder()?;
+//! builder.with_execution_providers([
 //! 	# #[cfg(feature = "coreml")]
 //! 	ep::CoreML::default().with_model_format(ep::coreml::ModelFormat::MLProgram).build()
 //! ])?;
 //!
 //! let compiled_path = PathBuf::from("model-coreml.compiled.onnx");
 //! if !compiled_path.exists() {
-//! 	ModelCompiler::new(session_options.clone())?
+//! 	ModelCompiler::new(builder.clone())?
 //! 		.with_model_from_file("model.onnx")?
 //! 		.compile_to_file(&compiled_path)?;
 //! }
 //!
-//! let session = session_options.commit_from_file(&compiled_path)?;
+//! let session = builder.commit_from_file(&compiled_path)?;
 //! # Ok(())
 //! # }
 //! ```
@@ -267,18 +268,22 @@ mod tests {
 		let output = dir.join("compiled.onnx");
 
 		let model = fs::read("tests/data/mul_add.onnx").expect("failed to read model");
-		let result = ModelCompiler::new(SessionBuilder::new()?.with_auto_device(AutoDevicePolicy::PreferCPU)?)?
-			.with_model_from_memory(&model)?
-			// onnxruntime requires this path to be relative (to the compiled model)
-			.with_external_initializers(0, "weights.bin")?
-			.compile_to_file(&output)
-			.and_then(|()| {
-				let session = SessionBuilder::new()?.commit_from_file(&output)?;
-				let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
-				let outputs = session.run(crate::inputs![&x])?;
-				assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
-				Ok(())
-			});
+		let result = ModelCompiler::new({
+			let mut builder = SessionBuilder::new()?;
+			builder.with_auto_device(AutoDevicePolicy::PreferCPU)?;
+			builder
+		})?
+		.with_model_from_memory(&model)?
+		// onnxruntime requires this path to be relative (to the compiled model)
+		.with_external_initializers(0, "weights.bin")?
+		.compile_to_file(&output)
+		.and_then(|()| {
+			let session = SessionBuilder::new()?.commit_from_file(&output)?;
+			let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
+			let outputs = session.run(crate::inputs![&x])?;
+			assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
+			Ok(())
+		});
 		let _ = fs::remove_dir_all(&dir);
 		result
 	}

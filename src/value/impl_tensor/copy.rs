@@ -325,7 +325,8 @@ impl<'s> IdentitySessionHandle<'s> {
 					ep_for_device(target_device, target_device_id)?.error_on_failure()
 				);
 
-				let mut builder = Session::builder()?
+				let mut builder = Session::builder()?;
+				builder
 					.with_optimization_level(GraphOptimizationLevel::Level3)?
 					// since these sessions are persistent for the lifetime of the program, keep them as lean as possible
 					// by disabling threading & memory optimizations (there's only 1 operation in the graph anyway)
@@ -337,9 +338,9 @@ impl<'s> IdentitySessionHandle<'s> {
 					.with_no_environment_execution_providers()?;
 				// Avoid registering the same EP twice, since that's an error.
 				if source_ep.name() != target_ep.name() {
-					builder = builder.with_execution_providers([source_ep, target_ep])?;
+					builder.with_execution_providers([source_ep, target_ep])?;
 				} else {
-					builder = builder.with_execution_providers([source_ep])?;
+					builder.with_execution_providers([source_ep])?;
 				}
 
 				let session = builder.commit_from_memory(&model_bytes)?;

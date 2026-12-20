@@ -56,7 +56,7 @@ pub use self::io_binding::{BindableInput, BindableOutput, IoBinding};
 pub(crate) use self::run::OutputAliasGuard;
 pub use self::{
 	adapter::Adapter,
-	input::{SessionInputValue, SessionInputs},
+	input::{InputName, SessionInputValue, SessionInputs},
 	metadata::ModelMetadata,
 	output::SessionOutputs,
 	run_options::{HasSelectedOutputs, NoSelectedOutputs, OutputSelector, RunOptions, SelectedOutputMarker}

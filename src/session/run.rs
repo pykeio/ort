@@ -23,14 +23,17 @@ use super::{
 	io_binding::{BoundOutput, IoBinding},
 	run_options::NoSelectedOutputs
 };
-#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-use crate::value::{DynTensor, ValueInner, ValueType};
 use crate::{
 	AsPointer,
 	error::{Error, ErrorCode, Result},
 	ortsys,
 	util::{STACK_SESSION_INPUTS, STACK_SESSION_OUTPUTS, with_cstr_ptr_array},
 	value::DynValue
+};
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+use crate::{
+	session::input::InputName,
+	value::{DynTensor, ValueInner, ValueType}
 };
 
 /// Ensures each output doesn't share its data with an input or another output.
@@ -116,16 +119,16 @@ impl Session {
 	/// # }
 	/// ```
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-	pub fn run<'s, 'i, 'v: 'i, const N: usize>(&'s self, input_values: impl Into<SessionInputs<'i, 'v, N>>) -> Result<SessionOutputs<'s>> {
+	pub fn run<'i, 'v: 'i, const N: usize>(&self, input_values: impl Into<SessionInputs<'i, 'v, N>>) -> Result<SessionOutputs> {
 		match input_values.into() {
 			SessionInputs::ValueSlice(input_values) => {
-				self.run_inner(self.inputs.iter().map(|input| input.name()).collect(), input_values.iter().collect(), None)
+				self.run_inner(self.inputs.iter().map(|input| input.name().into()).collect(), input_values.iter().collect(), None)
 			}
 			SessionInputs::ValueArray(input_values) => {
-				self.run_inner(self.inputs.iter().map(|input| input.name()).collect(), input_values.iter().collect(), None)
+				self.run_inner(self.inputs.iter().map(|input| input.name().into()).collect(), input_values.iter().collect(), None)
 			}
 			SessionInputs::ValueMap(input_values) => {
-				self.run_inner(input_values.iter().map(|(k, _)| k.as_ref()).collect(), input_values.iter().map(|(_, v)| v).collect(), None)
+				self.run_inner(input_values.iter().map(|(k, _)| k.clone()).collect(), input_values.iter().map(|(_, v)| v).collect(), None)
 			}
 		}
 	}
@@ -161,22 +164,22 @@ impl Session {
 		&'s self,
 		input_values: impl Into<SessionInputs<'i, 'v, N>>,
 		run_options: &'r RunOptions<O>
-	) -> Result<SessionOutputs<'r>> {
+	) -> Result<SessionOutputs> {
 		match input_values.into() {
 			SessionInputs::ValueSlice(input_values) => {
-				self.run_inner(self.inputs.iter().map(|input| input.name()).collect(), input_values.iter().collect(), Some(&run_options.inner))
+				self.run_inner(self.inputs.iter().map(|input| input.name().into()).collect(), input_values.iter().collect(), Some(&run_options.inner))
 			}
 			SessionInputs::ValueArray(input_values) => {
-				self.run_inner(self.inputs.iter().map(|input| input.name()).collect(), input_values.iter().collect(), Some(&run_options.inner))
+				self.run_inner(self.inputs.iter().map(|input| input.name().into()).collect(), input_values.iter().collect(), Some(&run_options.inner))
 			}
 			SessionInputs::ValueMap(input_values) => {
-				self.run_inner(input_values.iter().map(|(k, _)| k.as_ref()).collect(), input_values.iter().map(|(_, v)| v).collect(), Some(&run_options.inner))
+				self.run_inner(input_values.iter().map(|(k, _)| k.clone()).collect(), input_values.iter().map(|(_, v)| v).collect(), Some(&run_options.inner))
 			}
 		}
 	}
 
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-	pub fn run_binding<'b, 's: 'b>(&'s self, binding: &'b IoBinding) -> Result<SessionOutputs<'b>> {
+	pub fn run_binding<'b, 's: 'b>(&'s self, binding: &'b IoBinding) -> Result<SessionOutputs> {
 		self.run_binding_inner(binding, None, true)
 	}
 
@@ -185,7 +188,7 @@ impl Session {
 		&'s self,
 		binding: &'b IoBinding,
 		run_options: &'r RunOptions<NoSelectedOutputs>
-	) -> Result<SessionOutputs<'b>> {
+	) -> Result<SessionOutputs> {
 		self.run_binding_inner(binding, Some(run_options), true)
 	}
 
@@ -219,16 +222,16 @@ impl Session {
 		&'s self,
 		input_values: impl Into<SessionInputs<'i, 'static, N>>,
 		run_options: &'r RunOptions<O>
-	) -> Result<InferenceFut<'r>> {
+	) -> Result<InferenceFut> {
 		match input_values.into() {
 			SessionInputs::ValueSlice(input_values) => {
-				self.run_inner_async(self.inputs.iter().map(|input| input.name()).collect(), input_values.iter().collect(), &run_options.inner)
+				self.run_inner_async(self.inputs.iter().map(|input| input.name().into()).collect(), input_values.iter().collect(), &run_options.inner)
 			}
 			SessionInputs::ValueArray(input_values) => {
-				self.run_inner_async(self.inputs.iter().map(|input| input.name()).collect(), input_values.iter().collect(), &run_options.inner)
+				self.run_inner_async(self.inputs.iter().map(|input| input.name().into()).collect(), input_values.iter().collect(), &run_options.inner)
 			}
 			SessionInputs::ValueMap(input_values) => {
-				self.run_inner_async(input_values.iter().map(|(k, _)| k.as_ref()).collect(), input_values.iter().map(|(_, v)| v).collect(), &run_options.inner)
+				self.run_inner_async(input_values.iter().map(|(k, _)| k.clone()).collect(), input_values.iter().map(|(_, v)| v).collect(), &run_options.inner)
 			}
 		}
 	}
@@ -275,10 +278,10 @@ impl Session {
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 	fn run_inner<'i, 'r, 's: 'r, 'v: 'i>(
 		&'s self,
-		input_names: SmallVec<[&str; STACK_SESSION_INPUTS]>,
+		input_names: SmallVec<[InputName<'i>; STACK_SESSION_INPUTS]>,
 		input_values: SmallVec<[&'i SessionInputValue<'v>; STACK_SESSION_INPUTS]>,
 		run_options: Option<&'r UntypedRunOptions>
-	) -> Result<SessionOutputs<'r>> {
+	) -> Result<SessionOutputs> {
 		let _run_guard = self.inner.lock_for_runs();
 
 		if input_values.len() > input_names.len() {
@@ -295,7 +298,7 @@ impl Session {
 
 		let (output_names, mut output_tensors) = match run_options {
 			Some(r) => r.outputs.resolve_outputs(&self.outputs)?,
-			None => (self.outputs.iter().map(|o| o.name()).collect(), iter::repeat_with(|| None).take(self.outputs.len()).collect())
+			None => (self.outputs.iter().map(|o| o.name().clone()).collect(), iter::repeat_with(|| None).take(self.outputs.len()).collect())
 		};
 		let mut output_value_ptrs: SmallVec<[*mut ort_sys::OrtValue; STACK_SESSION_OUTPUTS]> = output_tensors
 			.iter_mut()
@@ -366,7 +369,7 @@ impl Session {
 		binding: &'b IoBinding,
 		run_options: Option<&'r RunOptions<NoSelectedOutputs>>,
 		unalias_outputs: bool
-	) -> Result<SessionOutputs<'b>> {
+	) -> Result<SessionOutputs> {
 		use crate::util::run_on_drop;
 
 		if !Arc::ptr_eq(&binding.session, &self.inner) {
@@ -418,7 +421,7 @@ impl Session {
 
 			binding.track_outputs(output_values.iter().map(|value| &value.inner));
 
-			Ok(SessionOutputs::new(binding.output_values.iter().map(|(k, _)| k.as_str()).collect(), output_values))
+			Ok(SessionOutputs::new(binding.output_values.iter().map(|(k, _)| k.clone()).collect(), output_values))
 		} else {
 			Ok(SessionOutputs::new_empty())
 		}
@@ -426,11 +429,11 @@ impl Session {
 
 	#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
 	fn run_inner_async<'i, 'r, 's: 'r>(
-		&'s self, // Yes, `RunAsync` is also not thread safe. That doesn't make a whole lot of sense.
-		input_names: SmallVec<[&str; STACK_SESSION_INPUTS]>,
+		&'s self,
+		input_names: SmallVec<[InputName<'i>; STACK_SESSION_INPUTS]>,
 		input_values: SmallVec<[&SessionInputValue<'static>; STACK_SESSION_INPUTS]>,
 		run_options: &'r Arc<UntypedRunOptions>
-	) -> Result<InferenceFut<'r>> {
+	) -> Result<InferenceFut> {
 		if input_values.len() > input_names.len() {
 			return Err(Error::new_with_code(
 				ErrorCode::InvalidArgument,
@@ -463,7 +466,7 @@ impl Session {
 
 		let output_name_ptrs = output_names
 			.iter()
-			.map(|n| CString::new(*n).unwrap_or_else(|_| unreachable!()))
+			.map(|n| CString::new(&**n).unwrap_or_else(|_| unreachable!()))
 			.map(|n| n.into_raw().cast_const())
 			.collect();
 		let output_tensor_ptrs = output_tensors
@@ -720,7 +723,7 @@ mod tests {
 		Ok(())
 	}
 
-	fn check_mul_add(outputs: &SessionOutputs<'_>) -> Result<()> {
+	fn check_mul_add(outputs: &SessionOutputs) -> Result<()> {
 		assert_eq!(outputs.len(), 2);
 		assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
 		assert_eq!(outputs["z"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);

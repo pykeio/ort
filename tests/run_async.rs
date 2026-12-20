@@ -39,11 +39,11 @@ fn run_async_error_and_success() -> ort::Result<()> {
 fn run_async_preallocated_output() -> ort::Result<()> {
 	let session = Session::builder()?.with_intra_threads(2)?.commit_from_file("tests/data/upsample.onnx")?;
 	let input = Tensor::<f32>::new(&Allocator::default(), [1i64, 64, 64, 3])?;
-	let output0 = session.outputs()[0].name().to_string();
+	let output0 = session.outputs()[0].name();
 	let options = RunOptions::new()?.with_outputs(
 		OutputSelector::no_default()
-			.with(&output0)
-			.preallocate(&output0, Tensor::<f32>::new(&Allocator::default(), [1_usize, 128, 128, 3])?)
+			.with(output0.clone())
+			.preallocate(output0.clone(), Tensor::<f32>::new(&Allocator::default(), [1_usize, 128, 128, 3])?)
 	);
 
 	let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();

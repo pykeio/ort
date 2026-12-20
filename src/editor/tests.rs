@@ -143,14 +143,14 @@ fn test_edit_existing_model() -> Result<()> {
 	drop(weights);
 
 	let mut editable = builder.edit_from_memory(&model_bytes)?;
-	assert_eq!(editable.outputs().iter().map(|o| o.name()).collect::<Vec<_>>(), ["y", "z"]);
+	assert_eq!(editable.outputs().iter().map(|o| o.name().as_ref()).collect::<Vec<_>>(), ["y", "z"]);
 
 	let mut model = Model::new([Opset::new("ai.onnx", 13)?])?;
 	model.set_graph(negate_z_graph()?)?;
 	editable.apply_model(&model)?;
 
 	let session = editable.into_session()?;
-	assert_eq!(session.outputs().iter().map(|o| o.name()).collect::<Vec<_>>(), ["y", "w"]);
+	assert_eq!(session.outputs().iter().map(|o| o.name().as_ref()).collect::<Vec<_>>(), ["y", "w"]);
 	let outputs = session.run(inputs![Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?])?;
 	assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
 	assert_eq!(outputs["w"].try_extract_tensor::<f32>()?.1, [-2.0, -4.0, -6.0]);

@@ -1,6 +1,7 @@
 use alloc::{
 	boxed::Box,
-	string::{String, ToString}
+	string::{String, ToString},
+	sync::Arc
 };
 use core::{
 	ffi::CStr,
@@ -327,7 +328,7 @@ impl fmt::Display for ValueType {
 /// [operator](crate::operator::Operator), consisting of a name and expected [data type](ValueType).
 #[derive(Debug)]
 pub struct Outlet {
-	name: String,
+	name: Arc<str>,
 	dtype: ValueType,
 	// Outlet is used for many things, but a ValueInfo can only be created if the Model Editor API is available, which
 	// it sometimes may not be.
@@ -336,7 +337,7 @@ pub struct Outlet {
 }
 
 impl Outlet {
-	pub fn new<S: Into<String>>(name: S, dtype: ValueType) -> Self {
+	pub fn new<S: Into<Arc<str>>>(name: S, dtype: ValueType) -> Self {
 		let name = name.into();
 		let value_info = Self::make_value_info(&name, &dtype);
 		Self {
@@ -348,7 +349,7 @@ impl Outlet {
 	}
 
 	#[inline]
-	pub fn name(&self) -> &str {
+	pub fn name(&self) -> &Arc<str> {
 		&self.name
 	}
 

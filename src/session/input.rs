@@ -1,4 +1,4 @@
-use alloc::{borrow::Cow, vec::Vec};
+use alloc::{sync::Arc, vec::Vec};
 use core::ops::Deref;
 
 use crate::value::{DynValueTypeMarker, Value, ValueRef, ValueRefMut, ValueTypeMarker};
@@ -42,24 +42,68 @@ impl<'v, T: ValueTypeMarker + ?Sized> From<&'v Value<T>> for SessionInputValue<'
 	}
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum InputName<'i> {
+	Borrowed(&'i str),
+	Arc(Arc<str>)
+}
+
+impl AsRef<str> for InputName<'_> {
+	fn as_ref(&self) -> &str {
+		match self {
+			Self::Arc(s) => s,
+			Self::Borrowed(s) => s
+		}
+	}
+}
+
+impl Deref for InputName<'_> {
+	type Target = str;
+
+	fn deref(&self) -> &Self::Target {
+		self.as_ref()
+	}
+}
+
+impl<'i> From<&'i str> for InputName<'i> {
+	fn from(value: &'i str) -> Self {
+		Self::Borrowed(value)
+	}
+}
+impl From<String> for InputName<'_> {
+	fn from(value: String) -> Self {
+		Self::Arc(value.into())
+	}
+}
+impl From<&Arc<str>> for InputName<'_> {
+	fn from(value: &Arc<str>) -> Self {
+		Self::Arc(Arc::clone(value))
+	}
+}
+impl From<Arc<str>> for InputName<'_> {
+	fn from(value: Arc<str>) -> Self {
+		Self::Arc(value)
+	}
+}
+
 /// The inputs to a [`Session::run`] call.
 ///
 /// [`Session::run`]: crate::session::Session::run
 pub enum SessionInputs<'i, 'v, const N: usize = 0> {
-	ValueMap(Vec<(Cow<'i, str>, SessionInputValue<'v>)>),
+	ValueMap(Vec<(InputName<'i>, SessionInputValue<'v>)>),
 	ValueSlice(&'i [SessionInputValue<'v>]),
 	ValueArray([SessionInputValue<'v>; N])
 }
 
 #[cfg(feature = "std")]
 #[cfg_attr(docsrs, doc(cfg(feature = "std")))]
-impl<'i, 'v, K: Into<Cow<'i, str>>, V: Into<SessionInputValue<'v>>> From<std::collections::HashMap<K, V>> for SessionInputs<'i, 'v> {
+impl<'i, 'v, K: Into<InputName<'i>>, V: Into<SessionInputValue<'v>>> From<std::collections::HashMap<K, V>> for SessionInputs<'i, 'v> {
 	fn from(val: std::collections::HashMap<K, V>) -> Self {
 		SessionInputs::ValueMap(val.into_iter().map(|(k, v)| (k.into(), v.into())).collect())
 	}
 }
 
-impl<'i, 'v, K: Into<Cow<'i, str>>, V: Into<SessionInputValue<'v>>> From<Vec<(K, V)>> for SessionInputs<'i, 'v> {
+impl<'i, 'v, K: Into<InputName<'i>>, V: Into<SessionInputValue<'v>>> From<Vec<(K, V)>> for SessionInputs<'i, 'v> {
 	fn from(val: Vec<(K, V)>) -> Self {
 		SessionInputs::ValueMap(val.into_iter().map(|(k, v)| (k.into(), v.into())).collect())
 	}
@@ -143,7 +187,7 @@ macro_rules! inputs {
 		[$($crate::__private::core::convert::Into::<$crate::session::SessionInputValue<'_>>::into($v)),+]
 	);
 	($($n:expr => $v:expr),+ $(,)?) => (
-		vec![$(($crate::__private::alloc::borrow::Cow::<str>::from($n), $crate::session::SessionInputValue::<'_>::from($v)),)+]
+		vec![$(($crate::__private::alloc::sync::Arc::<str>::from($n), $crate::session::SessionInputValue::<'_>::from($v)),)+]
 	);
 }
 

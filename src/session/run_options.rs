@@ -40,9 +40,9 @@ use crate::{
 /// 	// Disable all outputs...
 /// 	OutputSelector::no_default()
 /// 		// except for the first one...
-/// 		.with(output0)
+/// 		.with(output0.clone())
 /// 		// and since this is a 2x upsampler model, pre-allocate the output to be twice as large.
-/// 		.preallocate(output0, Tensor::<f32>::new(&Allocator::default(), [1_usize, 128, 128, 3])?)
+/// 		.preallocate(output0.clone(), Tensor::<f32>::new(&Allocator::default(), [1_usize, 128, 128, 3])?)
 /// );
 ///
 /// // `outputs[0]` will be the tensor we just pre-allocated.
@@ -55,9 +55,9 @@ use crate::{
 #[derive(Debug)]
 pub struct OutputSelector {
 	use_defaults: bool,
-	default_blocklist: Vec<String>,
-	allowlist: Vec<String>,
-	preallocated_outputs: MiniMap<String, Value, 0>
+	default_blocklist: Vec<Arc<str>>,
+	allowlist: Vec<Arc<str>>,
+	preallocated_outputs: MiniMap<Arc<str>, Value, 0>
 }
 
 impl Default for OutputSelector {
@@ -84,14 +84,14 @@ impl OutputSelector {
 	}
 
 	/// Mark the output specified by the `name` for inclusion.
-	pub fn with(mut self, name: impl Into<String>) -> Self {
+	pub fn with(mut self, name: impl Into<Arc<str>>) -> Self {
 		self.allowlist.push(name.into());
 		self
 	}
 
 	/// Mark the output specified by `name` to be **excluded**. ONNX Runtime may prune some of the output node's
 	/// ancestor nodes.
-	pub fn without(mut self, name: impl Into<String>) -> Self {
+	pub fn without(mut self, name: impl Into<Arc<str>>) -> Self {
 		self.default_blocklist.push(name.into());
 		self
 	}
@@ -121,14 +121,14 @@ impl OutputSelector {
 	/// let output0 = session.outputs()[0].name();
 	/// let options = RunOptions::new()?.with_outputs(
 	/// 	OutputSelector::default()
-	/// 		.preallocate(output0, Tensor::<f32>::new(&Allocator::default(), [1_usize, 128, 128, 3])?)
+	/// 		.preallocate(output0.clone(), Tensor::<f32>::new(&Allocator::default(), [1_usize, 128, 128, 3])?)
 	/// );
 	///
 	/// let outputs = session.run_with_options(ort::inputs![input], &options)?;
 	/// # 	Ok(())
 	/// # }
 	/// ```
-	pub fn preallocate<T: DefiniteTensorValueTypeMarker>(mut self, name: impl Into<String>, value: Value<T>) -> Self {
+	pub fn preallocate<T: DefiniteTensorValueTypeMarker>(mut self, name: impl Into<Arc<str>>, value: Value<T>) -> Self {
 		self.preallocated_outputs.insert(name.into(), value.into_dyn());
 		self
 	}
@@ -137,16 +137,16 @@ impl OutputSelector {
 	pub(crate) fn resolve_outputs<'a, 's: 'a>(
 		&'a self,
 		outputs: &'s [Outlet]
-	) -> Result<(SmallVec<[&'a str; STACK_SESSION_OUTPUTS]>, SmallVec<[Option<DynValue>; STACK_SESSION_OUTPUTS]>)> {
-		let mut names: SmallVec<[&'a str; STACK_SESSION_OUTPUTS]> = SmallVec::new();
+	) -> Result<(SmallVec<[Arc<str>; STACK_SESSION_OUTPUTS]>, SmallVec<[Option<DynValue>; STACK_SESSION_OUTPUTS]>)> {
+		let mut names: SmallVec<[Arc<str>; STACK_SESSION_OUTPUTS]> = SmallVec::new();
 		let mut values: SmallVec<[Option<DynValue>; STACK_SESSION_OUTPUTS]> = SmallVec::new();
 		for name in if self.use_defaults { outputs.iter() } else { [].iter() }
 			.map(|o| o.name())
-			.filter(|n| !self.default_blocklist.iter().any(|e| e == n))
-			.chain(self.preallocated_outputs.iter().map(|(k, v)| k.as_str()))
-			.chain(self.allowlist.iter().map(|x| x.as_str()))
+			.filter(|n| !self.default_blocklist.iter().any(|e| *e == **n))
+			.chain(self.preallocated_outputs.iter().map(|(k, _)| k))
+			.chain(self.allowlist.iter())
 		{
-			if names.contains(&name) {
+			if names.contains(name) {
 				continue;
 			}
 
@@ -166,7 +166,7 @@ impl OutputSelector {
 				}
 				None => None
 			};
-			names.push(name);
+			names.push(Arc::clone(name));
 			values.push(value);
 		}
 		Ok((names, values))
@@ -275,9 +275,9 @@ impl<O: SelectedOutputMarker> RunOptions<O> {
 	/// 	// Disable all outputs...
 	/// 	OutputSelector::no_default()
 	/// 		// except for the first one...
-	/// 		.with(output0)
+	/// 		.with(output0.clone())
 	/// 		// and since this is a 2x upsampler model, pre-allocate the output to be twice as large.
-	/// 		.preallocate(output0, Tensor::<f32>::new(&Allocator::default(), [1_usize, 128, 128, 3])?)
+	/// 		.preallocate(output0.clone(), Tensor::<f32>::new(&Allocator::default(), [1_usize, 128, 128, 3])?)
 	/// );
 	///
 	/// // `outputs[0]` will be the tensor we just pre-allocated.

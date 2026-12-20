@@ -1,4 +1,4 @@
-use alloc::{borrow::Cow, sync::Arc};
+use alloc::sync::Arc;
 use core::{
 	any::Any,
 	cell::Cell,
@@ -19,7 +19,7 @@ use crate::{
 	error::{Error, Result},
 	memory::{Allocator, MemoryInfo},
 	ortsys,
-	session::{OutputAliasGuard, SessionInputValue, SessionInputs, SessionOutputs, builder::SessionBuilder},
+	session::{InputName, OutputAliasGuard, SessionInputValue, SessionInputs, SessionOutputs, builder::SessionBuilder},
 	util::{char_p_to_string, run_on_drop, with_cstr_ptr_array},
 	value::{IntoTensorElementType, Tensor, Value, ValueFlags, ValueInner, ValueType}
 };
@@ -27,10 +27,10 @@ use crate::{
 #[derive(Debug)]
 pub struct Trainer {
 	inner: Arc<TrainingSessionInner>,
-	train_output_names: Vec<String>,
-	eval_output_names: Vec<String>,
-	train_input_names: Vec<String>,
-	eval_input_names: Vec<String>,
+	train_output_names: Vec<Arc<str>>,
+	eval_output_names: Vec<Arc<str>>,
+	train_input_names: Vec<Arc<str>>,
+	eval_input_names: Vec<Arc<str>>,
 	// force !Sync because TrainingSession has zero internal synchronization
 	_p: PhantomData<Cell<()>>
 }
@@ -178,7 +178,7 @@ impl Trainer {
 		&'s mut self,
 		inputs: impl Into<SessionInputs<'i1, 'v1, N1>>,
 		labels: impl Into<SessionInputs<'i2, 'v2, N2>>
-	) -> Result<SessionOutputs<'s>> {
+	) -> Result<SessionOutputs> {
 		self.run_step(Step::Train, &inputs.into(), &labels.into())
 	}
 
@@ -186,7 +186,7 @@ impl Trainer {
 		&'s mut self,
 		inputs: impl Into<SessionInputs<'i1, 'v1, N1>>,
 		labels: impl Into<SessionInputs<'i2, 'v2, N2>>
-	) -> Result<SessionOutputs<'s>> {
+	) -> Result<SessionOutputs> {
 		self.run_step(Step::Eval, &inputs.into(), &labels.into())
 	}
 
@@ -195,7 +195,7 @@ impl Trainer {
 		step: Step,
 		inputs: &SessionInputs<'i1, 'v1, N1>,
 		labels: &SessionInputs<'i2, 'v2, N2>
-	) -> Result<SessionOutputs<'s>> {
+	) -> Result<SessionOutputs> {
 		let mut alias_guard = OutputAliasGuard::new();
 		let (input_names, output_names) = match step {
 			Step::Train => (&self.train_input_names, &self.train_output_names),
@@ -247,7 +247,7 @@ impl Trainer {
 			})
 			.collect::<Result<_>>()?;
 
-		Ok(SessionOutputs::new(output_names.iter().map(String::as_str).collect(), outputs))
+		Ok(SessionOutputs::new(output_names.iter().cloned().collect(), outputs))
 	}
 
 	pub fn export<O: AsRef<str>>(&self, out_path: impl AsRef<Path>, output_names: impl AsRef<[O]>) -> Result<()> {
@@ -298,7 +298,7 @@ enum Step {
 	Eval
 }
 
-fn resolve_inputs<'a, 'v, const N: usize>(input_names: &[String], inputs: &'a SessionInputs<'_, 'v, N>) -> Result<Vec<&'a SessionInputValue<'v>>> {
+fn resolve_inputs<'a, 'v, const N: usize>(input_names: &[Arc<str>], inputs: &'a SessionInputs<'_, 'v, N>) -> Result<Vec<&'a SessionInputValue<'v>>> {
 	match inputs {
 		SessionInputs::ValueSlice(values) => Ok(values.iter().collect()),
 		SessionInputs::ValueArray(values) => Ok(values.iter().collect()),
@@ -306,11 +306,11 @@ fn resolve_inputs<'a, 'v, const N: usize>(input_names: &[String], inputs: &'a Se
 	}
 }
 
-fn mapped_inputs<'v, 'a>(input_names: &[String], values: &'a [(Cow<'_, str>, SessionInputValue<'v>)]) -> Result<Vec<&'a SessionInputValue<'v>>> {
+fn mapped_inputs<'v, 'a>(input_names: &[Arc<str>], values: &'a [(InputName<'_>, SessionInputValue<'v>)]) -> Result<Vec<&'a SessionInputValue<'v>>> {
 	let mut out = Vec::with_capacity(input_names.len());
 	'o: for want_name in input_names {
 		for (name, value) in values {
-			if want_name == name {
+			if **want_name == **name {
 				out.push(value);
 				continue 'o;
 			}
@@ -330,7 +330,7 @@ fn extract_io_names(
 		allocator: *mut ort_sys::OrtAllocator,
 		output: *mut *const c_char
 	) -> ort_sys::OrtStatusPtr
-) -> Result<Vec<String>> {
+) -> Result<Vec<Arc<str>>> {
 	let mut count = 0;
 	unsafe { Error::result_from_status(get_count(ptr.as_ptr(), &mut count)) }?;
 	(0..count)
@@ -338,7 +338,7 @@ fn extract_io_names(
 			let mut name_bytes: *const c_char = ptr::null();
 			unsafe { Error::result_from_status(get_name(ptr.as_ptr(), i, allocator.ptr().cast_mut(), &mut name_bytes)) }?;
 			let name = match char_p_to_string(name_bytes) {
-				Ok(name) => name,
+				Ok(name) => Arc::from(name),
 				Err(e) => {
 					unsafe { allocator.free(name_bytes.cast_mut()) };
 					return Err(e);
@@ -347,5 +347,5 @@ fn extract_io_names(
 			unsafe { allocator.free(name_bytes.cast_mut()) };
 			Ok(name)
 		})
-		.collect::<Result<Vec<String>>>()
+		.collect::<Result<Vec<Arc<str>>>>()
 }

@@ -52,20 +52,20 @@ impl AsyncRunTracker {
 	}
 }
 
-struct InferenceFutState<'r> {
-	value: Option<Result<SessionOutputs<'r>>>,
+struct InferenceFutState {
+	value: Option<Result<SessionOutputs>>,
 	waker: Option<Waker>
 }
 
-pub(crate) struct InferenceFutInner<'r> {
+pub(crate) struct InferenceFutInner {
 	// The value and waker share one lock so the callback can't complete between `poll` checking the value and storing
 	// its waker.
-	state: Mutex<InferenceFutState<'r>>,
+	state: Mutex<InferenceFutState>,
 	run_options: Arc<UntypedRunOptions>,
 	status: AtomicU8
 }
 
-impl<'r> InferenceFutInner<'r> {
+impl InferenceFutInner {
 	pub(crate) fn new(run_options: Arc<UntypedRunOptions>) -> Self {
 		InferenceFutInner {
 			state: Mutex::new(InferenceFutState { value: None, waker: None }),
@@ -93,7 +93,7 @@ impl<'r> InferenceFutInner<'r> {
 		debug_assert!(started, "a run that was never queued couldnt have been cancelled");
 	}
 
-	pub(crate) fn complete(&self, value: Result<SessionOutputs<'r>>) {
+	pub(crate) fn complete(&self, value: Result<SessionOutputs>) {
 		let waker = {
 			let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
 			state.value = Some(value);
@@ -105,24 +105,24 @@ impl<'r> InferenceFutInner<'r> {
 	}
 }
 
-unsafe impl Send for InferenceFutInner<'_> {}
-unsafe impl Sync for InferenceFutInner<'_> {}
+unsafe impl Send for InferenceFutInner {}
+unsafe impl Sync for InferenceFutInner {}
 
-pub struct InferenceFut<'r> {
-	inner: Arc<InferenceFutInner<'r>>,
+pub struct InferenceFut {
+	inner: Arc<InferenceFutInner>,
 	did_receive: bool
 }
 
-unsafe impl Send for InferenceFut<'_> {}
+unsafe impl Send for InferenceFut {}
 
-impl<'r> InferenceFut<'r> {
-	pub(crate) fn new(inner: Arc<InferenceFutInner<'r>>) -> Self {
+impl InferenceFut {
+	pub(crate) fn new(inner: Arc<InferenceFutInner>) -> Self {
 		Self { inner, did_receive: false }
 	}
 }
 
-impl<'r> Future for InferenceFut<'r> {
-	type Output = Result<SessionOutputs<'r>>;
+impl Future for InferenceFut {
+	type Output = Result<SessionOutputs>;
 
 	fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
 		let this = Pin::into_inner(self);
@@ -138,7 +138,7 @@ impl<'r> Future for InferenceFut<'r> {
 	}
 }
 
-impl Drop for InferenceFut<'_> {
+impl Drop for InferenceFut {
 	fn drop(&mut self) {
 		if !self.did_receive {
 			if !self.inner.cancel_if_queued() {
@@ -150,21 +150,21 @@ impl Drop for InferenceFut<'_> {
 	}
 }
 
-pub(crate) struct AsyncInferenceContext<'r> {
-	pub(crate) inner: Arc<InferenceFutInner<'r>>,
+pub(crate) struct AsyncInferenceContext {
+	pub(crate) inner: Arc<InferenceFutInner>,
 	pub(crate) input_ort_values: SmallVec<[*const ort_sys::OrtValue; STACK_SESSION_INPUTS]>,
 	pub(crate) _input_inner_holders: SmallVec<[Arc<ValueInner>; STACK_SESSION_INPUTS]>,
 	pub(crate) input_name_ptrs: SmallVec<[*const c_char; STACK_SESSION_INPUTS]>,
 	pub(crate) output_name_ptrs: SmallVec<[*const c_char; STACK_SESSION_OUTPUTS]>,
 	pub(crate) session_inner: Arc<SharedSessionInner>,
 	pub(crate) holds_run_queue: bool,
-	pub(crate) output_names: SmallVec<[&'r str; STACK_SESSION_OUTPUTS]>,
+	pub(crate) output_names: SmallVec<[Arc<str>; STACK_SESSION_OUTPUTS]>,
 	pub(crate) output_value_ptrs: SmallVec<[*mut ort_sys::OrtValue; STACK_SESSION_OUTPUTS]>,
 	/// Preallocated outputs, which already own their `OrtValue`s.
 	pub(crate) output_values: SmallVec<[Option<DynValue>; STACK_SESSION_OUTPUTS]>
 }
 
-impl AsyncInferenceContext<'_> {
+impl AsyncInferenceContext {
 	/// Frees the input & output names, which were leaked from `CString`s by `run_inner_async`.
 	pub(crate) fn free_name_ptrs(&self) {
 		for &p in self.input_name_ptrs.iter().chain(self.output_name_ptrs.iter()) {
@@ -173,7 +173,7 @@ impl AsyncInferenceContext<'_> {
 	}
 }
 
-unsafe fn free_context(ctx: NonNull<AsyncInferenceContext<'_>>) {
+unsafe fn free_context(ctx: NonNull<AsyncInferenceContext>) {
 	let ctx = unsafe { Box::from_raw(ctx.as_ptr()) };
 	crate::logging::drop!(AsyncInferenceContext, &*ctx);
 	ctx.free_name_ptrs();
@@ -181,7 +181,7 @@ unsafe fn free_context(ctx: NonNull<AsyncInferenceContext<'_>>) {
 
 /// Caller must hold a run queue guard (which will be released  by `async_callback` if the run starts, or is handed back
 /// if cancelled)
-pub(crate) unsafe fn launch(ctx: NonNull<AsyncInferenceContext<'_>>) -> Result<()> {
+pub(crate) unsafe fn launch(ctx: NonNull<AsyncInferenceContext>) -> Result<()> {
 	let session_inner = Arc::clone(&unsafe { ctx.as_ref() }.session_inner);
 	session_inner.async_runs.begin();
 	let res = {
@@ -197,7 +197,7 @@ pub(crate) unsafe fn launch(ctx: NonNull<AsyncInferenceContext<'_>>) -> Result<(
 				ctx.output_name_ptrs.len(),
 				ctx.output_value_ptrs.as_mut_ptr(),
 				Some(async_callback),
-				ctx as *mut AsyncInferenceContext<'_> as *mut ort_sys::c_void
+				ctx as *mut AsyncInferenceContext as *mut ort_sys::c_void
 			) as Result
 		]
 	};
@@ -208,16 +208,16 @@ pub(crate) unsafe fn launch(ctx: NonNull<AsyncInferenceContext<'_>>) -> Result<(
 	res
 }
 
-struct QueuedRun(NonNull<AsyncInferenceContext<'static>>);
+struct QueuedRun(NonNull<AsyncInferenceContext>);
 unsafe impl Send for QueuedRun {}
 
 impl QueuedRun {
-	fn into_ptr(self) -> NonNull<AsyncInferenceContext<'static>> {
+	fn into_ptr(self) -> NonNull<AsyncInferenceContext> {
 		self.0
 	}
 }
 
-pub(crate) unsafe fn defer(ctx: NonNull<AsyncInferenceContext<'_>>) -> DeferredStart {
+pub(crate) unsafe fn defer(ctx: NonNull<AsyncInferenceContext>) -> DeferredStart {
 	let run = QueuedRun(ctx.cast());
 	Box::new(move || {
 		let ctx = run.into_ptr();
@@ -239,7 +239,7 @@ pub(crate) unsafe fn defer(ctx: NonNull<AsyncInferenceContext<'_>>) -> DeferredS
 }
 
 pub(crate) extern "C" fn async_callback(user_data: *mut c_void, _: *mut *mut ort_sys::OrtValue, _: usize, status: ort_sys::OrtStatusPtr) {
-	let ctx = unsafe { Box::from_raw(user_data.cast::<AsyncInferenceContext<'_>>()) };
+	let ctx = unsafe { Box::from_raw(user_data.cast::<AsyncInferenceContext>()) };
 
 	let session_inner = Arc::clone(&ctx.session_inner);
 	let holds_run_queue = ctx.holds_run_queue;
@@ -260,7 +260,7 @@ pub(crate) extern "C" fn async_callback(user_data: *mut c_void, _: *mut *mut ort
 	}
 }
 
-fn async_callback_inner(ctx: Box<AsyncInferenceContext<'_>>, user_data: *mut c_void, status: ort_sys::OrtStatusPtr) {
+fn async_callback_inner(ctx: Box<AsyncInferenceContext>, user_data: *mut c_void, status: ort_sys::OrtStatusPtr) {
 	ctx.free_name_ptrs();
 
 	crate::logging::drop!(AsyncInferenceContext, user_data);

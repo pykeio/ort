@@ -1,7 +1,4 @@
-use alloc::{
-	string::String,
-	sync::{Arc, Weak}
-};
+use alloc::sync::{Arc, Weak};
 use core::{
 	cell::{Cell, RefCell},
 	fmt::Debug,
@@ -108,8 +105,8 @@ use crate::{
 #[derive(Debug)]
 pub struct IoBinding {
 	ptr: NonNull<ort_sys::OrtIoBinding>,
-	held_inputs: MiniMap<String, BoundInput, 4>,
-	pub(crate) output_values: MiniMap<String, BoundOutput, 4>,
+	held_inputs: MiniMap<Arc<str>, BoundInput, 4>,
+	pub(crate) output_values: MiniMap<Arc<str>, BoundOutput, 4>,
 	last_outputs: RefCell<SmallVec<[Weak<ValueInner>; STACK_SESSION_OUTPUTS]>>,
 	maybe_pending_copies: Cell<bool>,
 	pub(crate) session: Arc<SharedSessionInner>
@@ -230,8 +227,8 @@ impl IoBinding {
 	/// Otherwise (as is often the case for CPU inputs to CUDA sessions), the data will be queued to be asynchronously
 	/// copied to that device. That copy is only made when the input is bound, so changes made to the value through
 	/// [`IoBinding::input_mut`] cause it to be bound (and thus copied) again before the next run.
-	pub fn bind_input<S: Into<String>>(&mut self, name: S, value: impl BindableInput) -> Result<()> {
-		let name: String = name.into();
+	pub fn bind_input<S: Into<Arc<str>>>(&mut self, name: S, value: impl BindableInput) -> Result<()> {
+		let name = name.into();
 		let (inner, mutable) = value.into_bound_input();
 		unsafe { self.bind_input_inner(name.as_bytes(), &inner) }?;
 		self.maybe_pending_copies.set(true);
@@ -335,7 +332,7 @@ impl IoBinding {
 	}
 
 	fn untrack_output(&self, name: &str) {
-		if let Some(i) = self.output_values.iter().position(|(bound_name, _)| bound_name == name)
+		if let Some(i) = self.output_values.iter().position(|(bound_name, _)| &**bound_name == name)
 			&& let Some(last_output) = self.last_outputs.borrow_mut().get_mut(i)
 		{
 			*last_output = Weak::new();
@@ -378,7 +375,7 @@ impl IoBinding {
 	/// of an output for longer, [clone](crate::value::Tensor::clone) it.
 	///
 	/// [`Tensor::new`]: crate::value::Tensor::new
-	pub fn bind_output<S: Into<String>>(&mut self, name: S, value: impl BindableOutput) -> Result<()> {
+	pub fn bind_output<S: Into<Arc<str>>>(&mut self, name: S, value: impl BindableOutput) -> Result<()> {
 		let inner = value.into_bound_output();
 		if inner.is_backed() {
 			// this is purely because i am too lazy to modify `run_binding` to have preallocated outputs share the
@@ -386,7 +383,7 @@ impl IoBinding {
 			return Err(Error::new_with_code(ErrorCode::InvalidArgument, "only tensors created with Tensor::new can be bound to outputs"));
 		}
 
-		let name: String = name.into();
+		let name = name.into();
 		unsafe { self.bind_output_inner(name.as_bytes(), &inner) }?;
 		self.untrack_output(&name);
 		self.output_values.insert(name, BoundOutput::Value(inner));
@@ -410,8 +407,8 @@ impl IoBinding {
 	/// instead of overwriting the one that is still in use.
 	///
 	/// If the shape of the output is known, prefer [`IoBinding::bind_output`] instead.
-	pub fn bind_output_to_device<S: Into<String>>(&mut self, name: S, mem_info: &MemoryInfo) -> Result<()> {
-		let name: String = name.into();
+	pub fn bind_output_to_device<S: Into<Arc<str>>>(&mut self, name: S, mem_info: &MemoryInfo) -> Result<()> {
+		let name = name.into();
 		let ptr = self.ptr_mut();
 		with_cstr(name.as_bytes(), &|name| {
 			ortsys![unsafe BindOutputToDevice(ptr, name.as_ptr(), mem_info.ptr())?];
@@ -515,9 +512,11 @@ mod tests {
 		let array = mnist::get_image();
 
 		let mut binding = session.create_binding()?;
-		binding.bind_input(session.inputs()[0].name(), Tensor::from_array(array)?)?;
-		binding
-			.bind_output_to_device(session.outputs()[0].name(), &MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::CPUOutput)?)?;
+		binding.bind_input(session.inputs()[0].name().clone(), Tensor::from_array(array)?)?;
+		binding.bind_output_to_device(
+			session.outputs()[0].name().clone(),
+			&MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::CPUOutput)?
+		)?;
 
 		let outputs = session.run_binding(&binding)?;
 		let probabilities = mnist::extract_probabilities(&outputs[0])?;
@@ -534,9 +533,9 @@ mod tests {
 		let array = mnist::get_image();
 
 		let mut binding = session.create_binding()?;
-		binding.bind_input(session.inputs()[0].name(), Tensor::from_array(array)?)?;
+		binding.bind_input(session.inputs()[0].name().clone(), Tensor::from_array(array)?)?;
 
-		binding.bind_output(session.outputs()[0].name(), Tensor::<f32>::new(&Allocator::default(), [1i64, 10])?)?;
+		binding.bind_output(session.outputs()[0].name().clone(), Tensor::<f32>::new(&Allocator::default(), [1i64, 10])?)?;
 
 		let outputs = session.run_binding(&binding)?;
 		let probabilities = mnist::extract_probabilities(&outputs[0])?;
@@ -553,10 +552,10 @@ mod tests {
 		let array = mnist::get_image();
 
 		let mut binding = session.create_binding()?;
-		binding.bind_output(session.outputs()[0].name(), Tensor::<f32>::new(&Allocator::default(), [1i64, 10])?)?;
+		binding.bind_output(session.outputs()[0].name().clone(), Tensor::<f32>::new(&Allocator::default(), [1i64, 10])?)?;
 
 		let probabilities = std::thread::spawn(move || {
-			binding.bind_input(session.inputs()[0].name(), Tensor::from_array(array)?)?;
+			binding.bind_input(session.inputs()[0].name().clone(), Tensor::from_array(array)?)?;
 			let outputs = session.run_binding(&binding)?;
 			let probabilities = mnist::extract_probabilities(&outputs[0])?;
 			Ok::<Vec<(usize, f32)>, crate::Error>(probabilities)
@@ -577,9 +576,9 @@ mod tests {
 		let array = mnist::get_image();
 
 		let mut binding = session.create_binding()?;
-		binding.bind_input(session.inputs()[0].name(), Tensor::from_array(array)?)?;
+		binding.bind_input(session.inputs()[0].name().clone(), Tensor::from_array(array)?)?;
 
-		binding.bind_output(session.outputs()[0].name(), Tensor::<f32>::new(&Allocator::default(), [1i64, 10])?)?;
+		binding.bind_output(session.outputs()[0].name().clone(), Tensor::<f32>::new(&Allocator::default(), [1i64, 10])?)?;
 
 		{
 			let outputs = session.run_binding(&binding)?;
@@ -588,8 +587,10 @@ mod tests {
 		}
 
 		binding.clear_outputs();
-		binding
-			.bind_output_to_device(session.outputs()[0].name(), &MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::CPUOutput)?)?;
+		binding.bind_output_to_device(
+			session.outputs()[0].name().clone(),
+			&MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::CPUOutput)?
+		)?;
 
 		{
 			let outputs = session.run_binding(&binding)?;
@@ -609,27 +610,26 @@ mod tests {
 		use crate::value::TensorRef;
 
 		let session = Session::builder()?.commit_from_file(download_model(mnist::MODEL_URL)?)?;
-		let input_name = session.inputs()[0].name().to_string();
+		let input_name = session.inputs()[0].name();
 
 		let mut binding = session.create_binding()?;
-		binding.bind_input(&input_name, Tensor::from_array(ndarray::Array4::<f32>::zeros((1, 1, 28, 28)))?)?;
-		binding
-			.bind_output_to_device(session.outputs()[0].name(), &MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::CPUOutput)?)?;
+		binding.bind_input(input_name.clone(), Tensor::from_array(ndarray::Array4::<f32>::zeros((1, 1, 28, 28)))?)?;
+		binding.bind_output_to_device(
+			session.outputs()[0].name().clone(),
+			&MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::CPUOutput)?
+		)?;
 
-		binding
-			.input_mut(&input_name)?
-			.try_extract_array_mut::<f32>()?
-			.assign(&mnist::get_image());
+		binding.input_mut(input_name)?.try_extract_array_mut::<f32>()?.assign(&mnist::get_image());
 		{
 			let outputs = session.run_binding(&binding)?;
 			let probabilities = mnist::extract_probabilities(&outputs[0])?;
 			assert_eq!(probabilities[0].0, 5);
 		}
-		assert_eq!(binding.input(&input_name).expect("").try_extract_array::<f32>()?, mnist::get_image().into_dyn());
+		assert_eq!(binding.input(input_name).expect("").try_extract_array::<f32>()?, mnist::get_image().into_dyn());
 
 		let data: &'static [f32] = Box::leak(mnist::get_image().into_raw_vec_and_offset().0.into_boxed_slice());
-		binding.bind_input(&input_name, TensorRef::from_array_view(([1_usize, 1, 28, 28], data))?)?;
-		assert!(binding.input_mut(&input_name).is_err());
+		binding.bind_input(input_name.clone(), TensorRef::from_array_view(([1_usize, 1, 28, 28], data))?)?;
+		assert!(binding.input_mut(input_name).is_err());
 		{
 			let outputs = session.run_binding(&binding)?;
 			let probabilities = mnist::extract_probabilities(&outputs[0])?;
@@ -642,16 +642,16 @@ mod tests {
 	#[test]
 	fn test_bound_output_outlives_allocator() -> Result<()> {
 		let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
-		let (input_name, output_name) = (session.inputs()[0].name().to_string(), session.outputs()[0].name().to_string());
+		let (input_name, output_name) = (session.inputs()[0].name(), session.outputs()[0].name());
 
 		// need an allocator that drops, so no Allocator::default()
 		let allocator = Allocator::new(&session, MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Arena, MemoryType::Default)?)?;
 
 		let mut binding = session.create_binding()?;
-		binding.bind_input(&input_name, Tensor::<f32>::new(&Allocator::default(), [1_usize, 8, 8, 3])?)?;
-		binding.bind_output(&output_name, Tensor::<f32>::new(&allocator, [1_usize, 16, 16, 3])?)?;
+		binding.bind_input(input_name.clone(), Tensor::<f32>::new(&Allocator::default(), [1_usize, 8, 8, 3])?)?;
+		binding.bind_output(output_name.clone(), Tensor::<f32>::new(&allocator, [1_usize, 16, 16, 3])?)?;
 
-		let output = session.run_binding(&binding)?.remove(&output_name).expect("output should be bound");
+		let output = session.run_binding(&binding)?.remove(output_name).expect("output should be bound");
 		drop(binding);
 		drop(allocator);
 		let junk: Vec<Vec<u8>> = (0..10_000).map(|i| vec![0xAA; 16 + (i % 128)]).collect();

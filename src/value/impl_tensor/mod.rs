@@ -461,10 +461,10 @@ mod tests {
 
 	#[test]
 	fn test_empty_tensor() -> Result<()> {
-		let value = Tensor::<f32>::new(&Allocator::default(), Shape::empty(0))?;
+		let value = Tensor::<f32>::new(&Allocator::default(), Shape::scalar())?;
 		let _ = value.try_extract_tensor::<f32>()?;
 
-		let value = Tensor::<f32>::new(&Allocator::default(), Shape::empty(4))?;
+		let value = Tensor::<f32>::new(&Allocator::default(), Shape::zeros(4))?;
 		let _ = value.try_extract_tensor::<f32>()?;
 
 		let value = Tensor::<f32>::new(&Allocator::default(), Shape::new([1, 0, 512]))?;

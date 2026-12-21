@@ -14,11 +14,18 @@ pub struct Shape {
 }
 
 impl Shape {
+	#[inline]
 	pub fn new(dims: impl IntoIterator<Item = i64>) -> Self {
 		Self { inner: dims.into_iter().collect() }
 	}
 
-	pub fn empty(rank: usize) -> Self {
+	#[inline]
+	pub fn scalar() -> Self {
+		Self { inner: SmallVec::new() }
+	}
+
+	#[inline]
+	pub fn zeros(rank: usize) -> Self {
 		Self { inner: smallvec![0; rank] }
 	}
 

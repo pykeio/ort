@@ -166,7 +166,7 @@ impl ValueType {
 					.unwrap_or(ort_sys::ONNXTensorElementDataType::ONNX_TENSOR_ELEMENT_DATA_TYPE_UNDEFINED)
 					.into(),
 				shape: if dims_len == 0 {
-					Shape::empty(0) // dims might be null so can't create a slice
+					Shape::scalar()
 				} else {
 					Shape::new(unsafe { core::slice::from_raw_parts(dims, dims_len) }.iter().copied())
 				},
@@ -392,7 +392,7 @@ pub(crate) unsafe fn extract_data_type_from_tensor_info(info_ptr: NonNull<ort_sy
 	let mut num_dims = 0;
 	ortsys![unsafe GetDimensionsCount(info_ptr.as_ptr(), &mut num_dims).expect("infallible")];
 
-	let mut node_dims = Shape::empty(num_dims);
+	let mut node_dims = Shape::zeros(num_dims);
 	ortsys![unsafe GetDimensions(info_ptr.as_ptr(), node_dims.as_mut_ptr(), num_dims).expect("infallible")];
 
 	let mut symbolic_dims: SmallVec<[_; 4]> = smallvec![ptr::null(); num_dims];

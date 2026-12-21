@@ -207,7 +207,7 @@ impl IoBinding {
 			output_values: MiniMap::new(),
 			last_outputs: RefCell::new(SmallVec::new()),
 			maybe_pending_copies: Cell::new(false),
-			session: session.inner()
+			session: Arc::clone(&session.inner)
 		})
 	}
 

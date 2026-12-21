@@ -70,7 +70,7 @@ use self::{builder::SessionBuilder, run_options::UntypedRunOptions};
 ///
 /// [`Value`]: crate::value::Value
 #[derive(Debug)]
-pub struct SharedSessionInner {
+pub(crate) struct SharedSessionInner {
 	session_ptr: NonNull<ort_sys::OrtSession>,
 	pub(crate) allocator: Allocator,
 	pub(crate) initialized: bool,
@@ -203,13 +203,6 @@ impl Session {
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 	pub fn create_binding(&self) -> Result<IoBinding> {
 		IoBinding::new(self)
-	}
-
-	/// Get a shared ([`Arc`]'d) reference to the underlying [`SharedSessionInner`], which holds the
-	/// [`ort_sys::OrtSession`] pointer and the session allocator.
-	#[must_use]
-	pub fn inner(&self) -> Arc<SharedSessionInner> {
-		Arc::clone(&self.inner)
 	}
 
 	/// Returns a list of initializers which are overridable (i.e. also graph inputs).

@@ -223,13 +223,13 @@ impl Session {
 	/// let mut overridable_initializers = session.overridable_initializers();
 	/// assert_eq!(overridable_initializers.len(), 1);
 	/// let f1 = overridable_initializers.pop().unwrap();
-	/// assert_eq!(f1.name(), "F1");
+	/// assert_eq!(f1.name().as_ref(), "F1");
 	/// assert!(f1.dtype().is_tensor());
 	/// # 	Ok(())
 	/// # }
 	/// ```
 	#[must_use]
-	pub fn overridable_initializers(&self) -> Vec<OverridableInitializer> {
+	pub fn overridable_initializers(&self) -> Vec<Outlet> {
 		// can only fail if:
 		// - index is out of bounds (impossible because of the loop)
 		// - the model is not loaded (how could this even be possible?)
@@ -245,7 +245,7 @@ impl Session {
 				let mut typeinfo_ptr: *mut ort_sys::OrtTypeInfo = ptr::null_mut();
 				ortsys![unsafe SessionGetOverridableInitializerTypeInfo(self.ptr(), i, &mut typeinfo_ptr).expect("infallible"); nonNull(typeinfo_ptr)];
 				let dtype = unsafe { ValueType::from_type_info(typeinfo_ptr) };
-				OverridableInitializer { name, dtype }
+				Outlet::new(name, dtype)
 			})
 			.collect()
 	}
@@ -376,22 +376,6 @@ impl AsPointer for Session {
 		self.inner.ptr()
 	}
 	private_impl!();
-}
-
-#[derive(Debug, Clone)]
-pub struct OverridableInitializer {
-	name: String,
-	dtype: ValueType
-}
-
-impl OverridableInitializer {
-	pub fn name(&self) -> &str {
-		&self.name
-	}
-
-	pub fn dtype(&self) -> &ValueType {
-		&self.dtype
-	}
 }
 
 pub(crate) mod io {

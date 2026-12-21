@@ -8,7 +8,7 @@ use core::{
 
 use smallvec::{SmallVec, smallvec};
 
-#[derive(Default, Clone, PartialEq, Eq)]
+#[derive(Default, Clone, PartialEq, Eq, Hash)]
 pub struct Shape {
 	inner: SmallVec<[i64; 4]>
 }

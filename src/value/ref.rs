@@ -55,3 +55,15 @@ impl<Type: ValueTypeMarker + ?Sized> Deref for ValueRef<'_, Type> {
 		&self.inner
 	}
 }
+
+impl<Type: ValueTypeMarker + ?Sized> Clone for ValueRef<'_, Type> {
+	fn clone(&self) -> Self {
+		ValueRef {
+			inner: Value {
+				inner: Arc::clone(&self.inner.inner),
+				_markers: PhantomData
+			},
+			lifetime: PhantomData
+		}
+	}
+}

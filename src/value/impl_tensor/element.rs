@@ -193,7 +193,7 @@ impl From<ort_sys::ONNXTensorElementDataType> for TensorElementType {
 
 /// Trait used to map Rust types (for example `f32`) to ONNX tensor element data types (for example `Float`).
 #[diagnostic::on_unimplemented(message = "`{Self}` is not a supported tensor element type")]
-pub trait IntoTensorElementType {
+pub trait IntoTensorElementType: Send + Sync {
 	/// Returns the ONNX tensor element data type corresponding to the given Rust type.
 	fn into_tensor_element_type() -> TensorElementType;
 

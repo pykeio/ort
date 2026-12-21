@@ -156,7 +156,7 @@ fn tensor_from_array(
 	data: *mut c_void,
 	element_size: usize,
 	element_type: TensorElementType,
-	guard: Option<Box<dyn Any>>
+	guard: Option<Box<dyn Any + Send + Sync>>
 ) -> Result<DynTensor> {
 	let mut value_ptr: *mut ort_sys::OrtValue = ptr::null_mut();
 
@@ -297,14 +297,14 @@ impl<'a, T: PrimitiveTensorElementType + Debug> TensorRefMut<'a, T> {
 
 pub trait TensorArrayData<I> {
 	#[allow(clippy::type_complexity)]
-	fn ref_parts(&self) -> Result<(Shape, &[I], Option<Box<dyn Any>>)>;
+	fn ref_parts(&self) -> Result<(Shape, &[I], Option<Box<dyn Any + Send + Sync>>)>;
 
 	private_trait!();
 }
 
 pub trait TensorArrayDataMut<I>: TensorArrayData<I> {
 	#[allow(clippy::type_complexity)]
-	fn ref_parts_mut(&mut self) -> Result<(Shape, &mut [I], Option<Box<dyn Any>>)>;
+	fn ref_parts_mut(&mut self) -> Result<(Shape, &mut [I], Option<Box<dyn Any + Send + Sync>>)>;
 
 	private_trait!();
 }
@@ -318,7 +318,7 @@ pub trait OwnedTensorArrayData<I> {
 pub struct TensorArrayDataParts<I> {
 	pub shape: Shape,
 	pub ptr: NonNull<I>,
-	pub guard: Option<Box<dyn Any>>
+	pub guard: Option<Box<dyn Any + Send + Sync>>
 }
 
 #[diagnostic::on_unimplemented(
@@ -400,8 +400,8 @@ impl_to_shape!(<N> for [usize; N], for [i32; N], for [i64; N]);
 
 #[cfg(feature = "ndarray")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayData<T> for &CowArray<'_, T, D> {
-	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any>>)> {
+impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T> for &CowArray<'_, T, D> {
+	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
 		let data = self
 			.as_slice()
@@ -414,8 +414,8 @@ impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayData<T> for &CowArra
 
 #[cfg(feature = "ndarray")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayData<T> for ArcArray<T, D> {
-	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any>>)> {
+impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T> for ArcArray<T, D> {
+	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
 		let data = self
 			.as_slice()
@@ -428,8 +428,8 @@ impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayData<T> for ArcArray
 
 #[cfg(feature = "ndarray")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayData<T> for &Array<T, D> {
-	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any>>)> {
+impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T> for &Array<T, D> {
+	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
 		let data = self
 			.as_slice()
@@ -443,7 +443,7 @@ impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayData<T> for &Array<T
 #[cfg(feature = "ndarray")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
 impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayData<T> for &mut Array<T, D> {
-	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any>>)> {
+	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
 		let data = self
 			.as_slice()
@@ -456,7 +456,7 @@ impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayData<T> for &mut Arr
 
 #[cfg(feature = "ndarray")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-impl<T: Clone + 'static, D: Dimension + 'static> OwnedTensorArrayData<T> for Array<T, D> {
+impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> OwnedTensorArrayData<T> for Array<T, D> {
 	fn into_parts(self) -> Result<TensorArrayDataParts<T>> {
 		if self.is_standard_layout() {
 			// We can avoid the copy here and use the data as is
@@ -486,8 +486,8 @@ impl<T: Clone + 'static, D: Dimension + 'static> OwnedTensorArrayData<T> for Arr
 
 #[cfg(feature = "ndarray")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayData<T> for ArrayView<'_, T, D> {
-	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any>>)> {
+impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T> for ArrayView<'_, T, D> {
+	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
 		let data = self
 			.as_slice()
@@ -500,8 +500,8 @@ impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayData<T> for ArrayVie
 
 #[cfg(feature = "ndarray")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayData<T> for ArrayViewMut<'_, T, D> {
-	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any>>)> {
+impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T> for ArrayViewMut<'_, T, D> {
+	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
 		let data = self
 			.as_slice()
@@ -514,8 +514,8 @@ impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayData<T> for ArrayVie
 
 #[cfg(feature = "ndarray")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayDataMut<T> for ArrayViewMut<'_, T, D> {
-	fn ref_parts_mut(&mut self) -> Result<(Shape, &mut [T], Option<Box<dyn Any>>)> {
+impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayDataMut<T> for ArrayViewMut<'_, T, D> {
+	fn ref_parts_mut(&mut self) -> Result<(Shape, &mut [T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
 		let data = self
 			.as_slice_mut()
@@ -528,8 +528,8 @@ impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayDataMut<T> for Array
 
 #[cfg(feature = "ndarray")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayDataMut<T> for &mut Array<T, D> {
-	fn ref_parts_mut(&mut self) -> Result<(Shape, &mut [T], Option<Box<dyn Any>>)> {
+impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayDataMut<T> for &mut Array<T, D> {
+	fn ref_parts_mut(&mut self) -> Result<(Shape, &mut [T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
 		let data = self
 			.as_slice_mut()
@@ -540,8 +540,8 @@ impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayDataMut<T> for &mut 
 	private_impl!();
 }
 
-impl<T: Clone + 'static, D: ToShape> TensorArrayData<T> for (D, &[T]) {
-	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any>>)> {
+impl<T: Clone + Send + Sync + 'static, D: ToShape> TensorArrayData<T> for (D, &[T]) {
+	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.0.to_shape(Some(self.1.len()))?;
 		Ok((shape, self.1, None))
 	}
@@ -549,8 +549,8 @@ impl<T: Clone + 'static, D: ToShape> TensorArrayData<T> for (D, &[T]) {
 	private_impl!();
 }
 
-impl<T: Clone + 'static, D: ToShape> TensorArrayData<T> for (D, &mut [T]) {
-	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any>>)> {
+impl<T: Clone + Send + Sync + 'static, D: ToShape> TensorArrayData<T> for (D, &mut [T]) {
+	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.0.to_shape(Some(self.1.len()))?;
 		Ok((shape, self.1, None))
 	}
@@ -558,8 +558,8 @@ impl<T: Clone + 'static, D: ToShape> TensorArrayData<T> for (D, &mut [T]) {
 	private_impl!();
 }
 
-impl<T: Clone + 'static, D: ToShape> TensorArrayDataMut<T> for (D, &mut [T]) {
-	fn ref_parts_mut(&mut self) -> Result<(Shape, &mut [T], Option<Box<dyn Any>>)> {
+impl<T: Clone + Send + Sync + 'static, D: ToShape> TensorArrayDataMut<T> for (D, &mut [T]) {
+	fn ref_parts_mut(&mut self) -> Result<(Shape, &mut [T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.0.to_shape(Some(self.1.len()))?;
 		Ok((shape, self.1, None))
 	}
@@ -567,7 +567,7 @@ impl<T: Clone + 'static, D: ToShape> TensorArrayDataMut<T> for (D, &mut [T]) {
 	private_impl!();
 }
 
-impl<T: Clone + 'static, D: ToShape> OwnedTensorArrayData<T> for (D, Vec<T>) {
+impl<T: Clone + Send + Sync + 'static, D: ToShape> OwnedTensorArrayData<T> for (D, Vec<T>) {
 	fn into_parts(mut self) -> Result<TensorArrayDataParts<T>> {
 		let shape = self.0.to_shape(Some(self.1.len()))?;
 		// SAFETY: A `Vec` always has a non-null pointer.
@@ -583,7 +583,7 @@ impl<T: Clone + 'static, D: ToShape> OwnedTensorArrayData<T> for (D, Vec<T>) {
 	private_impl!();
 }
 
-impl<T: Clone + 'static, D: ToShape> OwnedTensorArrayData<T> for (D, Box<[T]>) {
+impl<T: Clone + Send + Sync + 'static, D: ToShape> OwnedTensorArrayData<T> for (D, Box<[T]>) {
 	fn into_parts(mut self) -> Result<TensorArrayDataParts<T>> {
 		let shape = self.0.to_shape(Some(self.1.len()))?;
 		// SAFETY: A `Box` always has a non-null pointer.
@@ -599,8 +599,8 @@ impl<T: Clone + 'static, D: ToShape> OwnedTensorArrayData<T> for (D, Box<[T]>) {
 	private_impl!();
 }
 
-impl<T: Clone + 'static, D: ToShape> TensorArrayData<T> for (D, Arc<[T]>) {
-	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any>>)> {
+impl<T: Clone + Send + Sync + 'static, D: ToShape> TensorArrayData<T> for (D, Arc<[T]>) {
+	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.0.to_shape(Some(self.1.len()))?;
 		let data = &*self.1;
 		Ok((shape, data, Some(Box::new(self.1.clone()))))
@@ -609,8 +609,8 @@ impl<T: Clone + 'static, D: ToShape> TensorArrayData<T> for (D, Arc<[T]>) {
 	private_impl!();
 }
 
-impl<T: Clone + 'static, D: ToShape> TensorArrayData<T> for (D, Arc<Box<[T]>>) {
-	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any>>)> {
+impl<T: Clone + Send + Sync + 'static, D: ToShape> TensorArrayData<T> for (D, Arc<Box<[T]>>) {
+	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.0.to_shape(Some(self.1.len()))?;
 		let data = &*self.1;
 		Ok((shape, data, Some(Box::new(self.1.clone()))))

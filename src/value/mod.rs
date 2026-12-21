@@ -88,8 +88,11 @@ pub(crate) struct ValueInner {
 	/// own allocators, though, hence this is optional
 	pub(crate) _allocator_handle: Option<Arc<dyn Any + Send + Sync>>,
 	// additional things like element `Value` handles for `Sequence`s
-	_backing: Option<Box<dyn Any>>
+	_backing: Option<Box<dyn Any + Send + Sync>>
 }
+
+unsafe impl Send for ValueInner {}
+unsafe impl Sync for ValueInner {}
 
 impl fmt::Debug for ValueInner {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -109,7 +112,7 @@ impl ValueInner {
 		memory_info: Option<MemoryInfo<'static>>,
 		allocator_handle: Option<Arc<dyn Any + Send + Sync>>,
 		flags: ValueFlags,
-		backing: Option<Box<dyn Any>>
+		backing: Option<Box<dyn Any + Send + Sync>>
 	) -> Arc<Self> {
 		crate::logging::create!(Value, ptr);
 		Arc::new(Self {

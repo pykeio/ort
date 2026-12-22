@@ -540,7 +540,7 @@ impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayDataMu
 	private_impl!();
 }
 
-impl<T: Clone + Send + Sync + 'static, D: ToShape> TensorArrayData<T> for (D, &[T]) {
+impl<T: Clone + Send + Sync, D: ToShape> TensorArrayData<T> for (D, &[T]) {
 	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.0.to_shape(Some(self.1.len()))?;
 		Ok((shape, self.1, None))
@@ -549,7 +549,7 @@ impl<T: Clone + Send + Sync + 'static, D: ToShape> TensorArrayData<T> for (D, &[
 	private_impl!();
 }
 
-impl<T: Clone + Send + Sync + 'static, D: ToShape> TensorArrayData<T> for (D, &mut [T]) {
+impl<T: Clone + Send + Sync, D: ToShape> TensorArrayData<T> for (D, &mut [T]) {
 	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.0.to_shape(Some(self.1.len()))?;
 		Ok((shape, self.1, None))

@@ -435,7 +435,7 @@ mod tests {
 
 		let value = unsafe {
 			TensorRefMut::<f32>::from_raw(
-				MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::Default)?,
+				&MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::Default)?,
 				v.as_mut_ptr().cast(),
 				Shape::new(vec![5i64])
 			)?

@@ -548,7 +548,7 @@ mod tests {
 		let mut data = [0.0_f32; 4];
 		let mut tensor = unsafe {
 			TensorRefMut::<f32>::from_raw(
-				MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?,
+				&MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?,
 				data.as_mut_ptr().cast(),
 				Shape::new([4])
 			)?

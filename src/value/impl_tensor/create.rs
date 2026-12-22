@@ -144,13 +144,13 @@ impl<T: PrimitiveTensorElementType + Debug> Tensor<T> {
 	/// Creating string tensors requires a separate method; see [`Tensor::from_string_array`].
 	pub fn from_array(input: impl OwnedTensorArrayData<T>) -> Result<Tensor<T>> {
 		let TensorArrayDataParts { shape, ptr, guard } = input.into_parts()?;
-		tensor_from_array(MemoryInfo::default(), shape, true, ptr.as_ptr().cast(), size_of::<T>(), T::into_tensor_element_type(), guard)
+		tensor_from_array(&MemoryInfo::default(), shape, true, ptr.as_ptr().cast(), size_of::<T>(), T::into_tensor_element_type(), guard)
 			.map(|tensor| unsafe { tensor.transmute_type() })
 	}
 }
 
 fn tensor_from_array(
-	memory_info: MemoryInfo<'static>,
+	memory_info: &MemoryInfo<'_>,
 	shape: Shape,
 	owned: bool,
 	data: *mut c_void,
@@ -189,7 +189,7 @@ fn tensor_from_array(
 	}
 
 	Ok(DynTensor {
-		inner: ValueInner::new(value_ptr, dtype, Some(memory_info), None, flags, guard),
+		inner: ValueInner::new(value_ptr, dtype, Some(unsafe { MemoryInfo::from_tensor_value(value_ptr) }), None, flags, guard),
 		_markers: PhantomData
 	})
 }
@@ -226,7 +226,7 @@ impl<'a, T: PrimitiveTensorElementType + Debug> TensorRef<'a, T> {
 	/// returned. See [`ndarray::ArrayRef::as_standard_layout`] to convert an array to a contiguous layout.
 	pub fn from_array_view(input: impl TensorArrayData<T> + 'a) -> Result<TensorRef<'a, T>> {
 		let (shape, data, guard) = input.ref_parts()?;
-		tensor_from_array(MemoryInfo::default(), shape, false, data.as_ptr() as *mut _, size_of::<T>(), T::into_tensor_element_type(), guard)
+		tensor_from_array(&MemoryInfo::default(), shape, false, data.as_ptr() as *mut _, size_of::<T>(), T::into_tensor_element_type(), guard)
 			.map(|tensor| TensorRef::new(unsafe { tensor.transmute_type() }))
 	}
 }
@@ -262,7 +262,7 @@ impl<'a, T: PrimitiveTensorElementType + Debug> TensorRefMut<'a, T> {
 	/// returned. See [`ndarray::ArrayRef::as_standard_layout`] to convert an array to a contiguous layout.
 	pub fn from_array_view_mut(mut input: impl TensorArrayDataMut<T> + 'a) -> Result<TensorRefMut<'a, T>> {
 		let (shape, data, guard) = input.ref_parts_mut()?;
-		tensor_from_array(MemoryInfo::default(), shape, false, data.as_ptr() as *mut _, size_of::<T>(), T::into_tensor_element_type(), guard)
+		tensor_from_array(&MemoryInfo::default(), shape, false, data.as_ptr() as *mut _, size_of::<T>(), T::into_tensor_element_type(), guard)
 			.map(|tensor| TensorRefMut::new(unsafe { tensor.transmute_type() }))
 	}
 
@@ -279,7 +279,7 @@ impl<'a, T: PrimitiveTensorElementType + Debug> TensorRefMut<'a, T> {
 	///
 	/// let tensor: TensorRefMut<'_, f32> = unsafe {
 	/// 	TensorRefMut::from_raw(
-	/// 		MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?,
+	/// 		&MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?,
 	/// 		(*device_data.device_ptr() as usize as *mut ()).cast(),
 	/// 		Shape::new([1, 3, 512, 512])
 	/// 	)?
@@ -289,8 +289,8 @@ impl<'a, T: PrimitiveTensorElementType + Debug> TensorRefMut<'a, T> {
 	/// # Safety
 	/// - The pointer must be valid for the device description provided by `MemoryInfo`.
 	/// - The returned tensor must outlive the data described by the data pointer.
-	pub unsafe fn from_raw(info: MemoryInfo, data: *mut ort_sys::c_void, shape: Shape) -> Result<TensorRefMut<'a, T>> {
-		tensor_from_array(info.to_owned(), shape, false, data, size_of::<T>(), T::into_tensor_element_type(), None)
+	pub unsafe fn from_raw(info: &MemoryInfo, data: *mut ort_sys::c_void, shape: Shape) -> Result<TensorRefMut<'a, T>> {
+		tensor_from_array(info, shape, false, data, size_of::<T>(), T::into_tensor_element_type(), None)
 			.map(|tensor| TensorRefMut::new(unsafe { tensor.transmute_type() }))
 	}
 }

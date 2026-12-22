@@ -22,7 +22,7 @@ macro_rules! callback {
 			}
 		}
 		if halt {
-			return $self.handle_halt(&mut $args.callbacks, &$state);
+			return $self.handle_end(&mut $args.callbacks, &$state);
 		}
 	};
 	($which:ident($self:expr, $args:expr, $state:expr), $($addt:expr),*) => {
@@ -36,7 +36,7 @@ macro_rules! callback {
 			}
 		}
 		if halt {
-			return $self.handle_halt(&mut $args.callbacks, &$state);
+			return $self.handle_end(&mut $args.callbacks, &$state);
 		}
 	};
 }
@@ -104,10 +104,10 @@ impl Trainer {
 				callback!(eval_end(self, args, state), eval_loss);
 			}
 		}
-		Ok(())
+		self.handle_end(&mut args.callbacks, &state)
 	}
 
-	fn handle_halt(&self, cbs: &mut Vec<Box<dyn TrainerCallbacks>>, state: &TrainerState) -> Result<()> {
+	fn handle_end(&self, cbs: &mut Vec<Box<dyn TrainerCallbacks>>, state: &TrainerState) -> Result<()> {
 		for cb in cbs {
 			let mut control = TrainerControl::new(self);
 			cb.end(state, &mut control)?;

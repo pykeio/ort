@@ -67,7 +67,7 @@ impl Trainer {
 			drop(outputs);
 			callback!(train_step(self, args, state), loss);
 
-			if iter_step % args.gradient_accumulation_steps == 0 {
+			if (iter_step + 1) % args.gradient_accumulation_steps == 0 {
 				let mut optimizer = self.optimizer();
 				optimizer.step()?;
 				optimizer.reset_grad()?;

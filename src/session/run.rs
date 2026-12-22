@@ -15,7 +15,7 @@ use smallvec::SmallVec;
 #[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
 use super::r#async::{self, AsyncInferenceContext, InferenceFut, InferenceFutInner};
 use super::{
-	Session, SessionInputValue, SessionInputs, SessionOutputs,
+	InputName, Session, SessionInputValue, SessionInputs, SessionOutputs,
 	run_options::{RunOptions, SelectedOutputMarker, UntypedRunOptions}
 };
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
@@ -23,17 +23,14 @@ use super::{
 	io_binding::{BoundOutput, IoBinding},
 	run_options::NoSelectedOutputs
 };
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+use crate::value::{DynTensor, ValueInner, ValueType};
 use crate::{
 	AsPointer,
 	error::{Error, ErrorCode, Result},
 	ortsys,
 	util::{STACK_SESSION_INPUTS, STACK_SESSION_OUTPUTS, with_cstr_ptr_array},
 	value::DynValue
-};
-#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-use crate::{
-	session::input::InputName,
-	value::{DynTensor, ValueInner, ValueType}
 };
 
 /// Ensures each output doesn't share its data with an input or another output.
@@ -119,18 +116,9 @@ impl Session {
 	/// # }
 	/// ```
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-	pub fn run<'i, 'v: 'i, const N: usize>(&self, input_values: impl Into<SessionInputs<'i, 'v, N>>) -> Result<SessionOutputs> {
-		match input_values.into() {
-			SessionInputs::ValueSlice(input_values) => {
-				self.run_inner(self.inputs.iter().map(|input| input.name().into()).collect(), input_values.iter().collect(), None)
-			}
-			SessionInputs::ValueArray(input_values) => {
-				self.run_inner(self.inputs.iter().map(|input| input.name().into()).collect(), input_values.iter().collect(), None)
-			}
-			SessionInputs::ValueMap(input_values) => {
-				self.run_inner(input_values.iter().map(|(k, _)| k.clone()).collect(), input_values.iter().map(|(_, v)| v).collect(), None)
-			}
-		}
+	pub fn run<'i, 'v: 'i, const N: usize>(&self, inputs: impl Into<SessionInputs<'i, 'v, N>>) -> Result<SessionOutputs> {
+		let inputs = inputs.into().0;
+		self.run_inner(inputs.names(&self.inputs), inputs.values(), None)
 	}
 
 	/// Run input data through the ONNX graph, performing inference, with a [`RunOptions`] struct. The most common usage
@@ -162,20 +150,11 @@ impl Session {
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 	pub fn run_with_options<'r, 's: 'r, 'i, 'v: 'i, O: SelectedOutputMarker, const N: usize>(
 		&'s self,
-		input_values: impl Into<SessionInputs<'i, 'v, N>>,
+		inputs: impl Into<SessionInputs<'i, 'v, N>>,
 		run_options: &'r RunOptions<O>
 	) -> Result<SessionOutputs> {
-		match input_values.into() {
-			SessionInputs::ValueSlice(input_values) => {
-				self.run_inner(self.inputs.iter().map(|input| input.name().into()).collect(), input_values.iter().collect(), Some(&run_options.inner))
-			}
-			SessionInputs::ValueArray(input_values) => {
-				self.run_inner(self.inputs.iter().map(|input| input.name().into()).collect(), input_values.iter().collect(), Some(&run_options.inner))
-			}
-			SessionInputs::ValueMap(input_values) => {
-				self.run_inner(input_values.iter().map(|(k, _)| k.clone()).collect(), input_values.iter().map(|(_, v)| v).collect(), Some(&run_options.inner))
-			}
-		}
+		let inputs = inputs.into().0;
+		self.run_inner(inputs.names(&self.inputs), inputs.values(), Some(&run_options.inner))
 	}
 
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
@@ -220,20 +199,11 @@ impl Session {
 	#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 	pub fn run_async<'r, 's: 'r, 'i, O: SelectedOutputMarker, const N: usize>(
 		&'s self,
-		input_values: impl Into<SessionInputs<'i, 'static, N>>,
+		inputs: impl Into<SessionInputs<'i, 'static, N>>,
 		run_options: &'r RunOptions<O>
 	) -> Result<InferenceFut> {
-		match input_values.into() {
-			SessionInputs::ValueSlice(input_values) => {
-				self.run_inner_async(self.inputs.iter().map(|input| input.name().into()).collect(), input_values.iter().collect(), &run_options.inner)
-			}
-			SessionInputs::ValueArray(input_values) => {
-				self.run_inner_async(self.inputs.iter().map(|input| input.name().into()).collect(), input_values.iter().collect(), &run_options.inner)
-			}
-			SessionInputs::ValueMap(input_values) => {
-				self.run_inner_async(input_values.iter().map(|(k, _)| k.clone()).collect(), input_values.iter().map(|(_, v)| v).collect(), &run_options.inner)
-			}
-		}
+		let inputs = inputs.into().0;
+		self.run_inner_async(inputs.names(&self.inputs), inputs.values(), &run_options.inner)
 	}
 
 	/// Run input data through the ONNX graph, performing inference.
@@ -256,23 +226,12 @@ impl Session {
 	#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 	pub async fn run_async<'r, 's: 'r, 'i, O: SelectedOutputMarker, const N: usize>(
 		&'s self,
-		input_values: impl Into<SessionInputs<'i, 'static, N>>,
+		inputs: impl Into<SessionInputs<'i, 'static, N>>,
 		run_options: &'r RunOptions<O>
-	) -> Result<SessionOutputs<'r>> {
-		match input_values.into() {
-			SessionInputs::ValueSlice(input_values) => {
-				self.run_inner_async(self.inputs.iter().map(|input| input.name()).collect(), input_values.iter().collect(), &run_options.inner)
-					.await
-			}
-			SessionInputs::ValueArray(input_values) => {
-				self.run_inner_async(self.inputs.iter().map(|input| input.name()).collect(), input_values.iter().collect(), &run_options.inner)
-					.await
-			}
-			SessionInputs::ValueMap(input_values) => {
-				self.run_inner_async(input_values.iter().map(|(k, _)| k.as_ref()).collect(), input_values.iter().map(|(_, v)| v).collect(), &run_options.inner)
-					.await
-			}
-		}
+	) -> Result<SessionOutputs> {
+		let inputs = inputs.into().0;
+		self.run_inner_async(inputs.names(&self.inputs), inputs.values(), &run_options.inner)
+			.await
 	}
 
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
@@ -520,10 +479,10 @@ impl Session {
 	#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 	async fn run_inner_async<'i, 'r, 's: 'r>(
 		&'s self,
-		input_names: SmallVec<[&str; STACK_SESSION_INPUTS]>,
+		input_names: SmallVec<[InputName<'i>; STACK_SESSION_INPUTS]>,
 		input_values: SmallVec<[&SessionInputValue<'static>; STACK_SESSION_INPUTS]>,
 		run_options: &'r UntypedRunOptions
-	) -> Result<SessionOutputs<'r>> {
+	) -> Result<SessionOutputs> {
 		if input_values.len() > input_names.len() {
 			return Err(Error::new_with_code(
 				ErrorCode::InvalidArgument,
@@ -545,9 +504,9 @@ impl Session {
 			unsafe RunAsync(
 				self.inner.session_ptr.as_ptr(),
 				run_options.ptr.as_ptr(),
-				&input_names,
+				input_names.iter().map(|c| &**c).collect::<SmallVec<[_; STACK_SESSION_INPUTS]>>().as_slice(),
 				&input_value_ptrs,
-				&output_names,
+				output_names.iter().map(|c| &**c).collect::<SmallVec<[_; STACK_SESSION_OUTPUTS]>>().as_slice(),
 				&mut output_value_ptrs
 			)
 		]

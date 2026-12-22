@@ -37,7 +37,7 @@ fn main() -> ort::Result<()> {
 	kdam::term::init(true);
 	let _ = kdam::term::hide_cursor();
 
-	let trainer = Trainer::new(
+	let mut trainer = Trainer::new(
 		SessionBuilder::new()?,
 		Allocator::default(),
 		Checkpoint::load("tools/train-data/mini-clm/checkpoint")?,
@@ -96,7 +96,7 @@ fn main() -> ort::Result<()> {
 		let inputs = Tensor::from_array(([BATCH_SIZE, SEQUENCE_LENGTH], input_buffer.iter().map(|c| *c as i64).collect::<Vec<i64>>()))?;
 		let labels = Tensor::from_array(([BATCH_SIZE * SEQUENCE_LENGTH], label_buffer.iter().map(|c| *c as i64).collect::<Vec<i64>>()))?;
 
-		let outputs = trainer.step(ort::inputs![inputs], ort::inputs![labels])?;
+		let outputs = trainer.step(ort::inputs![inputs, labels])?;
 		let loss = outputs[0].try_extract_scalar::<f32>()?;
 		drop(outputs);
 		pb.set_postfix(format!("loss={loss:.3}"));

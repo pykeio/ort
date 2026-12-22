@@ -1,9 +1,9 @@
 use crate::error::Result;
 
 #[allow(clippy::len_without_is_empty)]
-pub trait DataLoader<I, L> {
+pub trait DataLoader<I> {
 	/// Synchronously loads the batch at index `idx`.
-	fn load(&mut self, idx: usize) -> Result<(I, L)>;
+	fn load(&mut self, idx: usize) -> Result<I>;
 
 	/// The total number of batches in this data loader. The default implementation returns `None`, which indicates the
 	/// data loader is 'infinite'.
@@ -18,13 +18,13 @@ pub trait DataLoader<I, L> {
 /// A definitively-sized [`DataLoader`] created from any type that implements [`Iterator`].
 ///
 /// To create an iterable data loader, use [`iterable_data_loader`].
-pub struct IterableDataLoader<T, I, L, C: Fn(&T) -> Result<(I, L)>> {
+pub struct IterableDataLoader<T, I, C: Fn(&T) -> Result<I>> {
 	items: Box<[T]>,
 	collator: C
 }
 
-impl<T, I, L, C: Fn(&T) -> Result<(I, L)>> DataLoader<I, L> for IterableDataLoader<T, I, L, C> {
-	fn load(&mut self, idx: usize) -> Result<(I, L)> {
+impl<T, I, C: Fn(&T) -> Result<I>> DataLoader<I> for IterableDataLoader<T, I, C> {
+	fn load(&mut self, idx: usize) -> Result<I> {
 		(self.collator)(&self.items[idx])
 	}
 
@@ -34,15 +34,15 @@ impl<T, I, L, C: Fn(&T) -> Result<(I, L)>> DataLoader<I, L> for IterableDataLoad
 }
 
 /// Creates a definitively-sized [`DataLoader`] from an [`Iterator`] and a corresponding collator function.
-pub fn iterable_data_loader<T, I, L, C: Fn(&T) -> Result<(I, L)>>(iterable: impl Iterator<Item = T>, collator: C) -> IterableDataLoader<T, I, L, C> {
+pub fn iterable_data_loader<T, I, C: Fn(&T) -> Result<I>>(iterable: impl Iterator<Item = T>, collator: C) -> IterableDataLoader<T, I, C> {
 	IterableDataLoader {
 		items: iterable.collect::<Vec<T>>().into_boxed_slice(),
 		collator
 	}
 }
 
-impl<I, L, F: FnMut(usize) -> Result<(I, L)>> DataLoader<I, L> for F {
-	fn load(&mut self, idx: usize) -> Result<(I, L)> {
+impl<I, F: FnMut(usize) -> Result<I>> DataLoader<I> for F {
+	fn load(&mut self, idx: usize) -> Result<I> {
 		(self)(idx)
 	}
 

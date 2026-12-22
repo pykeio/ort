@@ -19,18 +19,18 @@ use crate::{
 	error::{Error, Result},
 	memory::{Allocator, MemoryInfo},
 	ortsys,
-	session::{InputName, OutputAliasGuard, SessionInputValue, SessionInputs, SessionOutputs, builder::SessionBuilder},
+	session::{OutputAliasGuard, SessionInputs, SessionOutputs, builder::SessionBuilder},
 	util::{char_p_to_string, run_on_drop, with_cstr_ptr_array},
-	value::{IntoTensorElementType, Tensor, Value, ValueFlags, ValueInner, ValueType}
+	value::{IntoTensorElementType, Outlet, Shape, SymbolicDimensions, Tensor, TensorElementType, Value, ValueFlags, ValueInner, ValueType}
 };
 
 #[derive(Debug)]
 pub struct Trainer {
 	inner: Arc<TrainingSessionInner>,
-	train_output_names: Vec<Arc<str>>,
-	eval_output_names: Vec<Arc<str>>,
-	train_input_names: Vec<Arc<str>>,
-	eval_input_names: Vec<Arc<str>>,
+	train_output_names: Vec<Outlet>,
+	eval_output_names: Vec<Outlet>,
+	train_inputs: Vec<Outlet>,
+	eval_inputs: Vec<Outlet>,
 	// force !Sync because TrainingSession has zero internal synchronization
 	_p: PhantomData<Cell<()>>
 }
@@ -149,11 +149,11 @@ impl Trainer {
 
 		let api = training_api()?;
 		let train_output_names =
-			extract_io_names(ptr, &allocator, api.TrainingSessionGetTrainingModelOutputCount, api.TrainingSessionGetTrainingModelOutputName)?;
-		let eval_output_names = extract_io_names(ptr, &allocator, api.TrainingSessionGetEvalModelOutputCount, api.TrainingSessionGetEvalModelOutputName)?;
+			extract_outlets(ptr, &allocator, api.TrainingSessionGetTrainingModelOutputCount, api.TrainingSessionGetTrainingModelOutputName)?;
+		let eval_output_names = extract_outlets(ptr, &allocator, api.TrainingSessionGetEvalModelOutputCount, api.TrainingSessionGetEvalModelOutputName)?;
 
-		let train_input_names = extract_io_names(ptr, &allocator, api.TrainingSessionGetTrainingModelInputCount, api.TrainingSessionGetTrainingModelInputName)?;
-		let eval_input_names = extract_io_names(ptr, &allocator, api.TrainingSessionGetEvalModelInputCount, api.TrainingSessionGetEvalModelInputName)?;
+		let train_input_names = extract_outlets(ptr, &allocator, api.TrainingSessionGetTrainingModelInputCount, api.TrainingSessionGetTrainingModelInputName)?;
+		let eval_input_names = extract_outlets(ptr, &allocator, api.TrainingSessionGetEvalModelInputCount, api.TrainingSessionGetEvalModelInputName)?;
 
 		mem::forget(session_guard);
 		crate::logging::create!(Trainer, ptr);
@@ -167,49 +167,47 @@ impl Trainer {
 				_environment: session_options.environment
 			}),
 			train_output_names,
-			train_input_names,
+			train_inputs: train_input_names,
 			eval_output_names,
-			eval_input_names,
+			eval_inputs: eval_input_names,
 			_p: PhantomData
 		})
 	}
 
-	pub fn step<'s, 'i1, 'v1: 'i1, 'i2: 'i1, 'v2: 'i2 + 'i1, const N1: usize, const N2: usize>(
-		&'s mut self,
-		inputs: impl Into<SessionInputs<'i1, 'v1, N1>>,
-		labels: impl Into<SessionInputs<'i2, 'v2, N2>>
-	) -> Result<SessionOutputs> {
-		self.run_step(Step::Train, &inputs.into(), &labels.into())
+	pub fn step<'i, 'v: 'i, const N: usize>(&mut self, inputs: impl Into<SessionInputs<'i, 'v, N>>) -> Result<SessionOutputs> {
+		self.run_step(Step::Train, &inputs.into())
 	}
 
-	pub fn eval_step<'s, 'i1, 'v1: 'i1, 'i2: 'i1, 'v2: 'i2 + 'i1, const N1: usize, const N2: usize>(
-		&'s mut self,
-		inputs: impl Into<SessionInputs<'i1, 'v1, N1>>,
-		labels: impl Into<SessionInputs<'i2, 'v2, N2>>
-	) -> Result<SessionOutputs> {
-		self.run_step(Step::Eval, &inputs.into(), &labels.into())
+	pub fn eval_step<'i, 'v: 'i, const N: usize>(&mut self, inputs: impl Into<SessionInputs<'i, 'v, N>>) -> Result<SessionOutputs> {
+		self.run_step(Step::Eval, &inputs.into())
 	}
 
-	fn run_step<'s, 'i1, 'v1: 'i1, 'i2: 'i1, 'v2: 'i2 + 'i1, const N1: usize, const N2: usize>(
-		&'s mut self,
-		step: Step,
-		inputs: &SessionInputs<'i1, 'v1, N1>,
-		labels: &SessionInputs<'i2, 'v2, N2>
-	) -> Result<SessionOutputs> {
+	fn run_step<'i, 'v: 'i, const N: usize>(&mut self, step: Step, inputs: &SessionInputs<'i, 'v, N>) -> Result<SessionOutputs> {
 		let mut alias_guard = OutputAliasGuard::new();
-		let (input_names, output_names) = match step {
-			Step::Train => (&self.train_input_names, &self.train_output_names),
-			Step::Eval => (&self.eval_input_names, &self.eval_output_names)
+
+		let model_input_names = match step {
+			Step::Train => &self.train_inputs,
+			Step::Eval => &self.eval_inputs
 		};
-		let input_ort_values: Vec<*const ort_sys::OrtValue> = resolve_inputs(input_names, inputs)?
-			.into_iter()
-			.chain(resolve_inputs(input_names, labels)?)
-			.inspect(|inp| {
-				alias_guard.add(&inp.inner);
-			})
-			.map(|v| v.ptr())
-			.collect();
-		let mut output_tensor_ptrs: Vec<*mut ort_sys::OrtValue> = vec![ptr::null_mut(); output_names.len()];
+		let input_names: Vec<_> = inputs.0.names(model_input_names);
+		let input_values: Vec<_> = inputs.0.values();
+		let mut input_ort_values = Vec::with_capacity(input_values.len());
+		'o: for outlet in model_input_names {
+			for (name, value) in input_names.iter().zip(input_values.iter()) {
+				if **outlet.name() == **name {
+					alias_guard.add(&value.inner);
+					input_ort_values.push(value.ptr());
+					continue 'o;
+				}
+			}
+			return Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("missing input '{}'", outlet.name())));
+		}
+
+		let outputs = match step {
+			Step::Train => &self.train_output_names,
+			Step::Eval => &self.eval_output_names
+		};
+		let mut output_tensor_ptrs: Vec<*mut ort_sys::OrtValue> = vec![ptr::null_mut(); outputs.len()];
 
 		let api = training_api()?;
 		let run = match step {
@@ -227,7 +225,7 @@ impl Trainer {
 			))
 		}?;
 
-		let outputs = output_tensor_ptrs
+		let output_values = output_tensor_ptrs
 			.into_iter()
 			.map(|tensor_ptr| {
 				let Some(ptr) = NonNull::new(tensor_ptr) else {
@@ -247,7 +245,7 @@ impl Trainer {
 			})
 			.collect::<Result<_>>()?;
 
-		Ok(SessionOutputs::new(output_names.iter().cloned().collect(), outputs))
+		Ok(SessionOutputs::new(outputs.iter().map(|c| Arc::clone(c.name())).collect(), output_values))
 	}
 
 	pub fn export<O: AsRef<str>>(&self, out_path: impl AsRef<Path>, output_names: impl AsRef<[O]>) -> Result<()> {
@@ -298,29 +296,7 @@ enum Step {
 	Eval
 }
 
-fn resolve_inputs<'a, 'v, const N: usize>(input_names: &[Arc<str>], inputs: &'a SessionInputs<'_, 'v, N>) -> Result<Vec<&'a SessionInputValue<'v>>> {
-	match inputs {
-		SessionInputs::ValueSlice(values) => Ok(values.iter().collect()),
-		SessionInputs::ValueArray(values) => Ok(values.iter().collect()),
-		SessionInputs::ValueMap(values) => mapped_inputs(input_names, values)
-	}
-}
-
-fn mapped_inputs<'v, 'a>(input_names: &[Arc<str>], values: &'a [(InputName<'_>, SessionInputValue<'v>)]) -> Result<Vec<&'a SessionInputValue<'v>>> {
-	let mut out = Vec::with_capacity(input_names.len());
-	'o: for want_name in input_names {
-		for (name, value) in values {
-			if **want_name == **name {
-				out.push(value);
-				continue 'o;
-			}
-		}
-		return Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("missing input '{want_name}'")));
-	}
-	Ok(out)
-}
-
-fn extract_io_names(
+fn extract_outlets(
 	ptr: NonNull<ort_sys::OrtTrainingSession>,
 	allocator: &Allocator,
 	get_count: unsafe extern "system" fn(sess: *const ort_sys::OrtTrainingSession, out: *mut usize) -> ort_sys::OrtStatusPtr,
@@ -330,7 +306,7 @@ fn extract_io_names(
 		allocator: *mut ort_sys::OrtAllocator,
 		output: *mut *const c_char
 	) -> ort_sys::OrtStatusPtr
-) -> Result<Vec<Arc<str>>> {
+) -> Result<Vec<Outlet>> {
 	let mut count = 0;
 	unsafe { Error::result_from_status(get_count(ptr.as_ptr(), &mut count)) }?;
 	(0..count)
@@ -338,14 +314,22 @@ fn extract_io_names(
 			let mut name_bytes: *const c_char = ptr::null();
 			unsafe { Error::result_from_status(get_name(ptr.as_ptr(), i, allocator.ptr().cast_mut(), &mut name_bytes)) }?;
 			let name = match char_p_to_string(name_bytes) {
-				Ok(name) => Arc::from(name),
+				Ok(name) => name,
 				Err(e) => {
 					unsafe { allocator.free(name_bytes.cast_mut()) };
 					return Err(e);
 				}
 			};
 			unsafe { allocator.free(name_bytes.cast_mut()) };
-			Ok(name)
+			Ok(Outlet::new(
+				name,
+				// TODO: replace this with ::Unknown/::Opaque when i get around to those
+				ValueType::Tensor {
+					ty: TensorElementType::Float32,
+					shape: Shape::scalar(),
+					dimension_symbols: SymbolicDimensions::empty(0)
+				}
+			))
 		})
-		.collect::<Result<Vec<Arc<str>>>>()
+		.collect::<Result<Vec<Outlet>>>()
 }

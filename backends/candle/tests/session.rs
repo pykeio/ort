@@ -1,10 +1,6 @@
-use std::{
-	path::{Path, PathBuf},
-	sync::OnceLock
-};
+use std::path::{Path, PathBuf};
 
 use ort::{
-	environment::Environment,
 	memory::Allocator,
 	session::{OutputSelector, RunOptions, Session},
 	value::{Tensor, TensorElementType, TensorRef, ValueType}
@@ -48,7 +44,7 @@ fn test_io_info() -> ort::Result<()> {
 	let session = Session::builder()?.commit_from_file(test_data("mul_add.onnx"))?;
 
 	assert_eq!(session.inputs().len(), 1);
-	assert_eq!(session.inputs()[0].name(), "x");
+	assert_eq!(&**session.inputs()[0].name(), "x");
 	assert_eq!(session.inputs()[0].dtype().tensor_type(), Some(TensorElementType::Float32));
 	assert_eq!(**session.inputs()[0].dtype().tensor_shape().unwrap(), [-1, 3]);
 	let ValueType::Tensor { dimension_symbols, .. } = session.inputs()[0].dtype() else {
@@ -56,7 +52,7 @@ fn test_io_info() -> ort::Result<()> {
 	};
 	assert_eq!(&**dimension_symbols, ["batch", ""]);
 
-	assert_eq!(session.outputs().iter().map(|o| o.name()).collect::<Vec<_>>(), ["y", "z"]);
+	assert_eq!(session.outputs().iter().map(|o| &**o.name()).collect::<Vec<_>>(), ["y", "z"]);
 
 	Ok(())
 }

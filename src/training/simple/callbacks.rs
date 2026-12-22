@@ -21,9 +21,7 @@ pub struct TrainerState {
 }
 
 impl TrainerState {
-	pub(crate) fn new<I: Into<SessionInputs<'static, 'static, NI>>, L: Into<SessionInputs<'static, 'static, NL>>, const NI: usize, const NL: usize>(
-		args: &TrainingArguments<I, L, NI, NL>
-	) -> Self {
+	pub(crate) fn new<I: Into<SessionInputs<'static, 'static, N>>, const N: usize>(args: &TrainingArguments<I, N>) -> Self {
 		Self {
 			epoch: None,
 			global_step: 0,

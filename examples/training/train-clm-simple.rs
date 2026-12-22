@@ -55,7 +55,7 @@ fn main() -> ort::Result<()> {
 	// Register EPs based on feature flags - this isn't crucial for usage and can be removed.
 	common::init()?;
 
-	let trainer = Trainer::new_from_artifacts(SessionBuilder::new()?, Allocator::default(), "tools/train-data/mini-clm", None)?;
+	let mut trainer = Trainer::new_from_artifacts(SessionBuilder::new()?, Allocator::default(), "tools/train-data/mini-clm", None)?;
 
 	let tokenizer = Tokenizer::from_file(
 		Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -103,7 +103,7 @@ fn main() -> ort::Result<()> {
 		let inputs = Tensor::from_array(([BATCH_SIZE, SEQUENCE_LENGTH], input_buffer.iter().map(|c| *c as i64).collect::<Vec<i64>>()))?;
 		let labels = Tensor::from_array(([BATCH_SIZE * SEQUENCE_LENGTH], label_buffer.iter().map(|c| *c as i64).collect::<Vec<i64>>()))?;
 
-		Ok((ort::inputs![inputs], ort::inputs![labels]))
+		Ok((ort::inputs![inputs, labels]))
 	};
 
 	trainer.train(

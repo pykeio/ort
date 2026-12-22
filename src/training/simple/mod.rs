@@ -42,10 +42,7 @@ macro_rules! callback {
 }
 
 impl Trainer {
-	pub fn train<I: Into<SessionInputs<'static, 'static, NI>>, L: Into<SessionInputs<'static, 'static, NL>>, const NI: usize, const NL: usize>(
-		&mut self,
-		mut args: TrainingArguments<I, L, NI, NL>
-	) -> Result<()> {
+	pub fn train<I: Into<SessionInputs<'static, 'static, N>>, const N: usize>(&mut self, mut args: TrainingArguments<I, N>) -> Result<()> {
 		self.optimizer().set_lr(args.lr)?;
 
 		let mut saved_ckpts = VecDeque::new();
@@ -63,10 +60,9 @@ impl Trainer {
 				last_epoch = epoch.trunc();
 			}
 
-			let (inputs, labels) = args.loader.load(iter_step)?;
-			let (inputs, labels) = (inputs.into(), labels.into());
+			let inputs = args.loader.load(iter_step)?;
 
-			let outputs = self.step(inputs, labels)?;
+			let outputs = self.step(inputs)?;
 			let loss = outputs[0].try_extract_scalar::<f32>()?;
 			drop(outputs);
 			callback!(train_step(self, args, state), loss);
@@ -119,20 +115,16 @@ impl Trainer {
 		Ok(())
 	}
 
-	pub(crate) fn eval_inner<I: Into<SessionInputs<'static, 'static, NI>>, L: Into<SessionInputs<'static, 'static, NL>>, const NI: usize, const NL: usize>(
-		&mut self,
-		args: &mut TrainingArguments<I, L, NI, NL>
-	) -> crate::Result<f32> {
+	pub(crate) fn eval_inner<I: Into<SessionInputs<'static, 'static, N>>, const N: usize>(&mut self, args: &mut TrainingArguments<I, N>) -> crate::Result<f32> {
 		let Some(eval_loader) = &mut args.eval_loader else {
 			return Ok(0.0);
 		};
 
 		let mut total_loss = 0.0;
 		for step in 0..args.max_eval_steps.min(eval_loader.len().unwrap_or(usize::MAX)) {
-			let (inputs, labels) = eval_loader.load(step)?;
-			let (inputs, labels) = (inputs.into(), labels.into());
+			let inputs = eval_loader.load(step)?;
 
-			let outputs = self.eval_step(inputs, labels)?;
+			let outputs = self.eval_step(inputs)?;
 			let loss = outputs[0].try_extract_scalar::<f32>()?;
 			total_loss = (total_loss * (step as f32) + loss) / (step as f32 + 1.);
 		}

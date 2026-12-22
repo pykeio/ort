@@ -65,13 +65,15 @@ impl Drop for TrainingSessionInner {
 
 impl Trainer {
 	pub fn new(
-		session_options: SessionBuilder,
+		mut session_options: SessionBuilder,
 		allocator: Allocator,
 		ckpt: Checkpoint,
 		training_model_path: impl AsRef<Path>,
 		eval_model_path: impl AsRef<Path>,
 		optimizer_model_path: impl AsRef<Path>
 	) -> Result<Self> {
+		session_options.pre_commit()?;
+
 		let training_model_path = crate::util::path_to_os_char(training_model_path);
 		let eval_model_path = crate::util::path_to_os_char(eval_model_path);
 		let optimizer_model_path = crate::util::path_to_os_char(optimizer_model_path);
@@ -124,6 +126,7 @@ impl Trainer {
 		eval_model: &[u8],
 		optimizer_model: &[u8]
 	) -> Result<Self> {
+		session_options.pre_commit()?;
 		session_options.copy_model_bytes()?;
 
 		let eval_model: Box<[u8]> = eval_model.into();

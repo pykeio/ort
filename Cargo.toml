@@ -52,7 +52,7 @@ rustdoc-args = [ "--cfg", "docsrs" ]
 default = [ "std", "ndarray", "tracing", "download-binaries", "tls-native", "copy-dylibs", "api-31" ]
 
 std = [ "ort-sys/std", "ndarray?/std", "tracing?/std" ]
-unstable-training = [ "ort-sys/training" ]
+unstable-training = [ "std", "ort-sys/training" ]
 
 ndarray = [ "dep:ndarray" ]
 half = [ "dep:half" ]

@@ -88,7 +88,9 @@ pub struct ModelCompiler<'i> {
 }
 
 impl<'i> ModelCompiler<'i> {
-	pub fn new(options: SessionBuilder) -> Result<Self> {
+	pub fn new(mut options: SessionBuilder) -> Result<Self> {
+		options.pre_commit()?; // get env EPs now
+
 		let mut ptr = ptr::null_mut();
 		ortsys![@compile:
 			unsafe CreateModelCompilationOptionsFromSessionOptions(

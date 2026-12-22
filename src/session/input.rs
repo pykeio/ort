@@ -87,24 +87,24 @@ impl From<Arc<str>> for InputName<'_> {
 }
 
 pub(crate) enum SessionInputsContainer<'i, 'v, const N: usize = 0> {
-	ValueMap(Vec<(InputName<'i>, SessionInputValue<'v>)>),
-	ValueSlice(&'i [SessionInputValue<'v>]),
-	ValueArray([SessionInputValue<'v>; N])
+	Map(Vec<(InputName<'i>, SessionInputValue<'v>)>),
+	Slice(&'i [SessionInputValue<'v>]),
+	Array([SessionInputValue<'v>; N])
 }
 
 impl<'i, 'v, const N: usize> SessionInputsContainer<'i, 'v, N> {
 	pub(crate) fn names<C: FromIterator<InputName<'i>>>(&self, inputs: &[Outlet]) -> C {
 		match self {
-			SessionInputsContainer::ValueSlice(_) | SessionInputsContainer::ValueArray(_) => inputs.iter().map(|i| i.name().into()).collect(),
-			SessionInputsContainer::ValueMap(v) => v.iter().map(|(k, _)| k.clone()).collect()
+			SessionInputsContainer::Slice(_) | SessionInputsContainer::Array(_) => inputs.iter().map(|i| i.name().into()).collect(),
+			SessionInputsContainer::Map(v) => v.iter().map(|(k, _)| k.clone()).collect()
 		}
 	}
 
 	pub(crate) fn values<'s, C: FromIterator<&'s SessionInputValue<'v>>>(&'s self) -> C {
 		match self {
-			SessionInputsContainer::ValueSlice(v) => v.iter().collect(),
-			SessionInputsContainer::ValueArray(v) => v.iter().collect(),
-			SessionInputsContainer::ValueMap(v) => v.iter().map(|(_, v)| v).collect()
+			SessionInputsContainer::Slice(v) => v.iter().collect(),
+			SessionInputsContainer::Array(v) => v.iter().collect(),
+			SessionInputsContainer::Map(v) => v.iter().map(|(_, v)| v).collect()
 		}
 	}
 }
@@ -118,25 +118,25 @@ pub struct SessionInputs<'i, 'v, const N: usize = 0>(pub(crate) SessionInputsCon
 #[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 impl<'i, 'v, K: Into<InputName<'i>>, V: Into<SessionInputValue<'v>>> From<std::collections::HashMap<K, V>> for SessionInputs<'i, 'v> {
 	fn from(val: std::collections::HashMap<K, V>) -> Self {
-		SessionInputs(SessionInputsContainer::ValueMap(val.into_iter().map(|(k, v)| (k.into(), v.into())).collect()))
+		SessionInputs(SessionInputsContainer::Map(val.into_iter().map(|(k, v)| (k.into(), v.into())).collect()))
 	}
 }
 
 impl<'i, 'v, K: Into<InputName<'i>>, V: Into<SessionInputValue<'v>>> From<Vec<(K, V)>> for SessionInputs<'i, 'v> {
 	fn from(val: Vec<(K, V)>) -> Self {
-		SessionInputs(SessionInputsContainer::ValueMap(val.into_iter().map(|(k, v)| (k.into(), v.into())).collect()))
+		SessionInputs(SessionInputsContainer::Map(val.into_iter().map(|(k, v)| (k.into(), v.into())).collect()))
 	}
 }
 
 impl<'i, 'v> From<&'i [SessionInputValue<'v>]> for SessionInputs<'i, 'v> {
 	fn from(val: &'i [SessionInputValue<'v>]) -> Self {
-		SessionInputs(SessionInputsContainer::ValueSlice(val))
+		SessionInputs(SessionInputsContainer::Slice(val))
 	}
 }
 
 impl<'v, const N: usize> From<[SessionInputValue<'v>; N]> for SessionInputs<'_, 'v, N> {
 	fn from(val: [SessionInputValue<'v>; N]) -> Self {
-		SessionInputs(SessionInputsContainer::ValueArray(val))
+		SessionInputs(SessionInputsContainer::Array(val))
 	}
 }
 

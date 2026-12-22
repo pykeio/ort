@@ -163,7 +163,7 @@ c_enum! {
 		EP_SUPPORTED_PREFER_RECOMPILATION,
 		EP_UNSUPPORTED
 	}
-	#[cfg(feature = "training")]
+	#[cfg(feature = "unstable-training")]
 	OrtPropertyType {
 		OrtIntProperty,
 		OrtFloatProperty,

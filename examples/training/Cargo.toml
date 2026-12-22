@@ -5,7 +5,7 @@ version = "0.0.0"
 edition = "2024"
 
 [dependencies]
-ort = { path = "../../", features = [ "training" ] }
+ort = { path = "../../", features = [ "unstable-training" ] }
 tokenizers = { version = "0.21", default-features = false, features = [ "onig" ] }
 rand = "0.9"
 simd-json = "0.14"

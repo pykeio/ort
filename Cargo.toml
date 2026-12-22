@@ -41,7 +41,7 @@ status = "actively-developed"
 
 [package.metadata.docs.rs]
 features = [
-	"std", "ndarray", "half", "num-complex", "training", "load-dynamic", "copy-dylibs",
+	"std", "ndarray", "half", "num-complex", "unstable-training", "load-dynamic", "copy-dylibs",
 	"cuda", "tensorrt", "openvino", "onednn", "directml", "nnapi", "coreml", "xnnpack", "rocm", "acl",
 	"armnn", "tvm", "migraphx", "rknpu", "vitis", "cann", "qnn", "webgpu", "azure", "nvrtx", "vsinpu"
 ]
@@ -52,7 +52,7 @@ rustdoc-args = [ "--cfg", "docsrs" ]
 default = [ "std", "ndarray", "tracing", "download-binaries", "tls-native", "copy-dylibs", "api-31" ]
 
 std = [ "ort-sys/std", "ndarray?/std", "tracing?/std" ]
-training = [ "ort-sys/training" ]
+unstable-training = [ "ort-sys/training" ]
 
 ndarray = [ "dep:ndarray" ]
 half = [ "dep:half" ]

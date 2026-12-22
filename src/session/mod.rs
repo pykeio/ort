@@ -52,7 +52,7 @@ mod run_queue;
 pub use self::r#async::InferenceFut;
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 pub use self::io_binding::{BindableInput, BindableOutput, IoBinding};
-#[cfg(all(feature = "training", not(all(target_family = "wasm", target_os = "unknown"))))]
+#[cfg(all(feature = "unstable-training", not(all(target_family = "wasm", target_os = "unknown"))))]
 pub(crate) use self::run::OutputAliasGuard;
 pub use self::{
 	adapter::Adapter,

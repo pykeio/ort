@@ -7,7 +7,6 @@ use std::{
 use kdam::BarExt;
 use ort::{
 	ep,
-	memory::Allocator,
 	session::{Session, builder::SessionBuilder},
 	training::{CheckpointStrategy, Trainer, TrainerCallbacks, TrainerControl, TrainerState, TrainingArguments},
 	value::{Tensor, TensorRef}
@@ -55,7 +54,7 @@ fn main() -> ort::Result<()> {
 	// Register EPs based on feature flags - this isn't crucial for usage and can be removed.
 	common::init()?;
 
-	let mut trainer = Trainer::new_from_artifacts(SessionBuilder::new()?, Allocator::default(), "tools/train-data/mini-clm", None)?;
+	let mut trainer = Trainer::new_from_artifacts(SessionBuilder::new()?, "tools/train-data/mini-clm", None)?;
 
 	let tokenizer = Tokenizer::from_file(
 		Path::new(env!("CARGO_MANIFEST_DIR"))

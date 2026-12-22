@@ -38,7 +38,6 @@ pub struct Trainer {
 pub(crate) struct TrainingSessionInner {
 	ptr: NonNull<ort_sys::OrtTrainingSession>,
 	ckpt: Checkpoint,
-	_allocator: Allocator,
 	_environment: Arc<Environment>,
 	// eval model bytes created from new_from_memory need to be kept alive later (training model is unaffected). its
 	// small and not really worth adding a lifetime param to trainer so lets just copy
@@ -66,7 +65,6 @@ impl Drop for TrainingSessionInner {
 impl Trainer {
 	pub fn new(
 		mut session_options: SessionBuilder,
-		allocator: Allocator,
 		ckpt: Checkpoint,
 		training_model_path: impl AsRef<Path>,
 		eval_model_path: impl AsRef<Path>,
@@ -93,34 +91,21 @@ impl Trainer {
 			nonNull(ptr)
 		];
 		drop(_guard);
-		Self::new_inner(ptr, session_options, allocator, ckpt, None)
+		Self::new_inner(ptr, session_options, ckpt, None)
 	}
 
-	pub fn new_from_artifacts(
-		session_options: SessionBuilder,
-		allocator: Allocator,
-		base_dir: impl AsRef<Path>,
-		override_ckpt: Option<Checkpoint>
-	) -> Result<Self> {
+	pub fn new_from_artifacts(session_options: SessionBuilder, base_dir: impl AsRef<Path>, override_ckpt: Option<Checkpoint>) -> Result<Self> {
 		let base_dir = base_dir.as_ref();
 		let ckpt = if let Some(ckpt) = override_ckpt {
 			ckpt
 		} else {
 			Checkpoint::load(base_dir.join("checkpoint"))?
 		};
-		Self::new(
-			session_options,
-			allocator,
-			ckpt,
-			base_dir.join("training_model.onnx"),
-			base_dir.join("eval_model.onnx"),
-			base_dir.join("optimizer_model.onnx")
-		)
+		Self::new(session_options, ckpt, base_dir.join("training_model.onnx"), base_dir.join("eval_model.onnx"), base_dir.join("optimizer_model.onnx"))
 	}
 
 	pub fn new_from_memory(
 		mut session_options: SessionBuilder,
-		allocator: Allocator,
 		ckpt: Checkpoint,
 		training_model: &[u8],
 		eval_model: &[u8],
@@ -149,25 +134,23 @@ impl Trainer {
 			nonNull(ptr)
 		];
 		drop(_guard);
-		Self::new_inner(ptr, session_options, allocator, ckpt, Some(eval_model))
+		Self::new_inner(ptr, session_options, ckpt, Some(eval_model))
 	}
 
 	fn new_inner(
 		ptr: NonNull<ort_sys::OrtTrainingSession>,
 		session_options: SessionBuilder,
-		allocator: Allocator,
 		ckpt: Checkpoint,
 		eval_model_bytes: Option<Box<[u8]>>
 	) -> Result<Self> {
 		let session_guard = run_on_drop(|| ortsys![@training: unsafe ReleaseTrainingSession(ptr.as_ptr())]);
 
 		let api = training_api()?;
-		let train_output_names =
-			extract_outlets(ptr, &allocator, api.TrainingSessionGetTrainingModelOutputCount, api.TrainingSessionGetTrainingModelOutputName)?;
-		let eval_output_names = extract_outlets(ptr, &allocator, api.TrainingSessionGetEvalModelOutputCount, api.TrainingSessionGetEvalModelOutputName)?;
+		let train_output_names = extract_outlets(ptr, api.TrainingSessionGetTrainingModelOutputCount, api.TrainingSessionGetTrainingModelOutputName)?;
+		let eval_output_names = extract_outlets(ptr, api.TrainingSessionGetEvalModelOutputCount, api.TrainingSessionGetEvalModelOutputName)?;
 
-		let train_input_names = extract_outlets(ptr, &allocator, api.TrainingSessionGetTrainingModelInputCount, api.TrainingSessionGetTrainingModelInputName)?;
-		let eval_input_names = extract_outlets(ptr, &allocator, api.TrainingSessionGetEvalModelInputCount, api.TrainingSessionGetEvalModelInputName)?;
+		let train_input_names = extract_outlets(ptr, api.TrainingSessionGetTrainingModelInputCount, api.TrainingSessionGetTrainingModelInputName)?;
+		let eval_input_names = extract_outlets(ptr, api.TrainingSessionGetEvalModelInputCount, api.TrainingSessionGetEvalModelInputName)?;
 
 		mem::forget(session_guard);
 		crate::logging::create!(Trainer, ptr);
@@ -176,7 +159,6 @@ impl Trainer {
 			inner: Arc::new(TrainingSessionInner {
 				ptr,
 				ckpt,
-				_allocator: allocator,
 				_eval_model_bytes: eval_model_bytes,
 				_extras: session_options.extras(),
 				_environment: session_options.environment
@@ -313,7 +295,6 @@ enum Step {
 
 fn extract_outlets(
 	ptr: NonNull<ort_sys::OrtTrainingSession>,
-	allocator: &Allocator,
 	get_count: unsafe extern "system" fn(sess: *const ort_sys::OrtTrainingSession, out: *mut usize) -> ort_sys::OrtStatusPtr,
 	get_name: unsafe extern "system" fn(
 		sess: *const ort_sys::OrtTrainingSession,
@@ -322,6 +303,7 @@ fn extract_outlets(
 		output: *mut *const c_char
 	) -> ort_sys::OrtStatusPtr
 ) -> Result<Vec<Outlet>> {
+	let allocator = Allocator::default();
 	let mut count = 0;
 	unsafe { Error::result_from_status(get_count(ptr.as_ptr(), &mut count)) }?;
 	(0..count)

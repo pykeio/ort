@@ -7,7 +7,6 @@ use std::{
 use kdam::BarExt;
 use ort::{
 	ep,
-	memory::Allocator,
 	session::{Session, builder::SessionBuilder},
 	training::{Checkpoint, Trainer},
 	value::{Tensor, TensorRef}
@@ -39,7 +38,6 @@ fn main() -> ort::Result<()> {
 
 	let mut trainer = Trainer::new(
 		SessionBuilder::new()?,
-		Allocator::default(),
 		Checkpoint::load("tools/train-data/mini-clm/checkpoint")?,
 		"tools/train-data/mini-clm/training_model.onnx",
 		"tools/train-data/mini-clm/eval_model.onnx",

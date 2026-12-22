@@ -71,6 +71,7 @@ impl Trainer {
 				let mut optimizer = self.optimizer();
 				optimizer.step()?;
 				optimizer.reset_grad()?;
+				state.current_lr = optimizer.lr()?;
 				state.global_step += 1;
 
 				callback!(optimizer_step(self, args, state), loss);

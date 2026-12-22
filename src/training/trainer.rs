@@ -40,6 +40,9 @@ pub(crate) struct TrainingSessionInner {
 	ckpt: Checkpoint,
 	_allocator: Allocator,
 	_environment: Arc<Environment>,
+	// eval model bytes created from new_from_memory need to be kept alive later (training model is unaffected). its
+	// small and not really worth adding a lifetime param to trainer so lets just copy
+	_eval_model_bytes: Option<Box<[u8]>>,
 	// hold onto operators/logger/thread manager/etc
 	_extras: SmallVec<[Arc<dyn Any>; 4]>
 }
@@ -88,7 +91,7 @@ impl Trainer {
 			nonNull(ptr)
 		];
 		drop(_guard);
-		Self::new_inner(ptr, session_options, allocator, ckpt)
+		Self::new_inner(ptr, session_options, allocator, ckpt, None)
 	}
 
 	pub fn new_from_artifacts(
@@ -123,6 +126,8 @@ impl Trainer {
 	) -> Result<Self> {
 		session_options.copy_model_bytes()?;
 
+		let eval_model: Box<[u8]> = eval_model.into();
+
 		let mut ptr: *mut ort_sys::OrtTrainingSession = ptr::null_mut();
 		let _guard = session_options.lock_operator_registration();
 		ortsys![@training:
@@ -141,10 +146,16 @@ impl Trainer {
 			nonNull(ptr)
 		];
 		drop(_guard);
-		Self::new_inner(ptr, session_options, allocator, ckpt)
+		Self::new_inner(ptr, session_options, allocator, ckpt, Some(eval_model))
 	}
 
-	fn new_inner(ptr: NonNull<ort_sys::OrtTrainingSession>, session_options: SessionBuilder, allocator: Allocator, ckpt: Checkpoint) -> Result<Self> {
+	fn new_inner(
+		ptr: NonNull<ort_sys::OrtTrainingSession>,
+		session_options: SessionBuilder,
+		allocator: Allocator,
+		ckpt: Checkpoint,
+		eval_model_bytes: Option<Box<[u8]>>
+	) -> Result<Self> {
 		let session_guard = run_on_drop(|| ortsys![@training: unsafe ReleaseTrainingSession(ptr.as_ptr())]);
 
 		let api = training_api()?;
@@ -163,6 +174,7 @@ impl Trainer {
 				ptr,
 				ckpt,
 				_allocator: allocator,
+				_eval_model_bytes: eval_model_bytes,
 				_extras: session_options.extras(),
 				_environment: session_options.environment
 			}),

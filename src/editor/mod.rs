@@ -12,7 +12,6 @@ use crate::{
 	memory::AllocatorHandle,
 	operator::Attribute,
 	ortsys,
-	session::{Session, builder::SessionBuilder},
 	util::{MiniMap, run_on_drop, with_cstr, with_cstr_ptr_array},
 	value::{Outlet, TensorValueTypeMarker, Value, ValueFlags}
 };
@@ -312,24 +311,6 @@ impl Model {
 		} else {
 			Err(Error::new("Model has no graph; add one with `Model::set_graph` first"))
 		}
-	}
-
-	pub fn into_session(self, options: &SessionBuilder) -> Result<Session> {
-		self.ensure_has_graph()?;
-
-		let mut session_ptr = ptr::null_mut();
-		let _guard = options.lock_operator_registration();
-		ortsys![@editor:
-			unsafe CreateSessionFromModel(
-				options.environment.ptr(),
-				self.ptr.as_ptr(),
-				options.ptr(),
-				&mut session_ptr
-			)?;
-			nonNull(session_ptr)
-		];
-		drop(_guard);
-		options.commit_finalize(session_ptr, true)
 	}
 }
 

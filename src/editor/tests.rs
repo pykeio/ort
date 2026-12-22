@@ -34,7 +34,7 @@ fn test_identity_graph() -> Result<()> {
 	let mut model = Model::new([Opset::new(ONNX_DOMAIN, 22)?])?;
 	model.set_graph(graph)?;
 
-	let session = model.into_session(&SessionBuilder::new()?)?;
+	let session = SessionBuilder::new()?.commit_from_model(&model)?;
 	let output = session
 		.run(inputs![Tensor::<f32>::from_array((Shape::new([5]), vec![1.0f32; 5]))?])?
 		.remove("output")
@@ -78,7 +78,7 @@ fn test_mul_graph() -> Result<()> {
 	let mut model = Model::new([Opset::new(ONNX_DOMAIN, 22)?])?;
 	model.set_graph(graph)?;
 
-	let session = model.into_session(&SessionBuilder::new()?)?;
+	let session = SessionBuilder::new()?.commit_from_model(&model)?;
 	let output = session
 		.run(inputs![Tensor::<f32>::from_array((Shape::new([5]), vec![2.0f32; 5]))?])?
 		.remove("output")
@@ -93,7 +93,7 @@ fn test_model_without_graph() -> Result<()> {
 	let model = Model::new([Opset::new(ONNX_DOMAIN, 22)?])?;
 	let mut builder = SessionBuilder::new()?;
 	assert!(builder.edit_from_file("tests/data/upsample.onnx")?.apply_model(&model).is_err());
-	assert!(model.into_session(&builder).is_err());
+	assert!(builder.commit_from_model(&model).is_err());
 	Ok(())
 }
 
@@ -196,7 +196,7 @@ fn test_external_initializer() -> Result<()> {
 
 	let mut model = Model::new([Opset::new(ONNX_DOMAIN, 22)?])?;
 	model.set_graph(graph)?;
-	let session = model.into_session(&SessionBuilder::new()?)?;
+	let session = SessionBuilder::new()?.commit_from_model(&model)?;
 	let outputs = session.run(inputs![Tensor::<f32>::from_array(([64_usize], vec![1.0; 64]))?])?;
 	let expected = (1..=64).map(|x| x as f32).collect::<Vec<_>>();
 	assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, expected);

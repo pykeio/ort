@@ -18,6 +18,7 @@ use crate::error::{Error, ErrorCode};
 use crate::util::OsCharArray;
 use crate::{
 	AsPointer,
+	editor::Model,
 	ep::apply_execution_providers,
 	error::Result,
 	memory::Allocator,
@@ -147,6 +148,26 @@ impl SessionBuilder {
 			return Err(Error::new(alloc::format!("Session creation failed with unknown error")));
 		};
 
+		self.commit_finalize(session_ptr, true)
+	}
+
+	pub fn commit_from_model(&mut self, model: &Model) -> Result<Session> {
+		self.pre_commit()?;
+
+		model.ensure_has_graph()?;
+
+		let mut session_ptr = ptr::null_mut();
+		let _guard = self.lock_operator_registration();
+		ortsys![@editor:
+			unsafe CreateSessionFromModel(
+				self.environment.ptr(),
+				model.ptr(),
+				self.ptr(),
+				&mut session_ptr
+			)?;
+			nonNull(session_ptr)
+		];
+		drop(_guard);
 		self.commit_finalize(session_ptr, true)
 	}
 

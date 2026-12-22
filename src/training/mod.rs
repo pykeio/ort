@@ -259,11 +259,6 @@ impl Optimizer<'_> {
 		Ok(())
 	}
 
-	pub fn step_with_options(&mut self, options: RunOptions<NoSelectedOutputs>) -> Result<()> {
-		ortsys![@training: unsafe OptimizerStep(self.session.as_ptr(), options.ptr())?];
-		Ok(())
-	}
-
 	pub fn step_scheduler(&mut self) -> Result<()> {
 		ortsys![@training: unsafe SchedulerStep(self.session.as_ptr())?];
 		Ok(())

@@ -184,6 +184,13 @@ impl From<alloc::ffi::IntoStringError> for Error {
 	}
 }
 
+#[cfg(any(feature = "preload-dylibs", feature = "load-dynamic"))]
+impl From<crate::LoadDynamicError> for Error {
+	fn from(value: crate::LoadDynamicError) -> Self {
+		Error::wrap(value)
+	}
+}
+
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ErrorCode {

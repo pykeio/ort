@@ -416,12 +416,12 @@ pub fn preload_dylibs(cuda_root_dir: Option<&std::path::Path>, cudnn_root_dir: O
 	use crate::util::preload_dylib;
 	if let Some(cuda_root_dir) = cuda_root_dir {
 		for dylib in CUDA_DYLIBS {
-			preload_dylib(cuda_root_dir.join(dylib)).map_err(|e| crate::Error::new(format!("Failed to preload `{dylib}`: {e}")))?;
+			preload_dylib(cuda_root_dir.join(dylib))?;
 		}
 	}
 	if let Some(cudnn_root_dir) = cudnn_root_dir {
 		for dylib in CUDNN_DYLIBS {
-			preload_dylib(cudnn_root_dir.join(dylib)).map_err(|e| crate::Error::new(format!("Failed to preload `{dylib}`: {e}")))?;
+			preload_dylib(cudnn_root_dir.join(dylib))?;
 		}
 	}
 	Ok(())

@@ -55,8 +55,10 @@ pub(crate) use self::{
 /// ```
 #[cfg_attr(docsrs, doc(cfg(any(feature = "preload-dylibs", feature = "load-dynamic"))))]
 #[cfg(all(feature = "preload-dylibs", not(all(target_family = "wasm", target_os = "unknown"))))]
-pub fn preload_dylib<P: libloading::AsFilename>(path: P) -> Result<(), libloading::Error> {
-	let library = unsafe { libloading::Library::new(path) }?;
+pub fn preload_dylib(path: impl AsRef<std::path::Path>) -> Result<(), crate::LoadDynamicError> {
+	let path = path.as_ref();
+	let library = unsafe { libloading::Library::new(path) }
+		.map_err(|e| crate::LoadDynamicError::new(crate::LoadDynamicErrorKind::Dlopen, Some(path.to_path_buf())).with_source(e))?;
 	// Do not run `FreeLibrary` so the library remains in the loaded modules list.
 	let _ = ManuallyDrop::new(library);
 	Ok(())

@@ -106,24 +106,6 @@ c_enum! {
 		ONNX_TYPE_SPARSETENSOR,
 		ONNX_TYPE_OPTIONAL
 	}
-	OrtErrorCode {
-		ORT_OK,
-		ORT_FAIL,
-		ORT_INVALID_ARGUMENT,
-		ORT_NO_SUCHFILE,
-		ORT_NO_MODEL,
-		ORT_ENGINE_ERROR,
-		ORT_RUNTIME_EXCEPTION,
-		ORT_INVALID_PROTOBUF,
-		ORT_MODEL_LOADED,
-		ORT_NOT_IMPLEMENTED,
-		ORT_INVALID_GRAPH,
-		ORT_EP_FAIL,
-		ORT_MODEL_LOAD_CANCELED,
-		ORT_MODEL_REQUIRES_COMPILATION,
-		ORT_NOT_FOUND,
-		ORT_DEVICE_RESET
-	}
 	OrtLoggingLevel {
 		ORT_LOGGING_LEVEL_VERBOSE,
 		ORT_LOGGING_LEVEL_INFO,
@@ -179,10 +161,6 @@ mod tests {
 
 	#[test]
 	fn test_from_raw() {
-		assert_eq!(from_raw(0), Some(ort_sys::OrtErrorCode::ORT_OK));
-		assert_eq!(from_raw(15), Some(ort_sys::OrtErrorCode::ORT_DEVICE_RESET));
-		assert_eq!(from_raw::<ort_sys::OrtErrorCode>(16), None);
-		assert_eq!(from_raw::<ort_sys::OrtErrorCode>(-1), None);
 		assert_eq!(from_raw(-1), Some(ort_sys::OrtAllocatorType::OrtInvalidAllocator));
 		assert_eq!(from_raw(5), Some(ort_sys::OrtDeviceMemoryType::OrtDeviceMemoryType_HOST_ACCESSIBLE));
 		assert_eq!(from_raw::<ort_sys::OrtDeviceMemoryType>(1), None);
@@ -205,8 +183,9 @@ mod tests {
 			code
 		}
 
-		let f = unsafe { transmute::<unsafe extern "system" fn(i32) -> i32, unsafe extern "system" fn(i32) -> ort_sys::OrtErrorCode>(identity) };
-		assert_eq!(unsafe { call(f, 2) }, Some(ort_sys::OrtErrorCode::ORT_INVALID_ARGUMENT));
+		let f =
+			unsafe { transmute::<unsafe extern "system" fn(i32) -> i32, unsafe extern "system" fn(i32) -> ort_sys::OrtCompiledModelCompatibility>(identity) };
+		assert_eq!(unsafe { call(f, 2) }, Some(ort_sys::OrtCompiledModelCompatibility::EP_SUPPORTED_PREFER_RECOMPILATION));
 		assert_eq!(unsafe { call(f, 21) }, None);
 	}
 }

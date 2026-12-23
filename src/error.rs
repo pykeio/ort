@@ -45,7 +45,7 @@ unsafe impl Sync for ErrorInternal {}
 impl ErrorInternal {
 	#[cold]
 	pub(crate) unsafe fn from_ptr(ptr: NonNull<ort_sys::OrtStatus>) -> Self {
-		let code = unsafe { c_enum::call(ortsys![GetErrorCode], ptr.as_ptr()) }.map_or(ErrorCode::GenericFailure, ErrorCode::from);
+		let code = ErrorCode::from(ortsys![unsafe GetErrorCode(ptr.as_ptr())]);
 		let raw: *const c_char = ortsys![unsafe GetErrorMessage(ptr.as_ptr())];
 		let _guard = run_on_drop(|| ortsys![unsafe ReleaseStatus(ptr.as_ptr())]);
 		match char_p_to_string(raw) {

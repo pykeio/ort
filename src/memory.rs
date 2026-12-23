@@ -262,6 +262,7 @@ pub struct AllocationDevice<'s>(Cow<'s, CStr>);
 
 impl<'s> AllocationDevice<'s> {
 	pub const CPU: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"Cpu"));
+	pub const CPU_ALIGNED_4K: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"CpuAligned4K"));
 	pub const CUDA: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"Cuda"));
 	pub const CUDA_PINNED: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"CudaPinned"));
 	pub const CANN: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"Cann"));
@@ -271,9 +272,12 @@ impl<'s> AllocationDevice<'s> {
 	pub const HIP_PINNED: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"HipPinned"));
 	pub const OPENVINO_CPU: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"OpenVINO_CPU"));
 	pub const OPENVINO_GPU: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"OpenVINO_GPU"));
+	pub const OPENVINO_RT: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"OpenVINO_RT"));
+	pub const OPENVINO_RT_NPU: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"OpenVINO_RT_NPU"));
 	pub const QNN_HTP_SHARED: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"QnnHtpShared"));
 	pub const WEBGPU_BUFFER: AllocationDevice<'static> =
 		AllocationDevice(Cow::Borrowed(if cfg!(feature = "api-25") { c"WebGPU_Buf" } else { c"WebGPU_Buffer" }));
+	pub const WEBNN_TEN: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"WebNN_Ten"));
 
 	pub fn new(name: &str) -> Self {
 		AllocationDevice(Cow::Owned(CString::from_str(name).expect("invalid device name")))
@@ -293,6 +297,7 @@ impl PartialEq<str> for AllocationDevice<'_> {
 
 /// Execution provider allocator type.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AllocatorType {
 	/// Default device-specific allocator.
 	Device,
@@ -314,6 +319,7 @@ impl From<AllocatorType> for ort_sys::OrtAllocatorType {
 
 /// Memory types for allocated memory.
 #[derive(Default, Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MemoryType {
 	/// Any CPU memory used by non-CPU execution provider.
 	CPUInput,
@@ -351,6 +357,7 @@ impl From<ort_sys::OrtMemType> for MemoryType {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[allow(clippy::upper_case_acronyms)]
+#[non_exhaustive]
 pub enum DeviceType {
 	CPU,
 	GPU,

@@ -13,7 +13,7 @@ use core::{
 
 use crate::{
 	ortsys,
-	util::{c_enum, char_p_to_string, cold, with_cstr}
+	util::{c_enum, char_p_to_string, cold, run_on_drop, with_cstr}
 };
 
 /// Type alias for the `Result` type returned by `ort` functions.
@@ -36,8 +36,7 @@ impl<T> IntoStatus for Result<T, Error> {
 struct ErrorInternal {
 	code: ErrorCode,
 	message: String,
-	cause: Option<Box<dyn CoreError + Send + Sync + 'static>>,
-	status_ptr: NonNull<ort_sys::OrtStatus>
+	cause: Option<Box<dyn CoreError + Send + Sync + 'static>>
 }
 
 unsafe impl Send for ErrorInternal {}
@@ -48,26 +47,15 @@ impl ErrorInternal {
 	pub(crate) unsafe fn from_ptr(ptr: NonNull<ort_sys::OrtStatus>) -> Self {
 		let code = unsafe { c_enum::call(ortsys![GetErrorCode], ptr.as_ptr()) }.map_or(ErrorCode::GenericFailure, ErrorCode::from);
 		let raw: *const c_char = ortsys![unsafe GetErrorMessage(ptr.as_ptr())];
+		let _guard = run_on_drop(|| ortsys![unsafe ReleaseStatus(ptr.as_ptr())]);
 		match char_p_to_string(raw) {
-			Ok(message) => ErrorInternal {
-				code,
-				message,
-				cause: None,
-				status_ptr: ptr
-			},
+			Ok(message) => ErrorInternal { code, message, cause: None },
 			Err(err) => ErrorInternal {
 				code,
 				message: format!("(failed to convert UTF-8: {err})"),
-				cause: None,
-				status_ptr: ptr
+				cause: None
 			}
 		}
-	}
-}
-
-impl Drop for ErrorInternal {
-	fn drop(&mut self) {
-		ortsys![unsafe ReleaseStatus(self.status_ptr.as_ptr())];
 	}
 }
 
@@ -81,7 +69,6 @@ impl fmt::Debug for Error {
 		f.debug_struct("Error")
 			.field("code", &self.inner.code)
 			.field("message", &self.message())
-			.field("ptr", &self.inner.status_ptr.as_ptr())
 			.finish()
 	}
 }
@@ -128,13 +115,9 @@ impl Error {
 	fn new_internal(code: ErrorCode, message: impl Into<String>, cause: Option<Box<dyn CoreError + Send + Sync + 'static>>) -> Self {
 		let message = message.into();
 		let ptr = with_cstr(message.as_bytes(), &|message| Ok(ortsys![unsafe CreateStatus(code.into(), message.as_ptr())])).expect("invalid error message");
+		let _guard = run_on_drop(|| ortsys![unsafe ReleaseStatus(ptr.0)]);
 		Self {
-			inner: Box::new(ErrorInternal {
-				code,
-				message,
-				cause,
-				status_ptr: NonNull::new(ptr.0).expect("failed to allocate error status")
-			})
+			inner: Box::new(ErrorInternal { code, message, cause })
 		}
 	}
 

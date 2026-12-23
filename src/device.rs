@@ -152,6 +152,10 @@ impl<'e> HardwareDevice<'e> {
 		let vendor = ortsys![unsafe HardwareDevice_Vendor(self.ptr.as_ptr())];
 		unsafe { CStr::from_ptr(vendor) }.to_str().map_err(Error::from)
 	}
+
+	pub fn vendor_id(&self) -> u32 {
+		ortsys![unsafe HardwareDevice_VendorId(self.ptr.as_ptr())]
+	}
 }
 
 impl AsPointer for HardwareDevice<'_> {

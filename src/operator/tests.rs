@@ -4,7 +4,7 @@ use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use crate::{
 	Error, Result,
 	logging::{LogLevel, LogRecord, Logger},
-	memory::MemoryInfo,
+	memory::{Allocator, MemoryInfo},
 	operator::{BoxedKernel, ComputeContext, Kernel, KernelContext, Operator, OperatorDomain, OperatorInput, OperatorOutput, ShapeInferenceContext},
 	session::Session,
 	util::Mutex,
@@ -113,15 +113,15 @@ fn test_custom_ops() -> Result<()> {
 		.with_logger(TestLogger(Arc::clone(&logged_values)))?
 		.commit_from_memory(&model)?;
 
-	let allocator = session.allocator();
-	let mut value1 = Tensor::<f32>::new(allocator, [3_usize, 5])?;
+	let allocator = Allocator::default();
+	let mut value1 = Tensor::<f32>::new(&allocator, [3_usize, 5])?;
 	{
 		let (_, data) = value1.extract_tensor_mut();
 		for datum in data {
 			*datum = 0.;
 		}
 	}
-	let mut value2 = Tensor::<f32>::new(allocator, [3_usize, 5])?;
+	let mut value2 = Tensor::<f32>::new(&allocator, [3_usize, 5])?;
 	{
 		let (_, data) = value2.extract_tensor_mut();
 		for datum in data {

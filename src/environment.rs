@@ -750,7 +750,7 @@ mod tests {
 	use std::thread::{self, JoinHandle};
 
 	use super::ThreadManager;
-	use crate::{Error, Result, session::Session, value::Tensor};
+	use crate::{Error, Result, memory::Allocator, session::Session, value::Tensor};
 
 	enum Behavior {
 		FailCreate,
@@ -800,7 +800,7 @@ mod tests {
 	fn test_thread_manager_join_failure() -> Result<()> {
 		let joined = Arc::new(AtomicUsize::new(0));
 		let session = commit(Behavior::FailJoin, &joined)?;
-		session.run(crate::inputs![Tensor::<f32>::new(session.allocator(), [1_usize, 8, 8, 3])?])?;
+		session.run(crate::inputs![Tensor::<f32>::new(&Allocator::default(), [1_usize, 8, 8, 3])?])?;
 		drop(session);
 		assert_eq!(joined.load(Ordering::Acquire), 1);
 		Ok(())

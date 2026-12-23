@@ -13,12 +13,11 @@ use super::SessionBuilder;
 #[cfg(feature = "std")]
 use crate::util::path_to_os_char;
 use crate::{
-	AsPointer, Error, ErrorCode, Result,
+	AsPointer, Error, Result,
 	device::Device,
 	environment::{self, ThreadManager},
 	ep::{ExecutionProviderDispatch, apply_execution_providers},
 	logging::{LogLevel, Logger},
-	memory::MemoryInfo,
 	operator::OperatorDomain,
 	ortsys,
 	util::{MiniMap, with_cstr, with_cstr_ptr_array},
@@ -120,18 +119,6 @@ impl SessionBuilder {
 		} else {
 			ortsys![unsafe DisableMemPattern(self.ptr_mut())?];
 		}
-		Ok(self)
-	}
-
-	/// Configure this session to use a custom allocator, rather than the global default. This allocator is responsible
-	/// for allocating the *metadata* associated with values -- not the contents of the values themselves; that's
-	/// handled by the active execution providers. As such, only CPU-accessible allocators are allowed.
-	pub fn with_allocator(&mut self, info: MemoryInfo<'_>) -> Result<&mut Self> {
-		if !info.is_cpu_accessible() {
-			return Err(Error::new_with_code(ErrorCode::InvalidArgument, "SessionBuilder::with_allocator may only use a CPU-accessible allocator"));
-		}
-
-		self.memory_info = Some(Arc::new(info.to_owned()));
 		Ok(self)
 	}
 

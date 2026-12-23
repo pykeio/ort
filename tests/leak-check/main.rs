@@ -159,14 +159,6 @@ fn main() -> ort::Result<()> {
 	}
 
 	{
-		// CPU-only builds can't create a CUDA allocator, so the commit fails after the session is created.
-		let cuda = MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::CPUOutput)?;
-		let mut builder = Session::builder()?;
-		builder.with_allocator(cuda)?;
-		assert!(builder.commit_from_file("tests/data/upsample.onnx").is_err());
-	}
-
-	{
 		// The tensor frees its data through the allocator, so it has to keep the allocator alive.
 		let allocator = Allocator::new(&session, MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::Default)?)?;
 		let tensor = Tensor::<f32>::new(&allocator, [16_usize])?;

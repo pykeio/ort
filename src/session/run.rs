@@ -329,7 +329,7 @@ impl Session {
 		run_options: Option<&'r RunOptions<NoSelectedOutputs>>,
 		unalias_outputs: bool
 	) -> Result<SessionOutputs> {
-		use crate::util::run_on_drop;
+		use crate::{memory::Allocator, util::run_on_drop};
 
 		if !Arc::ptr_eq(&binding.session, &self.inner) {
 			return Err(Error::new_with_code(ErrorCode::InvalidArgument, "This `IoBinding` was created by a different session"));
@@ -344,11 +344,12 @@ impl Session {
 
 		let mut count = binding.output_values.len();
 		if count > 0 {
+			let mut allocator = Allocator::default();
 			let mut output_values_ptr: *mut *mut ort_sys::OrtValue = ptr::null_mut();
-			ortsys![unsafe GetBoundOutputValues(binding.ptr(), self.inner.allocator.ptr().cast_mut(), &mut output_values_ptr, &mut count)?; nonNull(output_values_ptr)];
+			ortsys![unsafe GetBoundOutputValues(binding.ptr(), allocator.ptr_mut(), &mut output_values_ptr, &mut count)?; nonNull(output_values_ptr)];
 
 			let _guard = run_on_drop(|| unsafe {
-				self.inner.allocator.free(output_values_ptr.as_ptr());
+				allocator.free(output_values_ptr.as_ptr());
 			});
 			let output_values: SmallVec<[DynValue; STACK_SESSION_OUTPUTS]> = unsafe { slice::from_raw_parts(output_values_ptr.as_ptr(), count) }
 				.iter()

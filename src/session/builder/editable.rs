@@ -55,7 +55,6 @@ impl<'b> EditableSession<'b> {
 		};
 
 		inner.initialized = true;
-		inner.allocator = self.builder.session_allocator(session_ptr)?;
 		if let Some(prepacked_weights) = self.prepacked_weights {
 			// add to extras so it outlives the session
 			inner._extras.push(prepacked_weights.inner);

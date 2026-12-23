@@ -369,7 +369,7 @@ impl<Type: ValueTypeMarker + ?Sized> Value<Type> {
 			ortsys![unsafe GetTypeInfo(ptr.as_ptr(), &mut typeinfo_ptr).expect("infallible"); nonNull(typeinfo_ptr)];
 			let dtype = unsafe { ValueType::from_type_info(typeinfo_ptr) };
 			Value {
-				inner: ValueInner::new(ptr, dtype, None, Some(session_inner.allocator.handle.clone()), ValueFlags::DROP | ValueFlags::UPGRADABLE, None),
+				inner: ValueInner::new(ptr, dtype, None, None, ValueFlags::DROP | ValueFlags::UPGRADABLE, None),
 				_markers: PhantomData
 			}
 		}

@@ -2,6 +2,7 @@ use ort::{
 	environment::GlobalThreadPoolOptions,
 	ep,
 	logging::LogLevel,
+	memory::Allocator,
 	session::Session,
 	value::{Tensor, TensorRef}
 };
@@ -54,7 +55,7 @@ fn environment_options() -> ort::Result<()> {
 	assert!(!err.message().is_empty());
 
 	let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
-	session.run(ort::inputs![Tensor::<f32>::new(session.allocator(), [1_usize, 8, 8, 3])?])?;
+	session.run(ort::inputs![Tensor::<f32>::new(&Allocator::default(), [1_usize, 8, 8, 3])?])?;
 
 	Ok(())
 }

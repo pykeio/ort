@@ -205,16 +205,6 @@ impl SessionBuilder {
 		Ok(())
 	}
 
-	pub(crate) fn session_allocator(&self, ptr: NonNull<ort_sys::OrtSession>) -> Result<Allocator> {
-		Ok(match &self.memory_info {
-			Some(info) => {
-				let mut allocator_ptr: *mut ort_sys::OrtAllocator = ptr::null_mut();
-				ortsys![unsafe CreateAllocator(ptr.as_ptr(), info.ptr(), &mut allocator_ptr)?; nonNull(allocator_ptr)];
-				unsafe { Allocator::from_raw(allocator_ptr, false) }
-			}
-			None => Allocator::default()
-		})
-	}
 	pub(crate) fn session_outlets(ptr: NonNull<ort_sys::OrtSession>) -> Result<(Vec<Outlet>, Vec<Outlet>)> {
 		let allocator = Allocator::default();
 		let num_inputs = io::extract_io_count(ortsys![SessionGetInputCount], ptr)?;
@@ -232,7 +222,6 @@ impl SessionBuilder {
 		// Release the session if anything below fails; `SharedSessionInner` takes over once it's built.
 		let session_guard = run_on_drop(|| ortsys![unsafe ReleaseSession(ptr.as_ptr())]);
 
-		let allocator = if initialized { self.session_allocator(ptr)? } else { Allocator::default() };
 		let (inputs, outputs) = Self::session_outlets(ptr)?;
 		let extras = self.extras();
 
@@ -242,7 +231,6 @@ impl SessionBuilder {
 		Ok(Session {
 			inner: Arc::new(SharedSessionInner {
 				session_ptr: ptr,
-				allocator,
 				initialized,
 				exclusive_runs: self.exclusive_runs,
 				#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]

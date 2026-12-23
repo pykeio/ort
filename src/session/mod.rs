@@ -72,7 +72,6 @@ use self::{builder::SessionBuilder, run_options::UntypedRunOptions};
 #[derive(Debug)]
 pub(crate) struct SharedSessionInner {
 	session_ptr: NonNull<ort_sys::OrtSession>,
-	pub(crate) allocator: Allocator,
 	pub(crate) initialized: bool,
 
 	/// Whether runs of this session can't overlap because one of its EPs doesn't support concurrent runs.
@@ -194,11 +193,6 @@ impl Session {
 		SessionBuilder::new()
 	}
 
-	/// Returns this session's [`Allocator`].
-	pub fn allocator(&self) -> &Allocator {
-		&self.inner.allocator
-	}
-
 	/// Creates a new [`IoBinding`] for this session.
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 	pub fn create_binding(&self) -> Result<IoBinding> {
@@ -317,10 +311,11 @@ mut_methods! {
 	///
 	/// Note that this must be explicitly called at the end of profiling, otherwise the profiling file will be empty.
 	pub fn end_profiling(&mut self) -> Result<String> {
+		let mut allocator = Allocator::default();
 		let _run_guard = self.inner.wait_for_runs();
 		let mut profiling_name: *mut c_char = ptr::null_mut();
-		ortsys![unsafe SessionEndProfiling(self.inner.session_ptr.as_ptr(), self.inner.allocator.ptr().cast_mut(), &mut profiling_name)?; nonNull(profiling_name)];
-		unsafe { AllocatedString::from_ptr(profiling_name.as_ptr(), &self.inner.allocator) }.map(|x| x.to_string())
+		ortsys![unsafe SessionEndProfiling(self.inner.session_ptr.as_ptr(), allocator.ptr_mut(), &mut profiling_name)?; nonNull(profiling_name)];
+		unsafe { AllocatedString::from_ptr(profiling_name.as_ptr(), &allocator) }.map(|x| x.to_string())
 	}
 
 	/// Sets this session's [workload type][`WorkloadType`] to instruct execution providers to prioritize performance or

@@ -40,7 +40,6 @@ pub use self::{editable::*, impl_config_keys::GqaValueLayout, impl_options::*};
 /// [`Session`]: crate::session::Session
 pub struct SessionBuilder {
 	session_options_ptr: Arc<SessionOptionsPointer>,
-	memory_info: Option<Arc<MemoryInfo<'static>>>,
 	operator_domains: SmallVec<[Arc<OperatorDomain>; 1]>,
 	has_operator_libraries: bool,
 	initializers: Vec<Arc<DynValue>>,
@@ -65,7 +64,6 @@ impl Clone for SessionBuilder {
 		];
 		Self {
 			session_options_ptr: Arc::new(SessionOptionsPointer::new(session_options_ptr)),
-			memory_info: self.memory_info.clone(),
 			operator_domains: self.operator_domains.clone(),
 			has_operator_libraries: self.has_operator_libraries,
 			initializers: self.initializers.clone(),
@@ -103,7 +101,6 @@ impl SessionBuilder {
 
 		Ok(Self {
 			session_options_ptr: Arc::new(SessionOptionsPointer::new(session_options_ptr)),
-			memory_info: None,
 			operator_domains: SmallVec::new(),
 			has_operator_libraries: false,
 			initializers: Vec::new(),

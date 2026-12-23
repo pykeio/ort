@@ -329,23 +329,12 @@ impl fmt::Display for ValueType {
 #[derive(Debug)]
 pub struct Outlet {
 	name: Arc<str>,
-	dtype: ValueType,
-	// Outlet is used for many things, but a ValueInfo can only be created if the Model Editor API is available, which
-	// it sometimes may not be.
-	value_info: Option<NonNull<ort_sys::OrtValueInfo>>,
-	drop: bool
+	dtype: ValueType
 }
 
 impl Outlet {
 	pub fn new<S: Into<Arc<str>>>(name: S, dtype: ValueType) -> Self {
-		let name = name.into();
-		let value_info = Self::make_value_info(&name, &dtype);
-		Self {
-			name,
-			dtype,
-			value_info,
-			drop: value_info.is_some()
-		}
+		Self { name: name.into(), dtype }
 	}
 
 	#[inline]
@@ -358,31 +347,15 @@ impl Outlet {
 		&self.dtype
 	}
 
-	pub(crate) fn make_value_info(name: &str, dtype: &ValueType) -> Option<NonNull<ort_sys::OrtValueInfo>> {
-		let type_info = dtype.to_type_info().ok()?;
+	#[inline]
+	pub(crate) fn into_value_info_ptr(self) -> Result<NonNull<ort_sys::OrtValueInfo>> {
+		let type_info = self.dtype.to_type_info()?;
 		let _guard = run_on_drop(|| ortsys![unsafe ReleaseTypeInfo(type_info)]);
-
-		with_cstr(name.as_bytes(), &|name| {
+		with_cstr(self.name.as_bytes(), &|name| {
 			let mut ptr: *mut ort_sys::OrtValueInfo = ptr::null_mut();
 			ortsys![@editor: unsafe CreateValueInfo(name.as_ptr(), type_info, &mut ptr)?; nonNull(ptr)];
 			Ok(ptr)
 		})
-		.ok()
-	}
-
-	#[inline]
-	pub(crate) fn into_value_info_ptr(mut self) -> Option<NonNull<ort_sys::OrtValueInfo>> {
-		let value_info = self.value_info;
-		self.drop = false;
-		value_info
-	}
-}
-
-impl Drop for Outlet {
-	fn drop(&mut self) {
-		if self.drop {
-			ortsys![unsafe ReleaseValueInfo(self.value_info.expect("OrtValueInfo should not be null").as_ptr())];
-		}
 	}
 }
 

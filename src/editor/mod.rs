@@ -169,9 +169,8 @@ impl Graph {
 		// similar to CreateNode, these get set to null after SetGraphInputs since it takes ownership
 		let mut inputs: SmallVec<[*mut ort_sys::OrtValueInfo; 4]> = inputs
 			.into_iter()
-			.filter_map(|input| input.into_value_info_ptr())
-			.map(NonNull::as_ptr)
-			.collect();
+			.map(|input| input.into_value_info_ptr().map(|p| p.as_ptr()))
+			.collect::<Result<_>>()?;
 		let (inputs_ptr, inputs_len) = (inputs.as_mut_ptr(), inputs.len());
 		let _guard = run_on_drop(|| {
 			for ptr in &inputs {
@@ -188,9 +187,8 @@ impl Graph {
 	pub fn set_outputs(&mut self, outputs: impl IntoIterator<Item = Outlet>) -> Result<()> {
 		let mut outputs: SmallVec<[*mut ort_sys::OrtValueInfo; 4]> = outputs
 			.into_iter()
-			.filter_map(|output| output.into_value_info_ptr())
-			.map(NonNull::as_ptr)
-			.collect();
+			.map(|input| input.into_value_info_ptr().map(|p| p.as_ptr()))
+			.collect::<Result<_>>()?;
 		let (outputs_ptr, outputs_len) = (outputs.as_mut_ptr(), outputs.len());
 		let _guard = run_on_drop(|| {
 			for ptr in &outputs {

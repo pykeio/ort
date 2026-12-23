@@ -557,7 +557,17 @@ impl EnvironmentBuilder {
 			.as_deref()
 			.map(|c| (crate::logging::custom_logger as ort_sys::OrtLoggingFunction, c as *const LoggerFunction as *mut c_void));
 		#[cfg(feature = "tracing")]
-		let logger = logger.or(Some((crate::logging::tracing_logger, ptr::null_mut())));
+		let (logger, level) = (
+			logger.or(Some((crate::logging::tracing_logger, ptr::null_mut()))),
+			match tracing::level_filters::LevelFilter::current().into_level() {
+				Some(tracing::Level::INFO) => ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_INFO,
+				Some(tracing::Level::WARN) => ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_WARNING,
+				Some(tracing::Level::ERROR) => ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_ERROR,
+				_ => ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_VERBOSE
+			}
+		);
+		#[cfg(not(feature = "tracing"))]
+		let level = ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_VERBOSE;
 
 		let env_ptr = with_cstr(self.name.as_bytes(), &|name| {
 			let mut env_ptr: *mut ort_sys::OrtEnv = ptr::null_mut();
@@ -568,7 +578,7 @@ impl EnvironmentBuilder {
 						unsafe CreateEnvWithCustomLoggerAndGlobalThreadPools(
 							log_fn,
 							log_ptr,
-							ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_VERBOSE,
+							level,
 							name.as_ptr(),
 							thread_pool_options.ptr(),
 							&mut env_ptr
@@ -594,7 +604,7 @@ impl EnvironmentBuilder {
 						unsafe CreateEnvWithCustomLogger(
 							log_fn,
 							log_ptr,
-							ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_VERBOSE,
+							level,
 							name.as_ptr(),
 							&mut env_ptr
 						)?;

@@ -206,12 +206,20 @@ impl Graph {
 		Ok(())
 	}
 
-	pub fn add_initializer<T: TensorValueTypeMarker>(&mut self, name: impl AsRef<str>, mut initializer: Value<T>, as_external: bool) -> Result<()> {
+	pub fn add_initializer<T: TensorValueTypeMarker>(&mut self, name: impl AsRef<str>, initializer: Value<T>) -> Result<()> {
+		self.add_initializer_inner(name.as_ref(), initializer.into_dyn(), false)
+	}
+
+	pub fn add_external_initializer<T: TensorValueTypeMarker>(&mut self, name: impl AsRef<str>, initializer: Value<T>) -> Result<()> {
+		self.add_initializer_inner(name.as_ref(), initializer.into_dyn(), true)
+	}
+
+	fn add_initializer_inner(&mut self, name: &str, mut initializer: Value, as_external: bool) -> Result<()> {
 		let Some(value_inner) = Arc::get_mut(&mut initializer.inner) else {
 			return Err(Error::new("Initializers must be unique"))?;
 		};
 
-		with_cstr(name.as_ref().as_bytes(), &|name| {
+		with_cstr(name.as_bytes(), &|name| {
 			ortsys![@editor: unsafe AddInitializerToGraph(self.ptr.as_ptr(), name.as_ptr(), value_inner.ptr.as_ptr(), as_external)?];
 			Ok(())
 		})?;
@@ -283,7 +291,7 @@ impl Model {
 	pub fn new(opsets: impl AsRef<[Opset]>) -> Result<Self> {
 		let opsets = opsets.as_ref();
 		let domain_names: SmallVec<[*const c_char; 4]> = opsets.iter().map(|p| p.domain_name.as_ptr()).collect();
-		let opset_versions: SmallVec<[i32; 4]> = opsets.iter().map(|p| p.version as i32).collect();
+		let opset_versions: SmallVec<[i32; 4]> = opsets.iter().map(|p| p.version).collect();
 
 		let mut ptr = ptr::null_mut();
 		ortsys![@editor: unsafe CreateModel(domain_names.as_ptr(), opset_versions.as_ptr(), opsets.len(), &mut ptr)?; nonNull(ptr)];

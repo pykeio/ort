@@ -74,6 +74,7 @@ impl Tensor<String> {
 		ortsys![unsafe FillStringTensor(value_ptr.as_ptr(), string_pointers.as_ptr(), string_pointers.len())?];
 		mem::forget(guard);
 
+		let memory_info = allocator.memory_info().to_owned();
 		Ok(Value {
 			inner: ValueInner::new(
 				value_ptr,
@@ -82,7 +83,7 @@ impl Tensor<String> {
 					shape,
 					dimension_symbols: SymbolicDimensions::empty(shape_len)
 				},
-				Some(allocator.memory_info().to_owned()),
+				Some(memory_info),
 				Some(allocator.handle),
 				ValueFlags::DROP | ValueFlags::UPGRADABLE,
 				None
@@ -104,7 +105,7 @@ impl<T: PrimitiveTensorElementType + Debug> Tensor<T> {
 	/// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let allocator = Allocator::new(
 	/// 	&session,
-	/// 	MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::CPUInput)?
+	/// 	&MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::CPUInput)?
 	/// )?;
 	///
 	/// let mut img_input = Tensor::<f32>::new(&allocator, [1_usize, 128, 128, 3])?;

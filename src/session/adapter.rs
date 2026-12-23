@@ -112,18 +112,9 @@ impl Adapter {
 	/// # 	value::Tensor
 	/// # };
 	/// # fn main() -> ort::Result<()> {
-	/// let mut model = Session::builder()?
-	/// 	.with_execution_providers([
-	/// 		#[cfg(feature = "cuda")]
-	/// 		ep::CUDA::default().build()
-	/// 	])?
-	/// 	.commit_from_file("tests/data/lora_model.onnx")?;
+	/// let mut model = Session::builder()?.commit_from_file("tests/data/lora_model.onnx")?;
 	///
-	/// let allocator = model.allocator();
-	/// let lora = Adapter::from_file(
-	/// 	"tests/data/adapter.orl",
-	/// 	if allocator.memory_info().device_type() == DeviceType::CPU { None } else { Some(&allocator) }
-	/// )?;
+	/// let lora = Adapter::from_file("tests/data/adapter.orl", None)?;
 	///
 	/// let mut run_options = RunOptions::new()?;
 	/// run_options.add_adapter(&lora)?;
@@ -163,19 +154,10 @@ impl Adapter {
 	/// # 	value::Tensor
 	/// # };
 	/// # fn main() -> ort::Result<()> {
-	/// let mut model = Session::builder()?
-	/// 	.with_execution_providers([
-	/// 		#[cfg(feature = "cuda")]
-	/// 		ep::CUDA::default().build()
-	/// 	])?
-	/// 	.commit_from_file("tests/data/lora_model.onnx")?;
+	/// let mut model = Session::builder()?.commit_from_file("tests/data/lora_model.onnx")?;
 	///
 	/// let bytes = std::fs::read("tests/data/adapter.orl").unwrap();
-	/// let allocator = model.allocator();
-	/// let lora = Adapter::from_memory(
-	/// 	&bytes,
-	/// 	if allocator.memory_info().device_type() == DeviceType::CPU { None } else { Some(&allocator) }
-	/// )?;
+	/// let lora = Adapter::from_memory(&bytes, None)?;
 	///
 	/// let mut run_options = RunOptions::new()?;
 	/// run_options.add_adapter(&lora)?;

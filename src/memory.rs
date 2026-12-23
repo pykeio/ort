@@ -23,7 +23,7 @@ use crate::{AsPointer, Error, ErrorCode, error::Result, ortsys, session::Session
 /// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 /// let allocator = Allocator::new(
 /// 	&session,
-/// 	MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?
+/// 	&MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?
 /// )?;
 ///
 /// let mut tensor = Tensor::<f32>::new(&allocator, [1_usize, 3, 224, 224])?;
@@ -52,7 +52,7 @@ use crate::{AsPointer, Error, ErrorCode, error::Result, ortsys, session::Session
 /// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 /// let allocator = Allocator::new(
 /// 	&session,
-/// 	MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::CPUInput)?
+/// 	&MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::CPUInput)?
 /// )?;
 ///
 /// // Create a tensor with our pinned allocator.
@@ -67,7 +67,6 @@ use crate::{AsPointer, Error, ErrorCode, error::Result, ortsys, session::Session
 #[derive(Debug)]
 pub struct Allocator {
 	ptr: NonNull<ort_sys::OrtAllocator>,
-	info: MemoryInfo<'static>,
 	pub(crate) handle: Arc<AllocatorHandle>
 }
 
@@ -97,12 +96,8 @@ impl Drop for AllocatorHandle {
 
 impl Allocator {
 	pub(crate) unsafe fn from_raw(ptr: NonNull<ort_sys::OrtAllocator>, is_default: bool) -> Allocator {
-		let mut memory_info_ptr = ptr::null();
-		ortsys![unsafe AllocatorGetInfo(ptr.as_ptr(), &mut memory_info_ptr).expect("Failed to get memory info"); nonNull(memory_info_ptr)];
-
 		Allocator {
 			ptr,
-			info: MemoryInfo::from_raw(memory_info_ptr, false),
 			handle: Arc::new(AllocatorHandle {
 				_drop_ptr: (!is_default).then_some(ptr)
 			})
@@ -161,13 +156,19 @@ impl Allocator {
 	}
 
 	/// Returns the [`MemoryInfo`] describing this allocator.
-	pub fn memory_info<'a>(&'a self) -> &'a MemoryInfo<'a> {
-		&self.info
+	pub fn memory_info(&self) -> MemoryInfo<'_> {
+		let mut memory_info_ptr = ptr::null();
+		ortsys![unsafe AllocatorGetInfo(self.ptr.as_ptr(), &mut memory_info_ptr).expect("Failed to get memory info"); nonNull(memory_info_ptr)];
+		MemoryInfo {
+			ptr: memory_info_ptr,
+			should_release: false,
+			_p: PhantomData
+		}
 	}
 
 	/// Creates a new [`Allocator`] for the given session, to allocate memory on the device described in the
 	/// [`MemoryInfo`].
-	pub fn new(session: &Session, memory_info: MemoryInfo<'_>) -> Result<Self> {
+	pub fn new(session: &Session, memory_info: &MemoryInfo<'_>) -> Result<Self> {
 		if !session.inner.initialized {
 			return Err(Error::new("Cannot create an allocator for a session that is still being edited"));
 		}
@@ -177,7 +178,6 @@ impl Allocator {
 		crate::logging::create!(Allocator, ptr);
 		Ok(Self {
 			ptr,
-			info: memory_info.to_owned(),
 			handle: Arc::new(AllocatorHandle { _drop_ptr: Some(ptr) })
 		})
 	}
@@ -196,13 +196,8 @@ impl Default for Allocator {
 				.expect("Failed to get default allocator");
 			nonNull(allocator_ptr)
 		];
-
-		let mut memory_info_ptr = ptr::null();
-		ortsys![unsafe AllocatorGetInfo(allocator_ptr.as_ptr(), &mut memory_info_ptr).expect("Failed to get memory info"); nonNull(memory_info_ptr)];
-
 		Self {
 			ptr: allocator_ptr,
-			info: MemoryInfo::from_raw(memory_info_ptr, false),
 			handle: Arc::new(AllocatorHandle { _drop_ptr: None })
 		}
 	}
@@ -414,7 +409,7 @@ impl MemoryInfo<'static> {
 	/// # let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let allocator = Allocator::new(
 	/// 	&session,
-	/// 	MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?
+	/// 	&MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?
 	/// )?;
 	///
 	/// let mut tensor = Tensor::<f32>::new(&allocator, [1_usize, 3, 224, 224])?;

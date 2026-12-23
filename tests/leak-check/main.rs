@@ -82,7 +82,7 @@ fn main() -> ort::Result<()> {
 		.with_operators(OperatorDomain::new("test.customop")?.add(CustomOpOne)?.add(CustomOpTwo)?)?
 		.commit_from_file("tests/data/custom_op_test.onnx")?;
 
-	let allocator = Allocator::new(&session, MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::Default)?.clone())?;
+	let allocator = Allocator::new(&session, &MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::Default)?.clone())?;
 
 	let mut value1 = Tensor::<f32>::new(&allocator, [3_usize, 5])?;
 	{
@@ -160,7 +160,7 @@ fn main() -> ort::Result<()> {
 
 	{
 		// The tensor frees its data through the allocator, so it has to keep the allocator alive.
-		let allocator = Allocator::new(&session, MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::Default)?)?;
+		let allocator = Allocator::new(&session, &MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::Default)?)?;
 		let tensor = Tensor::<f32>::new(&allocator, [16_usize])?;
 		drop(allocator);
 		drop(tensor);
@@ -170,7 +170,7 @@ fn main() -> ort::Result<()> {
 		let mut binding = session.create_binding()?;
 		binding.bind_input("input_1", value1)?;
 		binding.bind_input("input_2", value2)?;
-		binding.bind_output_to_device("output", Allocator::default().memory_info())?;
+		binding.bind_output_to_device("output", &Allocator::default().memory_info())?;
 		let _ = session.run_binding(&binding)?;
 	}
 

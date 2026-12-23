@@ -76,13 +76,13 @@ use crate::{
 ///
 /// let input_allocator = Allocator::new(
 /// 	&unet,
-/// 	MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::CPUInput)?
+/// 	&MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::CPUInput)?
 /// )?;
 /// io_binding.bind_input("latents", Tensor::<f32>::new(&input_allocator, [1_usize, 4, 64, 64])?)?;
 ///
 /// let output_allocator = Allocator::new(
 /// 	&unet,
-/// 	MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::CPUOutput)?
+/// 	&MemoryInfo::new(AllocationDevice::CUDA_PINNED, 0, AllocatorType::Device, MemoryType::CPUOutput)?
 /// )?;
 /// io_binding.bind_output("noise_pred", Tensor::<f32>::new(&output_allocator, [1_usize, 4, 64, 64])?)?;
 ///
@@ -645,7 +645,7 @@ mod tests {
 		let (input_name, output_name) = (session.inputs()[0].name(), session.outputs()[0].name());
 
 		// need an allocator that drops, so no Allocator::default()
-		let allocator = Allocator::new(&session, MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Arena, MemoryType::Default)?)?;
+		let allocator = Allocator::new(&session, &MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Arena, MemoryType::Default)?)?;
 
 		let mut binding = session.create_binding()?;
 		binding.bind_input(input_name.clone(), Tensor::<f32>::new(&Allocator::default(), [1_usize, 8, 8, 3])?)?;

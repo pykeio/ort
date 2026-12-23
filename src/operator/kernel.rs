@@ -10,6 +10,8 @@ use alloc::{
 use core::{
 	cell::{RefCell, RefMut},
 	ffi::{c_char, c_void},
+	marker::PhantomData,
+	ops::{Deref, DerefMut},
 	panic::AssertUnwindSafe,
 	ptr::{self, NonNull},
 	slice
@@ -22,7 +24,7 @@ use crate::{
 	AsPointer,
 	ep::ExecutionProviderResource,
 	error::{Error, Result},
-	logging::{Logger, OperatorLogger},
+	logging::OperatorLogger,
 	memory::{Allocator, MemoryInfo, MemoryType},
 	ortsys,
 	util::{catch_unwind, with_cstr},
@@ -125,10 +127,13 @@ impl KernelContext {
 		Ok(CString::from_vec_with_nul(name)?.into_string()?)
 	}
 
-	pub fn allocator(&self, mem_type: MemoryType) -> Result<Allocator> {
+	pub fn allocator(&self, mem_type: MemoryType) -> Result<impl DerefMut<Target = Allocator>> {
 		let mut ptr: *mut ort_sys::OrtAllocator = ptr::null_mut();
 		ortsys![unsafe KernelInfoGetAllocator(self.ptr.as_ptr(), mem_type.into(), &mut ptr)?; nonNull(ptr)];
-		Ok(unsafe { Allocator::from_raw(ptr, false) })
+		Ok(TempAllocator {
+			allocator: unsafe { Allocator::from_raw(ptr, None, false) },
+			_p: PhantomData
+		})
 	}
 
 	pub fn logger(&self) -> Result<OperatorLogger<'_>> {
@@ -323,10 +328,13 @@ impl ComputeContext {
 		Ok(num)
 	}
 
-	pub fn allocator(&self, memory_info: &MemoryInfo) -> Result<Allocator> {
+	pub fn allocator(&self, memory_info: &MemoryInfo) -> Result<impl DerefMut<Target = Allocator>> {
 		let mut allocator_ptr = ptr::null_mut();
 		ortsys![unsafe KernelContext_GetAllocator(self.ptr.as_ptr(), memory_info.ptr(), &mut allocator_ptr)?; nonNull(allocator_ptr)];
-		Ok(unsafe { Allocator::from_raw(allocator_ptr, false) })
+		Ok(TempAllocator {
+			allocator: unsafe { Allocator::from_raw(allocator_ptr, None, false) },
+			_p: PhantomData
+		})
 	}
 
 	pub fn resource<T: ExecutionProviderResource>(&self, resource: T) -> Result<T::Type> {
@@ -388,6 +396,22 @@ impl AsPointer for ComputeContext {
 		self.ptr.as_ptr()
 	}
 	private_impl!();
+}
+
+struct TempAllocator<'i> {
+	allocator: Allocator,
+	_p: PhantomData<&'i ()>
+}
+impl Deref for TempAllocator<'_> {
+	type Target = Allocator;
+	fn deref(&self) -> &Self::Target {
+		&self.allocator
+	}
+}
+impl DerefMut for TempAllocator<'_> {
+	fn deref_mut(&mut self) -> &mut Self::Target {
+		&mut self.allocator
+	}
 }
 
 extern "C" fn parallel_for_cb(user_data: *mut c_void, iterator: usize) {

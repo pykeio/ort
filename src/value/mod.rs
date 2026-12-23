@@ -341,7 +341,7 @@ impl<Type: ValueTypeMarker + ?Sized> Value<Type> {
 
 	#[must_use]
 	#[inline]
-	pub(crate) unsafe fn from_session_output_ptr(ptr: NonNull<ort_sys::OrtValue>, session_inner: &SharedSessionInner) -> Value<Type> {
+	pub(crate) unsafe fn from_session_output_ptr(ptr: NonNull<ort_sys::OrtValue>, session_inner: &Arc<SharedSessionInner>) -> Value<Type> {
 		let mut is_tensor = 0;
 		ortsys![unsafe IsTensor(ptr.as_ptr(), &mut is_tensor).expect("infallible")];
 		if is_tensor != 0 {
@@ -357,7 +357,10 @@ impl<Type: ValueTypeMarker + ?Sized> Value<Type> {
 				let mut ptr: *mut ort_sys::OrtAllocator = ptr::null_mut();
 				ortsys![unsafe CreateAllocator(session_inner.ptr(), memory_info.ptr(), &mut ptr).expect("infallible"); nonNull(ptr)];
 				crate::logging::create!(Allocator, ptr);
-				Arc::new(AllocatorHandle { _drop_ptr: Some(ptr) })
+				Arc::new(AllocatorHandle {
+					_drop_ptr: Some(ptr),
+					_session: Some(Arc::clone(session_inner))
+				})
 			};
 
 			Value {

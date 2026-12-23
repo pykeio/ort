@@ -453,7 +453,7 @@ pub mod resource {
 	define_resource!(CuBLASHandle<*const ()>(10002), |v: *const c_void| v.cast());
 	define_resource!(
 		DeferredCPUAllocator<Option<crate::memory::Allocator>>(10003),
-		|v: *const c_void| NonNull::new(v.cast_mut().cast()).map(|alloc| unsafe { crate::memory::Allocator::from_raw(alloc, true) })
+		|v: *const c_void| NonNull::new(v.cast_mut().cast()).map(|alloc| unsafe { crate::memory::Allocator::from_raw(alloc, None, true) })
 	);
 	define_resource!(DeviceId<u32>(10004), |v: *const c_void| v as usize as u32);
 	define_resource!(ArenaExtendStrategy<super::ArenaExtendStrategy>(10005), |v: *const c_void| match v as usize {

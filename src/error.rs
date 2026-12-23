@@ -13,7 +13,7 @@ use core::{
 
 use crate::{
 	ortsys,
-	util::{c_enum, char_p_to_string, cold, run_on_drop, with_cstr}
+	util::{char_p_to_string, cold, run_on_drop, with_cstr}
 };
 
 /// Type alias for the `Result` type returned by `ort` functions.

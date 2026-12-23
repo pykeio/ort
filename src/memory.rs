@@ -10,7 +10,13 @@ use core::{
 	str::{self, FromStr}
 };
 
-use crate::{AsPointer, Error, ErrorCode, error::Result, ortsys, session::Session, util::c_enum};
+use crate::{
+	AsPointer, Error, ErrorCode,
+	error::Result,
+	ortsys,
+	session::{Session, SharedSessionInner},
+	util::c_enum
+};
 
 /// A device allocator used to manage the allocation of [`Value`]s.
 ///
@@ -78,7 +84,8 @@ unsafe impl Send for Allocator {}
 #[derive(Debug)]
 pub(crate) struct AllocatorHandle {
 	/// `None` for the default CPU allocator provided by `GetAllocatorWithDefaultOptions`, which must never be released.
-	pub(crate) _drop_ptr: Option<NonNull<ort_sys::OrtAllocator>>
+	pub(crate) _drop_ptr: Option<NonNull<ort_sys::OrtAllocator>>,
+	pub(crate) _session: Option<Arc<SharedSessionInner>>
 }
 
 // The handle is only used to release the allocator.
@@ -95,11 +102,12 @@ impl Drop for AllocatorHandle {
 }
 
 impl Allocator {
-	pub(crate) unsafe fn from_raw(ptr: NonNull<ort_sys::OrtAllocator>, is_default: bool) -> Allocator {
+	pub(crate) unsafe fn from_raw(ptr: NonNull<ort_sys::OrtAllocator>, session: Option<&Arc<SharedSessionInner>>, is_default: bool) -> Allocator {
 		Allocator {
 			ptr,
 			handle: Arc::new(AllocatorHandle {
-				_drop_ptr: (!is_default).then_some(ptr)
+				_drop_ptr: (!is_default).then_some(ptr),
+				_session: session.cloned()
 			})
 		}
 	}
@@ -178,7 +186,10 @@ impl Allocator {
 		crate::logging::create!(Allocator, ptr);
 		Ok(Self {
 			ptr,
-			handle: Arc::new(AllocatorHandle { _drop_ptr: Some(ptr) })
+			handle: Arc::new(AllocatorHandle {
+				_drop_ptr: Some(ptr),
+				_session: Some(Arc::clone(&session.inner))
+			})
 		})
 	}
 }
@@ -198,7 +209,7 @@ impl Default for Allocator {
 		];
 		Self {
 			ptr: allocator_ptr,
-			handle: Arc::new(AllocatorHandle { _drop_ptr: None })
+			handle: Arc::new(AllocatorHandle { _drop_ptr: None, _session: None })
 		}
 	}
 }

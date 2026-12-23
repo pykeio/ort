@@ -3,7 +3,7 @@ use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use crate::{
 	Error, Result,
-	logging::LogLevel,
+	logging::{LogLevel, LogRecord, Logger},
 	memory::MemoryInfo,
 	operator::{BoxedKernel, ComputeContext, Kernel, KernelContext, Operator, OperatorDomain, OperatorInput, OperatorOutput, ShapeInferenceContext},
 	session::Session,
@@ -92,18 +92,25 @@ impl Operator for CustomOpTwo {
 
 #[test]
 fn test_custom_ops() -> Result<()> {
+	struct TestLogger(Arc<(AtomicBool, AtomicBool)>);
+	impl Logger for TestLogger {
+		fn level(&self) -> LogLevel {
+			LogLevel::Verbose
+		}
+		fn log(&self, record: &LogRecord<'_>) {
+			match record.message {
+				"$sentinel1$" => self.0.0.store(true, Ordering::Release),
+				"$sentinel2$" => self.0.1.store(true, Ordering::Release),
+				_ => {}
+			}
+		}
+	}
+
 	let logged_values = Arc::new((AtomicBool::new(false), AtomicBool::new(false)));
 	let model = std::fs::read("tests/data/custom_op_test.onnx").expect("");
 	let session = Session::builder()?
 		.with_operators(OperatorDomain::new("test.customop")?.add(CustomOpOne)?.add(CustomOpTwo)?)?
-		.with_logger(Arc::new({
-			let logged_values = logged_values.clone();
-			move |_level: LogLevel, _category: &str, _id: &str, _code_location: &str, message: &str| match message {
-				"$sentinel1$" => logged_values.0.store(true, Ordering::Release),
-				"$sentinel2$" => logged_values.1.store(true, Ordering::Release),
-				_ => {}
-			}
-		}))?
+		.with_logger(TestLogger(Arc::clone(&logged_values)))?
 		.commit_from_memory(&model)?;
 
 	let allocator = session.allocator();

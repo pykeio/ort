@@ -7,7 +7,7 @@ use core::{
 
 use crate::{
 	AsPointer, ortsys,
-	util::{c_enum, with_cstr_ptr_array}
+	util::{c_enum, catch_unwind, with_cstr_ptr_array}
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -92,6 +92,16 @@ macro_rules! drop {
 pub(crate) use create;
 pub(crate) use drop;
 
+pub trait Logger: Send + Sync {
+	/// Returns the current [`LogLevel`] of this logger.
+	fn level(&self) -> LogLevel;
+
+	/// Logs a message to this logger with the given level and message.
+	///
+	/// For more convenient usage, see the [`log!`](crate::log) macro.
+	fn log(&self, record: &LogRecord<'_>);
+}
+
 pub(crate) fn default_log_level() -> ort_sys::OrtLoggingLevel {
 	#[cfg(feature = "std")]
 	match std::env::var("ORT_LOG").as_deref() {
@@ -106,40 +116,33 @@ pub(crate) fn default_log_level() -> ort_sys::OrtLoggingLevel {
 	ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_WARNING
 }
 
-/// Callback from C that will handle ONNX logging, forwarding ONNX's logs to the `tracing` crate.
 #[cfg(feature = "tracing")]
-pub(crate) extern "system" fn tracing_logger(
-	_params: *mut ffi::c_void,
-	severity: ort_sys::OrtLoggingLevel,
-	_: *const ffi::c_char,
-	id: *const ffi::c_char,
-	code_location: *const ffi::c_char,
-	message: *const ffi::c_char
-) {
-	assert!(!code_location.is_null());
-	assert!(!message.is_null());
-	assert!(!id.is_null());
+pub(crate) struct TracingLogger;
 
-	let code_location = unsafe { CStr::from_ptr(code_location) }.to_str().unwrap_or("<decode error>");
-	let message = unsafe { CStr::from_ptr(message) }.to_str().unwrap_or("<decode error>");
-	let id = unsafe { CStr::from_ptr(id) }.to_str().unwrap_or("<decode error>");
+#[cfg(feature = "tracing")]
+impl Logger for TracingLogger {
+	fn level(&self) -> LogLevel {
+		match tracing::level_filters::LevelFilter::current().into_level() {
+			Some(tracing::Level::INFO) => LogLevel::Info,
+			Some(tracing::Level::WARN) => LogLevel::Warning,
+			Some(tracing::Level::ERROR) => LogLevel::Error,
+			_ => LogLevel::Verbose
+		}
+	}
 
-	let span = tracing::span!(tracing::Level::TRACE, "ort", id = id, location = code_location);
-
-	match severity {
-		ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_VERBOSE => tracing::event!(parent: &span, tracing::Level::TRACE, "{message}"),
-		ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_INFO => tracing::event!(parent: &span, tracing::Level::INFO, "{message}"),
-		ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_WARNING => tracing::event!(parent: &span, tracing::Level::WARN, "{message}"),
-		ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_ERROR => tracing::event!(parent: &span, tracing::Level::ERROR, "{message}"),
-		ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_FATAL => tracing::event!(parent: &span, tracing::Level::ERROR, "(FATAL): {message}")
+	fn log(&self, record: &LogRecord<'_>) {
+		let span = tracing::span!(tracing::Level::TRACE, "ort", id = record.id, file = record.file, function = record.function);
+		match record.level {
+			LogLevel::Verbose => tracing::event!(parent: &span, tracing::Level::TRACE, "{}", record.message),
+			LogLevel::Info => tracing::event!(parent: &span, tracing::Level::INFO, "{}", record.message),
+			LogLevel::Warning => tracing::event!(parent: &span, tracing::Level::WARN, "{}", record.message),
+			LogLevel::Error => tracing::event!(parent: &span, tracing::Level::ERROR, "{}", record.message),
+			LogLevel::Fatal => tracing::event!(parent: &span, tracing::Level::ERROR, "(FATAL): {}", record.message)
+		}
 	}
 }
 
-/// `LoggerFunction` accepts the message's [`LogLevel`], its category, log ID, code location, and the message
-/// itself.
-pub type LoggerFunction = Arc<dyn Fn(LogLevel, &str, &str, &str, &str) + Send + Sync>;
-
-pub(crate) extern "system" fn custom_logger(
+pub(crate) unsafe extern "system" fn env_logger(
 	logger: *mut ffi::c_void,
 	severity: ort_sys::OrtLoggingLevel,
 	category: *const ffi::c_char,
@@ -151,58 +154,101 @@ pub(crate) extern "system" fn custom_logger(
 		return;
 	}
 
-	let category = unsafe { CStr::from_ptr(category) }.to_str().unwrap_or("<decode error>");
-	let code_location = unsafe { CStr::from_ptr(code_location) }.to_str().unwrap_or("<decode error>");
-	let message = unsafe { CStr::from_ptr(message) }.to_str().unwrap_or("<decode error>");
-	let id = unsafe { CStr::from_ptr(id) }.to_str().unwrap_or("<decode error>");
+	let (file, line, function) = if let Ok(location) = (unsafe { CStr::from_ptr(code_location) }).to_str() {
+		let mut splitter = location.split(' ');
+		let file_and_line = splitter.next().unwrap_or("?:0");
+		let function = splitter.next().unwrap_or("?");
+		let mut splitter = file_and_line.split(':');
+		(Some(splitter.next().unwrap_or("?")), splitter.next().and_then(|c| c.parse().ok()).unwrap_or(0), Some(function))
+	} else {
+		(None, 0, None)
+	};
 
-	let logger = logger.cast::<LoggerFunction>();
-	unsafe { (*logger)(LogLevel::from(severity), category, id, code_location, message) };
+	let _ = catch_unwind(|| {
+		let logger = logger.cast::<Arc<dyn Logger>>();
+		unsafe {
+			(*logger).log(&LogRecord {
+				level: severity.into(),
+				category: CStr::from_ptr(category).to_str().ok(),
+				id: CStr::from_ptr(id).to_str().ok(),
+				file,
+				line,
+				function,
+				message: CStr::from_ptr(message).to_str().unwrap_or("<decode error>")
+			})
+		}
+	});
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct LogRecord<'a> {
+	pub level: LogLevel,
+	pub category: Option<&'a str>,
+	pub id: Option<&'a str>,
+	pub file: Option<&'a str>,
+	pub line: u32,
+	pub function: Option<&'a str>,
+	pub message: &'a str
+}
+
+impl<'a> Default for LogRecord<'a> {
+	fn default() -> Self {
+		LogRecord {
+			level: LogLevel::Verbose,
+			category: None,
+			id: None,
+			file: None,
+			line: 0,
+			function: None,
+			message: ""
+		}
+	}
 }
 
 /// A reference to a session's logger, typically obtained in custom operator contexts.
 ///
 /// Messages can be logged to a [`Logger`] via the [`log!`](crate::log) macro.
 #[derive(Debug)]
-pub struct Logger<'a> {
+pub struct OperatorLogger<'a> {
 	ptr: NonNull<ort_sys::OrtLogger>,
 	_p: PhantomData<&'a ()>
 }
 
-impl<'a> Logger<'a> {
+unsafe impl Send for OperatorLogger<'_> {}
+unsafe impl Sync for OperatorLogger<'_> {}
+
+impl<'a> OperatorLogger<'a> {
 	pub(crate) unsafe fn from_raw(ptr: NonNull<ort_sys::OrtLogger>) -> Self {
 		Self { ptr, _p: PhantomData }
 	}
+}
 
-	/// Returns the current [`LogLevel`] of this logger.
-	pub fn level(&self) -> LogLevel {
+impl<'a> Logger for OperatorLogger<'a> {
+	fn level(&self) -> LogLevel {
 		let mut log_level = c_enum::Out::new(ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_VERBOSE);
 		ortsys![unsafe Logger_GetLoggingSeverityLevel(self.ptr(), log_level.as_mut_ptr()).expect("infallible")];
 		log_level.get().map_or(LogLevel::Verbose, LogLevel::from)
 	}
 
-	/// Logs a message to this logger with the given level and message.
-	///
-	/// For more convenient usage, see the [`log!`](crate::log) macro.
-	pub fn log(&self, level: LogLevel, message: &str, file_path: &str, line: u32, func_name: &str) {
-		let _ = with_cstr_ptr_array(&[message, func_name], &mut |arr| {
+	fn log(&self, record: &LogRecord<'_>) {
+		let _ = with_cstr_ptr_array(&[record.message, record.function.unwrap_or("?")], &mut |arr| {
 			let (message, func_name) = (arr[0], arr[1]);
 			#[cfg(target_family = "windows")]
 			{
-				let file_path = crate::util::str_to_os_char(file_path);
-				ortsys![unsafe Logger_LogMessage(self.ptr.as_ptr(), level.into(), message, file_path.as_ptr(), line as _, func_name)?];
+				let file_path = crate::util::str_to_os_char(record.file.unwrap_or("?"));
+				ortsys![unsafe Logger_LogMessage(self.ptr.as_ptr(), record.level.into(), message, file_path.as_ptr(), record.line as _, func_name)?];
 				Ok(())
 			}
 			#[cfg(not(target_family = "windows"))]
-			crate::util::with_cstr(file_path.as_bytes(), &|file_path| {
-				ortsys![unsafe Logger_LogMessage(self.ptr.as_ptr(), level.into(), message, file_path.as_ptr(), line as _, func_name)?];
+			crate::util::with_cstr(record.file.unwrap_or("?").as_bytes(), &|file_path| {
+				ortsys![unsafe Logger_LogMessage(self.ptr.as_ptr(), record.level.into(), message, file_path.as_ptr(), record.line as _, func_name)?];
 				Ok(())
 			})
 		});
 	}
 }
 
-impl<'a> AsPointer for Logger<'a> {
+impl<'a> AsPointer for OperatorLogger<'a> {
 	type Sys = ort_sys::OrtLogger;
 	fn ptr(&self) -> *const Self::Sys {
 		self.ptr.as_ptr()
@@ -233,22 +279,24 @@ impl<'a> AsPointer for Logger<'a> {
 #[macro_export]
 macro_rules! log {
 	($logger:expr, $level:ident @ $fmt:expr) => {{
-		($logger).log(
-			$crate::logging::LogLevel::$level,
-			&$crate::__private::alloc::format!($fmt),
-			$crate::__private::core::file!(),
-			$crate::__private::core::line!(),
-			$crate::__private::core::module_path!()
-		);
+		$crate::logging::Logger::log(&$logger, &$crate::logging::LogRecord {
+			level: $crate::logging::LogLevel::$level,
+			file: Some($crate::__private::core::file!()),
+			line: $crate::__private::core::line!(),
+			function: Some($crate::__private::core::module_path!()),
+			message: &$crate::__private::alloc::format!($fmt),
+			..$crate::__private::core::default::Default::default()
+		});
 	}};
 	($logger:expr, $level:ident @ $fmt:expr, $($arg:tt),+) => {{
-		($logger).log(
-			$crate::logging::LogLevel::$level,
-			&$crate::__private::alloc::format!($fmt, $($arg),+),
-			$crate::__private::core::file!(),
-			$crate::__private::core::line!(),
-			$crate::__private::core::module_path!()
-		);
+		$crate::logging::Logger::log(&$logger, &$crate::logging::LogRecord {
+			level: $crate::logging::LogLevel::$level,
+			file: Some($crate::__private::core::file!()),
+			line: $crate::__private::core::line!(),
+			function: Some($crate::__private::core::module_path!()),
+			message: &$crate::__private::alloc::format!($fmt, $($arg),+),
+			..$crate::__private::core::default::Default::default()
+		})
 	}};
 }
 

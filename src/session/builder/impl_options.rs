@@ -17,7 +17,7 @@ use crate::{
 	device::Device,
 	environment::{self, ThreadManager},
 	ep::{ExecutionProviderDispatch, apply_execution_providers},
-	logging::{LogLevel, LoggerFunction},
+	logging::{LogLevel, Logger},
 	memory::MemoryInfo,
 	operator::OperatorDomain,
 	ortsys,
@@ -255,19 +255,26 @@ impl SessionBuilder {
 	/// # fn main() -> ort::Result<()> {
 	/// use std::sync::Arc;
 	///
-	/// let session = Session::builder()?
-	/// 	.with_logger(Arc::new(
-	/// 		|level: ort::logging::LogLevel, category: &str, id: &str, code_location: &str, message: &str| {
-	/// 			// ...
-	/// 		}
-	/// 	))?
-	/// 	.commit_from_file("tests/data/upsample.onnx")?;
+	/// use ort::logging::{LogLevel, LogRecord, Logger};
+	///
+	/// struct MyLogger;
+	///
+	/// impl Logger for MyLogger {
+	/// 	fn level(&self) -> LogLevel {
+	/// 		LogLevel::Verbose
+	/// 	}
+	/// 	fn log(&self, record: &LogRecord<'_>) {
+	/// 		println!("{}", record.message);
+	/// 	}
+	/// }
+	///
+	/// let session = Session::builder()?.with_logger(MyLogger)?.commit_from_file("tests/data/upsample.onnx")?;
 	/// # 	Ok(())
 	/// # }
 	/// ```
-	pub fn with_logger(&mut self, logger: LoggerFunction) -> Result<&mut Self> {
-		let logger = Arc::new(logger);
-		ortsys![unsafe SetUserLoggingFunction(self.ptr_mut(), crate::logging::custom_logger, Arc::as_ptr(&logger) as *mut c_void)?];
+	pub fn with_logger<L: Logger + 'static>(&mut self, logger: L) -> Result<&mut Self> {
+		let logger = Arc::new(Arc::new(logger) as Arc<dyn Logger>);
+		ortsys![unsafe SetUserLoggingFunction(self.ptr_mut(), crate::logging::env_logger, Arc::as_ptr(&logger) as *mut c_void)?];
 		self.logger = Some(logger);
 		Ok(self)
 	}

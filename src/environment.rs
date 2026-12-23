@@ -65,7 +65,7 @@ use crate::{
 	AsPointer, Error, ErrorCode,
 	ep::ExecutionProviderDispatch,
 	error::Result,
-	logging::{LogLevel, LoggerFunction},
+	logging::{LogLevel, Logger, default_log_level, env_logger},
 	ortsys,
 	util::{Mutex, OnceLock, STACK_EXECUTION_PROVIDERS, catch_unwind, run_on_drop, with_cstr}
 };
@@ -83,7 +83,7 @@ pub struct Environment {
 	has_global_threadpool: bool,
 	devices_lock: Mutex<()>,
 	_thread_manager: Option<Arc<dyn Any>>,
-	_logger: Option<Box<LoggerFunction>>
+	_logger: Option<Box<Arc<dyn Logger>>>
 }
 
 unsafe impl Send for Environment {}
@@ -451,7 +451,7 @@ pub struct EnvironmentBuilder {
 	telemetry: bool,
 	execution_providers: SmallVec<[ExecutionProviderDispatch; STACK_EXECUTION_PROVIDERS]>,
 	global_thread_pool_options: Option<GlobalThreadPoolOptions>,
-	logger: Option<LoggerFunction>
+	logger: Option<Arc<dyn Logger>>
 }
 
 impl EnvironmentBuilder {
@@ -461,6 +461,9 @@ impl EnvironmentBuilder {
 			telemetry: true,
 			execution_providers: SmallVec::new(),
 			global_thread_pool_options: None,
+			#[cfg(feature = "tracing")]
+			logger: Some(Arc::new(crate::logging::TracingLogger)),
+			#[cfg(not(feature = "tracing"))]
 			logger: None
 		}
 	}
@@ -528,18 +531,25 @@ impl EnvironmentBuilder {
 	/// # fn main() -> ort::Result<()> {
 	/// use std::sync::Arc;
 	///
-	/// let _ = ort::init()
-	/// 	.with_logger(Arc::new(
-	/// 		|level: ort::logging::LogLevel, category: &str, id: &str, code_location: &str, message: &str| {
-	/// 			// ...
-	/// 		}
-	/// 	))
-	/// 	.commit();
+	/// use ort::logging::{LogLevel, LogRecord, Logger};
+	///
+	/// struct MyLogger;
+	///
+	/// impl Logger for MyLogger {
+	/// 	fn level(&self) -> LogLevel {
+	/// 		LogLevel::Verbose
+	/// 	}
+	/// 	fn log(&self, record: &LogRecord<'_>) {
+	/// 		println!("{}", record.message);
+	/// 	}
+	/// }
+	///
+	/// let _ = ort::init().with_logger(MyLogger).commit();
 	/// # 	Ok(())
 	/// # }
 	/// ```
-	pub fn with_logger(mut self, logger: LoggerFunction) -> Self {
-		self.logger = Some(logger);
+	pub fn with_logger<L: Logger + 'static>(mut self, logger: L) -> Self {
+		self.logger = Some(Arc::new(logger) as _);
 		self
 	}
 
@@ -550,35 +560,18 @@ impl EnvironmentBuilder {
 			return Err(Error::new("only one environment is allowed per process"));
 		}
 
-		// The logger is passed to ONNX Runtime by pointer, so it needs a stable address that lives as long as the
-		// environment.
-		let logger_fn = self.logger.clone().map(Box::new);
-		let logger = logger_fn
-			.as_deref()
-			.map(|c| (crate::logging::custom_logger as ort_sys::OrtLoggingFunction, c as *const LoggerFunction as *mut c_void));
-		#[cfg(feature = "tracing")]
-		let (logger, level) = (
-			logger.or(Some((crate::logging::tracing_logger, ptr::null_mut()))),
-			match tracing::level_filters::LevelFilter::current().into_level() {
-				Some(tracing::Level::INFO) => ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_INFO,
-				Some(tracing::Level::WARN) => ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_WARNING,
-				Some(tracing::Level::ERROR) => ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_ERROR,
-				_ => ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_VERBOSE
-			}
-		);
-		#[cfg(not(feature = "tracing"))]
-		let level = ort_sys::OrtLoggingLevel::ORT_LOGGING_LEVEL_VERBOSE;
+		let logger = self.logger.clone().map(Box::new);
 
 		let env_ptr = with_cstr(self.name.as_bytes(), &|name| {
 			let mut env_ptr: *mut ort_sys::OrtEnv = ptr::null_mut();
 			#[allow(clippy::collapsible_else_if)]
 			if let Some(thread_pool_options) = self.global_thread_pool_options.as_ref() {
-				if let Some((log_fn, log_ptr)) = logger {
+				if let Some(logger) = &logger {
 					ortsys![
 						unsafe CreateEnvWithCustomLoggerAndGlobalThreadPools(
-							log_fn,
-							log_ptr,
-							level,
+							env_logger,
+							&**logger as *const Arc<dyn Logger> as *mut c_void,
+							logger.level().into(),
 							name.as_ptr(),
 							thread_pool_options.ptr(),
 							&mut env_ptr
@@ -589,7 +582,7 @@ impl EnvironmentBuilder {
 				} else {
 					ortsys![
 						unsafe CreateEnvWithGlobalThreadPools(
-							crate::logging::default_log_level(),
+							default_log_level(),
 							name.as_ptr(),
 							thread_pool_options.ptr(),
 							&mut env_ptr
@@ -599,12 +592,12 @@ impl EnvironmentBuilder {
 					Ok(env_ptr)
 				}
 			} else {
-				if let Some((log_fn, log_ptr)) = logger {
+				if let Some(logger) = &logger {
 					ortsys![
 						unsafe CreateEnvWithCustomLogger(
-							log_fn,
-							log_ptr,
-							level,
+							env_logger,
+							&**logger as *const Arc<dyn Logger> as *mut c_void,
+							logger.level().into(),
 							name.as_ptr(),
 							&mut env_ptr
 						)?;
@@ -614,7 +607,7 @@ impl EnvironmentBuilder {
 				} else {
 					ortsys![
 						unsafe CreateEnv(
-							crate::logging::default_log_level(),
+							default_log_level(),
 							name.as_ptr(),
 							&mut env_ptr
 						)?;
@@ -645,7 +638,7 @@ impl EnvironmentBuilder {
 				.global_thread_pool_options
 				.as_ref()
 				.and_then(|options| options.thread_manager.clone()),
-			_logger: logger_fn
+			_logger: logger
 		}))
 	}
 

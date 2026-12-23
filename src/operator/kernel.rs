@@ -22,7 +22,7 @@ use crate::{
 	AsPointer,
 	ep::ExecutionProviderResource,
 	error::{Error, Result},
-	logging::Logger,
+	logging::{Logger, OperatorLogger},
 	memory::{Allocator, MemoryInfo, MemoryType},
 	ortsys,
 	util::{catch_unwind, with_cstr},
@@ -131,10 +131,10 @@ impl KernelContext {
 		Ok(unsafe { Allocator::from_raw(ptr, false) })
 	}
 
-	pub fn logger(&self) -> Result<Logger<'_>> {
+	pub fn logger(&self) -> Result<OperatorLogger<'_>> {
 		let mut logger: *const ort_sys::OrtLogger = ptr::null_mut();
 		ortsys![unsafe KernelInfo_GetLogger(self.ptr.as_ptr(), &mut logger)?; nonNull(logger)];
-		Ok(unsafe { Logger::from_raw(logger) })
+		Ok(unsafe { OperatorLogger::from_raw(logger) })
 	}
 }
 
@@ -344,10 +344,10 @@ impl ComputeContext {
 		Ok(())
 	}
 
-	pub fn logger(&self) -> Result<Logger<'_>> {
+	pub fn logger(&self) -> Result<OperatorLogger<'_>> {
 		let mut logger: *const ort_sys::OrtLogger = ptr::null_mut();
 		ortsys![unsafe KernelContext_GetLogger(self.ptr.as_ptr(), &mut logger)?; nonNull(logger)];
-		Ok(unsafe { Logger::from_raw(logger) })
+		Ok(unsafe { OperatorLogger::from_raw(logger) })
 	}
 
 	// TODO: STATUS_ACCESS_VIOLATION inside `KernelContext_GetScratchBuffer`. gonna assume this one is just an internal

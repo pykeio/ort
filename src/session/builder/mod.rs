@@ -10,8 +10,7 @@ use core::{
 use smallvec::SmallVec;
 
 use crate::{
-	AsPointer, environment::Environment, error::Result, logging::LoggerFunction, memory::MemoryInfo, operator::OperatorDomain, ortsys, util::with_cstr,
-	value::DynValue
+	AsPointer, environment::Environment, error::Result, logging::Logger, memory::MemoryInfo, operator::OperatorDomain, ortsys, util::with_cstr, value::DynValue
 };
 
 mod editable;
@@ -49,7 +48,7 @@ pub struct SessionBuilder {
 	prepacked_weights: Option<PrepackedWeights>,
 	thread_manager: Option<Arc<dyn Any + Send + Sync>>,
 	model_extras: Vec<Arc<dyn Any + Send + Sync>>,
-	logger: Option<Arc<LoggerFunction>>,
+	logger: Option<Arc<Arc<dyn Logger>>>,
 	no_global_thread_pool: bool,
 	no_env_eps: bool,
 	pub(crate) exclusive_runs: bool,
@@ -242,18 +241,27 @@ mod tests {
 	use core::sync::atomic::{AtomicBool, Ordering};
 
 	use super::SessionBuilder;
-	use crate::{AsPointer, ortsys};
+	use crate::{
+		AsPointer,
+		logging::{LogLevel, LogRecord, Logger},
+		ortsys
+	};
 
 	#[test]
 	fn test_session_builder_clone() -> crate::Result<()> {
+		struct TestLogger(Arc<AtomicBool>);
+		impl Logger for TestLogger {
+			fn level(&self) -> LogLevel {
+				LogLevel::Verbose
+			}
+			fn log(&self, _: &LogRecord<'_>) {
+				self.0.store(true, Ordering::Release);
+			}
+		}
+
 		let was_called = Arc::new(AtomicBool::new(false));
 		let mut builder = SessionBuilder::new()?;
-		builder.with_logger(Arc::new({
-			let was_called = Arc::clone(&was_called);
-			move |_level: crate::logging::LogLevel, _category: &str, _id: &str, _code_location: &str, _message: &str| {
-				was_called.store(true, Ordering::Release);
-			}
-		}))?;
+		builder.with_logger(TestLogger(Arc::clone(&was_called)))?;
 		let mut builder2 = builder.clone();
 		drop(builder);
 		let _session = builder2.commit_from_file("tests/data/upsample.onnx")?;

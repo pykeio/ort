@@ -1,6 +1,9 @@
 use std::sync::{Arc, Mutex};
 
-use ort::{logging::LogLevel, session::Session};
+use ort::{
+	logging::{LogLevel, LogRecord, Logger},
+	session::Session
+};
 
 type Seen = Arc<Mutex<Vec<(String, String)>>>;
 
@@ -12,16 +15,21 @@ fn clobber_stack() {
 
 #[test]
 fn environment_custom_logger() -> ort::Result<()> {
+	struct TestLogger(Seen);
+	impl Logger for TestLogger {
+		fn level(&self) -> LogLevel {
+			LogLevel::Verbose
+		}
+		fn log(&self, record: &LogRecord<'_>) {
+			self.0
+				.lock()
+				.unwrap()
+				.push((record.category.unwrap_or("!").to_string(), record.file.unwrap_or("!").to_string()));
+		}
+	}
+
 	let seen = Seen::default();
-	let _ = ort::init()
-		.with_name("logger-test")
-		.with_logger(Arc::new({
-			let seen = Arc::clone(&seen);
-			move |_level: LogLevel, category: &str, _id: &str, code_location: &str, _message: &str| {
-				seen.lock().unwrap().push((category.to_string(), code_location.to_string()));
-			}
-		}))
-		.commit();
+	let _ = ort::init().with_name("logger-test").with_logger(TestLogger(Arc::clone(&seen))).commit();
 
 	clobber_stack();
 	let logged_during_build = seen.lock().unwrap().len();

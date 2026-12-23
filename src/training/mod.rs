@@ -12,7 +12,6 @@ use crate::{
 	AsPointer, Error, Result,
 	memory::Allocator,
 	ortsys,
-	session::{NoSelectedOutputs, RunOptions},
 	util::{c_enum, with_cstr},
 	value::{DynTensor, Value, ValueType, ValueTypeMarker, r#type::extract_data_type_from_tensor_info}
 };

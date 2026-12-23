@@ -38,11 +38,11 @@ impl TrainerState {
 pub struct TrainerControl<'t> {
 	pub(crate) halt: bool,
 	pub(crate) lr: Option<f32>,
-	trainer: &'t Trainer
+	trainer: &'t mut Trainer
 }
 
 impl<'t> TrainerControl<'t> {
-	pub(crate) fn new(trainer: &'t Trainer) -> Self {
+	pub(crate) fn new(trainer: &'t mut Trainer) -> Self {
 		Self { halt: false, trainer, lr: None }
 	}
 
@@ -63,7 +63,7 @@ impl<'t> TrainerControl<'t> {
 		self.trainer.export(out_path, output_names)
 	}
 
-	pub fn optimizer(&self) -> Optimizer<'_> {
+	pub fn optimizer(&mut self) -> Optimizer<'_> {
 		self.trainer.optimizer()
 	}
 

@@ -108,7 +108,7 @@ impl Trainer {
 		self.handle_end(&mut args.callbacks, &state)
 	}
 
-	fn handle_end(&self, cbs: &mut Vec<Box<dyn TrainerCallbacks>>, state: &TrainerState) -> Result<()> {
+	fn handle_end(&mut self, cbs: &mut Vec<Box<dyn TrainerCallbacks>>, state: &TrainerState) -> Result<()> {
 		for cb in cbs {
 			let mut control = TrainerControl::new(self);
 			cb.end(state, &mut control)?;

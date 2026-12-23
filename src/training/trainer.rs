@@ -270,7 +270,7 @@ impl Trainer {
 		Ok(())
 	}
 
-	pub fn optimizer(&self) -> Optimizer<'_> {
+	pub fn optimizer(&mut self) -> Optimizer<'_> {
 		Optimizer::new(self.inner.ptr)
 	}
 

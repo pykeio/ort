@@ -13,7 +13,7 @@ use crate::{
 	memory::AllocatorHandle,
 	operator::Attribute,
 	ortsys,
-	util::{MiniMap, run_on_drop, with_cstr, with_cstr_ptr_array},
+	util::{run_on_drop, with_cstr, with_cstr_ptr_array},
 	value::{Outlet, TensorValueTypeMarker, Value, ValueFlags}
 };
 

@@ -212,7 +212,8 @@ pub enum ErrorCode {
 	ModelLoadCanceled,
 	CompilationRequired,
 	NotFound,
-	DeviceReset
+	DeviceReset,
+	Raw(i32)
 }
 
 impl From<ort_sys::OrtErrorCode> for ErrorCode {
@@ -234,8 +235,7 @@ impl From<ort_sys::OrtErrorCode> for ErrorCode {
 			ort_sys::OrtErrorCode::ORT_MODEL_REQUIRES_COMPILATION => Self::CompilationRequired,
 			ort_sys::OrtErrorCode::ORT_NOT_FOUND => Self::NotFound,
 			ort_sys::OrtErrorCode::ORT_DEVICE_RESET => Self::DeviceReset,
-			#[allow(unreachable_patterns)]
-			_ => Self::GenericFailure
+			value => Self::Raw(value.0)
 		}
 	}
 }
@@ -258,7 +258,8 @@ impl From<ErrorCode> for ort_sys::OrtErrorCode {
 			ErrorCode::ModelLoadCanceled => ort_sys::OrtErrorCode::ORT_MODEL_LOAD_CANCELED,
 			ErrorCode::CompilationRequired => ort_sys::OrtErrorCode::ORT_MODEL_REQUIRES_COMPILATION,
 			ErrorCode::NotFound => ort_sys::OrtErrorCode::ORT_NOT_FOUND,
-			ErrorCode::DeviceReset => ort_sys::OrtErrorCode::ORT_DEVICE_RESET
+			ErrorCode::DeviceReset => ort_sys::OrtErrorCode::ORT_DEVICE_RESET,
+			ErrorCode::Raw(value) => ort_sys::OrtErrorCode(value)
 		}
 	}
 }

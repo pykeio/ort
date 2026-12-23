@@ -101,25 +101,26 @@ pub enum OrtLoggingLevel {
 	#[doc = "< Fatal error messages (most severe)."]
 	ORT_LOGGING_LEVEL_FATAL = 4
 }
-#[repr(i32)]
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
-pub enum OrtErrorCode {
-	ORT_OK = 0,
-	ORT_FAIL = 1,
-	ORT_INVALID_ARGUMENT = 2,
-	ORT_NO_SUCHFILE = 3,
-	ORT_NO_MODEL = 4,
-	ORT_ENGINE_ERROR = 5,
-	ORT_RUNTIME_EXCEPTION = 6,
-	ORT_INVALID_PROTOBUF = 7,
-	ORT_MODEL_LOADED = 8,
-	ORT_NOT_IMPLEMENTED = 9,
-	ORT_INVALID_GRAPH = 10,
-	ORT_EP_FAIL = 11,
-	ORT_MODEL_LOAD_CANCELED = 12,
-	ORT_MODEL_REQUIRES_COMPILATION = 13,
-	ORT_NOT_FOUND = 14,
-	ORT_DEVICE_RESET = 15
+#[repr(transparent)]
+pub struct OrtErrorCode(pub i32);
+impl OrtErrorCode {
+	pub const ORT_OK: Self = Self(0);
+	pub const ORT_FAIL: Self = Self(1);
+	pub const ORT_INVALID_ARGUMENT: Self = Self(2);
+	pub const ORT_NO_SUCHFILE: Self = Self(3);
+	pub const ORT_NO_MODEL: Self = Self(4);
+	pub const ORT_ENGINE_ERROR: Self = Self(5);
+	pub const ORT_RUNTIME_EXCEPTION: Self = Self(6);
+	pub const ORT_INVALID_PROTOBUF: Self = Self(7);
+	pub const ORT_MODEL_LOADED: Self = Self(8);
+	pub const ORT_NOT_IMPLEMENTED: Self = Self(9);
+	pub const ORT_INVALID_GRAPH: Self = Self(10);
+	pub const ORT_EP_FAIL: Self = Self(11);
+	pub const ORT_MODEL_LOAD_CANCELED: Self = Self(12);
+	pub const ORT_MODEL_REQUIRES_COMPILATION: Self = Self(13);
+	pub const ORT_NOT_FOUND: Self = Self(14);
+	pub const ORT_DEVICE_RESET: Self = Self(15);
 }
 #[repr(i32)]
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]

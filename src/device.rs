@@ -13,6 +13,7 @@ use crate::{
 #[cfg(feature = "api-24")]
 use crate::{ep::ExecutionProvider, memory::Allocator, util::with_cstr};
 
+#[derive(Debug, Clone, Copy)]
 pub struct Device<'e> {
 	ptr: NonNull<ort_sys::OrtEpDevice>,
 	_p: PhantomData<&'e ()>
@@ -102,6 +103,7 @@ impl AsPointer for Device<'_> {
 	private_impl!();
 }
 
+#[derive(Debug, Clone, Copy)]
 pub struct HardwareDevice<'e> {
 	ptr: NonNull<ort_sys::OrtHardwareDevice>,
 	_p: PhantomData<&'e ()>

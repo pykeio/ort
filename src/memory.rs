@@ -272,7 +272,8 @@ impl<'s> AllocationDevice<'s> {
 	pub const OPENVINO_CPU: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"OpenVINO_CPU"));
 	pub const OPENVINO_GPU: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"OpenVINO_GPU"));
 	pub const QNN_HTP_SHARED: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"QnnHtpShared"));
-	pub const WEBGPU_BUFFER: AllocationDevice<'static> = AllocationDevice(Cow::Borrowed(c"WebGPU_Buffer"));
+	pub const WEBGPU_BUFFER: AllocationDevice<'static> =
+		AllocationDevice(Cow::Borrowed(if cfg!(feature = "api-25") { c"WebGPU_Buf" } else { c"WebGPU_Buffer" }));
 
 	pub fn new(name: &str) -> Self {
 		AllocationDevice(Cow::Owned(CString::from_str(name).expect("invalid device name")))

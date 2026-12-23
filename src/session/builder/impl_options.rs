@@ -241,7 +241,7 @@ impl SessionBuilder {
 		ortsys![@ort: unsafe SessionOptionsSetCustomThreadCreationOptions(ptr, (&*manager as *const T) as *mut c_void) as Result]
 			.and_then(|()| ortsys![@ort: unsafe SessionOptionsSetCustomCreateThreadFn(ptr, Some(environment::thread_create::<T>)) as Result])
 			.and_then(|()| ortsys![@ort: unsafe SessionOptionsSetCustomJoinThreadFn(ptr, Some(environment::thread_join::<T>)) as Result])?;
-		self.thread_manager = Some(manager as Arc<dyn Any>);
+		self.thread_manager = Some(manager as _);
 		Ok(self)
 	}
 

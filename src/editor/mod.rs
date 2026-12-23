@@ -1,7 +1,8 @@
-use alloc::{ffi::CString, sync::Arc};
+use alloc::{ffi::CString, sync::Arc, vec::Vec};
 use core::{
+	any::Any,
 	ffi::c_char,
-	mem::{ManuallyDrop, forget},
+	mem::{self, ManuallyDrop, forget},
 	ptr::{self, NonNull}
 };
 
@@ -153,7 +154,7 @@ impl Drop for Node {
 #[derive(Debug)]
 pub struct Graph {
 	ptr: NonNull<ort_sys::OrtGraph>,
-	_initializer_allocators: MiniMap<usize, Arc<AllocatorHandle>, 0>
+	_extras: Vec<Arc<dyn Any + Send + Sync>>
 }
 
 impl Graph {
@@ -161,10 +162,7 @@ impl Graph {
 		let mut out = ptr::null_mut();
 		ortsys![@editor: unsafe CreateGraph(&mut out)?; nonNull(out)];
 		crate::logging::create!(Graph, out);
-		Ok(Self {
-			ptr: out,
-			_initializer_allocators: MiniMap::new()
-		})
+		Ok(Self { ptr: out, _extras: Vec::new() })
 	}
 
 	pub fn set_inputs(&mut self, inputs: impl IntoIterator<Item = Outlet>) -> Result<()> {
@@ -214,12 +212,6 @@ impl Graph {
 		let Some(value_inner) = Arc::get_mut(&mut initializer.inner) else {
 			return Err(Error::new("Initializers must be unique"))?;
 		};
-		if value_inner.is_backed() {
-			// `AddInitializerToGraph` wants to take ownership of the value, so the memory needs to be managed by ONNX
-			// Runtime. The documentation technically recommends using non-managed memory when `as_external
-			// = true`, but it doesn't seem like that matters.
-			return Err(Error::new("Initializers must be created via `Tensor::new`, not created from an array (try passing a `.clone()` of the value)"));
-		}
 
 		with_cstr(name.as_ref().as_bytes(), &|name| {
 			ortsys![@editor: unsafe AddInitializerToGraph(self.ptr.as_ptr(), name.as_ptr(), value_inner.ptr.as_ptr(), as_external)?];
@@ -229,19 +221,23 @@ impl Graph {
 		if let Some(allocator) = value_inner._allocator_handle.clone()
 			&& let Ok(allocator) = Arc::downcast::<AllocatorHandle>(allocator)
 		{
-			self._initializer_allocators
-				.insert(allocator._drop_ptr.map_or(0, |p| p.as_ptr() as usize), allocator);
+			self._extras.push(allocator as _);
 		}
 
 		// Allow the `ValueInner` to be dropped so the `Arc` strong count is decremented, but don't allow it to actually
 		// *release* the underlying value, since it's now owned by ONNX Runtime.
 		value_inner.flags = ValueFlags::default();
 
+		if value_inner.is_backed() {
+			self._extras.push(Arc::clone(&initializer.inner) as _);
+		}
+
 		Ok(())
 	}
 
-	pub(crate) fn consume(self) -> *mut ort_sys::OrtGraph {
-		ManuallyDrop::new(self).ptr.as_ptr()
+	pub(crate) fn consume(self) -> (*mut ort_sys::OrtGraph, Vec<Arc<dyn Any + Send + Sync>>) {
+		let mut this = ManuallyDrop::new(self);
+		(this.ptr.as_ptr(), mem::take(&mut this._extras))
 	}
 }
 
@@ -281,7 +277,8 @@ impl Opset {
 #[derive(Debug)]
 pub struct Model {
 	ptr: NonNull<ort_sys::OrtModel>,
-	has_graph: bool
+	has_graph: bool,
+	pub(crate) _extras: Vec<Arc<dyn Any + Send + Sync>>
 }
 
 impl Model {
@@ -293,13 +290,18 @@ impl Model {
 		let mut ptr = ptr::null_mut();
 		ortsys![@editor: unsafe CreateModel(domain_names.as_ptr(), opset_versions.as_ptr(), opsets.len(), &mut ptr)?; nonNull(ptr)];
 		crate::logging::create!(Model, ptr);
-		Ok(Self { ptr, has_graph: false })
+		Ok(Self {
+			ptr,
+			has_graph: false,
+			_extras: Vec::new()
+		})
 	}
 
 	pub fn set_graph(&mut self, graph: Graph) -> Result<()> {
-		let graph = graph.consume();
+		let (graph, extras) = graph.consume();
 		ortsys![@editor: unsafe AddGraphToModel(self.ptr.as_ptr(), graph)?]; // infallible (errors on null pointer)
 		self.has_graph = true;
+		self._extras.extend(extras);
 		Ok(())
 	}
 

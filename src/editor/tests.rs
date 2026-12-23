@@ -208,7 +208,7 @@ fn test_bad_initializers() -> Result<()> {
 	let mut graph = Graph::new()?;
 	let backed = Tensor::<f32>::from_array(([1_usize], vec![1.0]))?;
 	assert!(graph.add_initializer("backed", backed.clone(), false).is_ok());
-	assert!(graph.add_initializer("backed2", backed, false).is_err());
+	assert!(graph.add_initializer("backed2", backed, false).is_ok());
 	assert!(
 		graph
 			.add_initializer("bad\0name", Tensor::<f32>::new(&Allocator::default(), [1_usize])?, false)

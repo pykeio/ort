@@ -257,11 +257,11 @@ impl Drop for Graph {
 #[derive(Debug, Clone)]
 pub struct Opset {
 	domain_name: CString,
-	version: u32
+	version: i32
 }
 
 impl Opset {
-	pub fn new(domain_name: impl AsRef<str>, version: u32) -> Result<Self> {
+	pub fn new(domain_name: impl AsRef<str>, version: i32) -> Result<Self> {
 		let mut domain_name = domain_name.as_ref();
 		if domain_name == "ai.onnx" {
 			domain_name = ONNX_DOMAIN;

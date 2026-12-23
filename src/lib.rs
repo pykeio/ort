@@ -77,37 +77,84 @@ pub const MINOR_VERSION: u32 = ort_sys::ORT_API_VERSION;
 #[cfg(all(feature = "load-dynamic", not(all(target_family = "wasm", target_os = "unknown"))))]
 pub(crate) mod load_dynamic {
 	use core::{ffi::CStr, fmt};
-	use std::path::PathBuf;
+	use std::path::{Path, PathBuf};
 
 	use crate::{MINOR_VERSION, util::OnceLock};
 
-	#[derive(Debug)]
-	pub enum LoadError {
+	#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+	#[non_exhaustive]
+	pub enum LoadErrorKind {
 		AlreadyInit,
-		Dlopen { error: libloading::Error, path: PathBuf },
-		MissingApi { path: PathBuf },
+		Dlopen,
+		MissingApi,
 		InvalidVersionString,
-		BadVersion { version_str: String, path: PathBuf }
+		UnsupportedVersion
+	}
+
+	#[derive(Debug)]
+	pub struct LoadError {
+		kind: LoadErrorKind,
+		path: Option<PathBuf>,
+		version: Option<Box<str>>,
+		source: Option<libloading::Error>
+	}
+
+	impl LoadError {
+		pub(crate) fn new(kind: LoadErrorKind, path: Option<PathBuf>) -> Self {
+			Self {
+				kind,
+				path,
+				version: None,
+				source: None
+			}
+		}
+		pub(crate) fn with_version(mut self, version: Box<str>) -> Self {
+			self.version = Some(version);
+			self
+		}
+		pub(crate) fn with_source(mut self, source: libloading::Error) -> Self {
+			self.source = Some(source);
+			self
+		}
+
+		pub fn kind(&self) -> LoadErrorKind {
+			self.kind
+		}
+
+		pub fn path(&self) -> Option<&Path> {
+			self.path.as_deref()
+		}
 	}
 
 	impl fmt::Display for LoadError {
 		fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-			match self {
-				Self::AlreadyInit => f.write_str("an API has already been initialized; `init_from` won't take effect"),
-				Self::Dlopen { error, path } => f.write_fmt(format_args!("failed to load from `{}`: {error}", path.display())),
-				Self::MissingApi { path } => f.write_fmt(format_args!("{} does not export `OrtGetApiBase`", path.display())),
-				Self::InvalidVersionString => f.write_str("`OrtGetApiBase.GetVersionString` returned a malformed string"),
-				Self::BadVersion { version_str, path } => f.write_fmt(format_args!(
-					"ort {} is not compatible with the ONNX Runtime binary found at `{}`; expected version >= '1.{}.x', but got '{version_str}'",
+			match self.kind {
+				LoadErrorKind::AlreadyInit => f.write_str("an API has already been initialized; `init_from` won't take effect"),
+				LoadErrorKind::Dlopen => f.write_fmt(format_args!(
+					"failed to load from `{}`: {}",
+					self.path.as_ref().expect("path required").display(),
+					self.source.as_ref().expect("source required")
+				)),
+				LoadErrorKind::MissingApi => {
+					f.write_fmt(format_args!("{} does not export `OrtGetApiBase`", self.path.as_ref().expect("path required").display()))
+				}
+				LoadErrorKind::InvalidVersionString => f.write_str("`OrtGetApiBase.GetVersionString` returned a malformed string"),
+				LoadErrorKind::UnsupportedVersion => f.write_fmt(format_args!(
+					"ort {} is not compatible with the ONNX Runtime binary found at `{}`; expected version >= '1.{}.x', but got '{}'",
 					env!("CARGO_PKG_VERSION"),
-					path.display(),
-					super::MINOR_VERSION
+					self.path.as_ref().expect("path required").display(),
+					super::MINOR_VERSION,
+					self.version.as_ref().expect("version required")
 				))
 			}
 		}
 	}
 
-	impl core::error::Error for LoadError {}
+	impl core::error::Error for LoadError {
+		fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+			self.source.as_ref().map(|c| c as _)
+		}
+	}
 
 	pub(crate) static G_ORT_LIB: OnceLock<libloading::Library> = OnceLock::new();
 
@@ -124,23 +171,20 @@ pub(crate) mod load_dynamic {
 		};
 		match unsafe { libloading::Library::new(&absolute_path) } {
 			Ok(lib) => Ok((lib, absolute_path)),
-			Err(e) => Err(LoadError::Dlopen {
-				error: e,
-				path: absolute_path.clone()
-			})
+			Err(e) => Err(LoadError::new(LoadErrorKind::Dlopen, Some(absolute_path)).with_source(e))
 		}
 	}
 
 	pub(crate) fn version_string(lib: &libloading::Library, path: &std::path::Path) -> Result<&'static str, LoadError> {
 		let base_getter: libloading::Symbol<unsafe extern "system" fn() -> *const ort_sys::OrtApiBase> =
-			unsafe { lib.get(b"OrtGetApiBase") }.map_err(|_| LoadError::MissingApi { path: path.to_path_buf() })?;
+			unsafe { lib.get(b"OrtGetApiBase") }.map_err(|_| LoadError::new(LoadErrorKind::MissingApi, Some(path.to_path_buf())))?;
 		let base: *const ort_sys::OrtApiBase = unsafe { base_getter() };
 		assert!(!base.is_null());
 
 		let version_string = unsafe { ((*base).GetVersionString)() };
 		unsafe { CStr::from_ptr(version_string) }
 			.to_str()
-			.map_err(|_| LoadError::InvalidVersionString)
+			.map_err(|_| LoadError::new(LoadErrorKind::InvalidVersionString, Some(path.to_path_buf())))
 	}
 
 	pub(crate) fn init(path: &std::path::Path) -> Result<bool, LoadError> {
@@ -153,10 +197,7 @@ pub(crate) mod load_dynamic {
 			let lib_minor_version = version_string.split('.').nth(1).map_or(0, |x| x.parse::<u32>().unwrap_or(0));
 			match lib_minor_version.cmp(&MINOR_VERSION) {
 				Ordering::Less => {
-					return Err(LoadError::BadVersion {
-						version_str: version_string.to_string(),
-						path: absolute_path
-					});
+					return Err(LoadError::new(LoadErrorKind::UnsupportedVersion, Some(absolute_path)).with_version(version_string.into()));
 				}
 				Ordering::Greater => crate::info!(
 					"ort {} was designed for ONNX Runtime '1.{MINOR_VERSION}.x' and may have compatibility issues with the ONNX Runtime binary found at `{}`, which is version '{version_string}'",
@@ -175,7 +216,7 @@ pub(crate) mod load_dynamic {
 	}
 }
 #[cfg(all(feature = "load-dynamic", not(all(target_family = "wasm", target_os = "unknown"))))]
-pub use self::load_dynamic::LoadError as LoadDynamicError;
+pub use self::load_dynamic::{LoadError as LoadDynamicError, LoadErrorKind as LoadDynamicErrorKind};
 
 /// Returns information about the build of ONNX Runtime used, including version, Git commit, and compile flags.
 ///

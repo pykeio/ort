@@ -738,7 +738,7 @@ pub fn init() -> EnvironmentBuilder {
 #[must_use = "commit() must be called in order for the environment to take effect"]
 pub fn init_from<P: AsRef<std::path::Path>>(path: P) -> Result<EnvironmentBuilder, crate::LoadDynamicError> {
 	if !crate::load_dynamic::init(path.as_ref())? {
-		return Err(crate::LoadDynamicError::AlreadyInit);
+		return Err(crate::LoadDynamicError::new(crate::LoadDynamicErrorKind::AlreadyInit, None));
 	}
 	Ok(EnvironmentBuilder::new())
 }

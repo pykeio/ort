@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use super::{DataLoader, TrainerCallbacks};
 use crate::session::SessionInputs;
 
+#[non_exhaustive]
 pub enum EvaluationStrategy {
 	None,
 	Steps(usize),
@@ -25,6 +26,7 @@ impl EvaluationStrategy {
 	}
 }
 
+#[non_exhaustive]
 pub enum CheckpointStrategy {
 	None,
 	Steps(usize),

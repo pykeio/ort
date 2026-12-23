@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use ort::{
-	memory::Allocator,
+	memory::{Allocator, MemoryInfo},
 	session::{OutputSelector, RunOptions, Session},
 	value::{Tensor, TensorElementType, TensorRef, ValueType}
 };

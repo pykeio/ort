@@ -33,14 +33,14 @@ async fn test_input_output_info() -> ort::Result<()> {
 	let session = mul_add_session().await?;
 
 	assert_eq!(session.inputs().len(), 1);
-	assert_eq!(session.inputs()[0].name(), "x");
+	assert_eq!(&**session.inputs()[0].name(), "x");
 	assert_eq!(session.inputs()[0].dtype().tensor_type(), Some(TensorElementType::Float32));
 	assert_eq!(**session.inputs()[0].dtype().tensor_shape().unwrap(), [-1, 3]);
 	let ort::value::ValueType::Tensor { dimension_symbols, .. } = session.inputs()[0].dtype() else {
 		unreachable!()
 	};
 	assert_eq!(&**dimension_symbols, ["batch", ""]);
-	assert_eq!(session.outputs().iter().map(|o| o.name()).collect::<Vec<_>>(), ["y", "z"]);
+	assert_eq!(session.outputs().iter().map(|o| &**o.name()).collect::<Vec<_>>(), ["y", "z"]);
 
 	Ok(())
 }
@@ -239,7 +239,7 @@ async fn test_tensors() -> ort::Result<()> {
 	}
 
 	let allocator = Allocator::default();
-	assert_eq!(allocator.memory_info(), &allocator.memory_info().clone());
+	assert_eq!(allocator.memory_info(), allocator.memory_info().clone());
 
 	Ok(())
 }

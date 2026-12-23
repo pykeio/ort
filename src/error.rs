@@ -184,7 +184,10 @@ impl From<alloc::ffi::IntoStringError> for Error {
 	}
 }
 
-#[cfg(any(feature = "preload-dylibs", feature = "load-dynamic"))]
+#[cfg(all(
+	any(feature = "load-dynamic", feature = "preload-dylibs"),
+	not(all(target_family = "wasm", target_os = "unknown"))
+))]
 impl From<crate::LoadDynamicError> for Error {
 	fn from(value: crate::LoadDynamicError) -> Self {
 		Error::wrap(value)

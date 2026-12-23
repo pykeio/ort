@@ -59,12 +59,14 @@ fn global_thread_manager() -> ort::Result<()> {
 
 	let _ = ort::init()
 		.with_name("integration_test")
-		.with_global_thread_pool(
-			GlobalThreadPoolOptions::default()
+		.with_global_thread_pool({
+			let mut options = GlobalThreadPoolOptions::default();
+			options
 				.with_inter_threads(4)?
 				.with_intra_threads(2)?
-				.with_thread_manager(StdThreadManager { stats: Arc::clone(&stats) })?
-		)
+				.with_thread_manager(StdThreadManager { stats: Arc::clone(&stats) })?;
+			options
+		})
 		.commit();
 
 	let _session = Session::builder()?.commit_from_file("tests/data/upsample.ort")?;

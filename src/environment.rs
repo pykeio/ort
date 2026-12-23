@@ -247,7 +247,7 @@ impl GlobalThreadPoolOptions {
 	/// parallelizable branches.
 	///
 	/// [wpe]: crate::session::builder::SessionBuilder::with_parallel_execution
-	pub fn with_inter_threads(mut self, num_threads: usize) -> Result<Self> {
+	pub fn with_inter_threads(&mut self, num_threads: usize) -> Result<&mut Self> {
 		ortsys![unsafe SetGlobalInterOpNumThreads(self.ptr_mut(), num_threads as _)?];
 		Ok(self)
 	}
@@ -255,7 +255,7 @@ impl GlobalThreadPoolOptions {
 	/// Configure the number of threads used for parallelization *within a single operation*.
 	///
 	/// A value of `0` will use the default thread count (likely determined by the logical core count of the system).
-	pub fn with_intra_threads(mut self, num_threads: usize) -> Result<Self> {
+	pub fn with_intra_threads(&mut self, num_threads: usize) -> Result<&mut Self> {
 		ortsys![unsafe SetGlobalIntraOpNumThreads(self.ptr_mut(), num_threads as _)?];
 		Ok(self)
 	}
@@ -265,12 +265,12 @@ impl GlobalThreadPoolOptions {
 	///
 	/// If there is always work to do (i.e. if sessions are constantly running inference non-stop), allowing spinning is
 	/// faster. Otherwise, spinning increases CPU usage, so it is recommended to disable it when use is infrequent.
-	pub fn with_spin_control(mut self, spin_control: bool) -> Result<Self> {
+	pub fn with_spin_control(&mut self, spin_control: bool) -> Result<&mut Self> {
 		ortsys![unsafe SetGlobalSpinControl(self.ptr_mut(), if spin_control { 1 } else { 0 })?];
 		Ok(self)
 	}
 
-	pub fn with_intra_affinity(mut self, affinity: impl AsRef<str>) -> Result<Self> {
+	pub fn with_intra_affinity(&mut self, affinity: impl AsRef<str>) -> Result<&mut Self> {
 		let ptr = self.ptr_mut();
 		with_cstr(affinity.as_ref().as_bytes(), &|affinity| {
 			ortsys![unsafe SetGlobalIntraOpThreadAffinity(ptr, affinity.as_ptr())?];
@@ -285,13 +285,13 @@ impl GlobalThreadPoolOptions {
 	/// [Subnormal floats](https://en.wikipedia.org/wiki/Subnormal_number) are extremely small numbers very close to zero.
 	/// Operations involving subnormal numbers can be very slow; enabling this flag will instead treat them as `0.0`,
 	/// giving faster & more consistent performance, but lower accuracy (in cases where subnormals are involved).
-	pub fn with_flush_to_zero(mut self) -> Result<Self> {
+	pub fn with_flush_to_zero(&mut self) -> Result<&mut Self> {
 		ortsys![unsafe SetGlobalDenormalAsZero(self.ptr_mut())?];
 		Ok(self)
 	}
 
 	/// Use a custom [thread manager](ThreadManager) to spawn threads for the global thread pool.
-	pub fn with_thread_manager<T: ThreadManager + Any + 'static>(mut self, manager: T) -> Result<Self> {
+	pub fn with_thread_manager<T: ThreadManager + Any + 'static>(&mut self, manager: T) -> Result<&mut Self> {
 		let manager = Arc::new(manager);
 		ortsys![unsafe SetGlobalCustomThreadCreationOptions(self.ptr_mut(), (Arc::into_raw(Arc::clone(&manager)) as *mut T).cast())?];
 		ortsys![unsafe SetGlobalCustomCreateThreadFn(self.ptr_mut(), Some(thread_create::<T>))?];

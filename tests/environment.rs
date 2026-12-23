@@ -13,13 +13,15 @@ fn environment_options() -> ort::Result<()> {
 		.with_name("env-test")
 		.with_telemetry(false)
 		.with_execution_providers([ep::CPU::default().with_arena_allocator(false).build()])
-		.with_global_thread_pool(
-			GlobalThreadPoolOptions::default()
+		.with_global_thread_pool({
+			let mut options = GlobalThreadPoolOptions::default();
+			options
 				.with_intra_threads(2)?
 				.with_inter_threads(1)?
 				.with_spin_control(false)?
-				.with_flush_to_zero()?
-		)
+				.with_flush_to_zero()?;
+			options
+		})
 		.commit()?;
 
 	assert_eq!(env.execution_providers().len(), 1);

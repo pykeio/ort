@@ -1,3 +1,4 @@
+use core::ops::{Deref, DerefMut};
 use std::path::Path;
 
 use super::TrainingArguments;
@@ -67,8 +68,12 @@ impl<'t> TrainerControl<'t> {
 		self.trainer.optimizer()
 	}
 
-	pub fn checkpoint(&self) -> &Checkpoint {
+	pub fn checkpoint(&self) -> impl Deref<Target = Checkpoint> {
 		self.trainer.checkpoint()
+	}
+
+	pub fn checkpoint_mut(&mut self) -> impl DerefMut<Target = Checkpoint> {
+		self.trainer.checkpoint_mut()
 	}
 }
 

@@ -5,9 +5,10 @@ use core::{
 	fmt,
 	marker::PhantomData,
 	mem,
+	ops::{Deref, DerefMut},
 	ptr::{self, NonNull}
 };
-use std::path::Path;
+use std::{path::Path, sync::RwLock};
 
 use ort_sys::c_char;
 use smallvec::SmallVec;
@@ -37,7 +38,7 @@ pub struct Trainer {
 
 pub(crate) struct TrainingSessionInner {
 	ptr: NonNull<ort_sys::OrtTrainingSession>,
-	ckpt: Checkpoint,
+	ckpt: RwLock<Checkpoint>,
 	_environment: Arc<Environment>,
 	// eval model bytes created from new_from_memory need to be kept alive later (training model is unaffected). its
 	// small and not really worth adding a lifetime param to trainer so lets just copy
@@ -158,7 +159,7 @@ impl Trainer {
 		Ok(Self {
 			inner: Arc::new(TrainingSessionInner {
 				ptr,
-				ckpt,
+				ckpt: RwLock::new(ckpt),
 				_eval_model_bytes: eval_model_bytes,
 				_extras: session_options.extras(),
 				_environment: session_options.environment
@@ -274,8 +275,12 @@ impl Trainer {
 		Optimizer::new(self.inner.ptr)
 	}
 
-	pub fn checkpoint(&self) -> &Checkpoint {
-		&self.inner.ckpt
+	pub fn checkpoint(&self) -> impl Deref<Target = Checkpoint> {
+		self.inner.ckpt.read().unwrap_or_else(|e| e.into_inner())
+	}
+
+	pub fn checkpoint_mut(&mut self) -> impl DerefMut<Target = Checkpoint> {
+		self.inner.ckpt.write().unwrap_or_else(|e| e.into_inner())
 	}
 }
 

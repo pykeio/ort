@@ -73,7 +73,7 @@ fn test_mul_graph() -> Result<()> {
 		weight[3] = 4.;
 		weight[4] = 5.;
 	}
-	graph.add_initializer("weight", weight, false)?;
+	graph.add_initializer("weight", weight)?;
 
 	let mut model = Model::new([Opset::new(ONNX_DOMAIN, 22)?])?;
 	model.set_graph(graph)?;
@@ -192,7 +192,7 @@ fn test_external_initializer() -> Result<()> {
 	for (i, x) in bias.extract_tensor_mut().1.iter_mut().enumerate() {
 		*x = i as f32;
 	}
-	graph.add_initializer("bias", bias, true)?;
+	graph.add_external_initializer("bias", bias)?;
 
 	let mut model = Model::new([Opset::new(ONNX_DOMAIN, 22)?])?;
 	model.set_graph(graph)?;
@@ -207,11 +207,11 @@ fn test_external_initializer() -> Result<()> {
 fn test_bad_initializers() -> Result<()> {
 	let mut graph = Graph::new()?;
 	let backed = Tensor::<f32>::from_array(([1_usize], vec![1.0]))?;
-	assert!(graph.add_initializer("backed", backed.clone(), false).is_ok());
-	assert!(graph.add_initializer("backed2", backed, false).is_ok());
+	assert!(graph.add_initializer("backed", backed.clone()).is_ok());
+	assert!(graph.add_initializer("backed2", backed).is_ok());
 	assert!(
 		graph
-			.add_initializer("bad\0name", Tensor::<f32>::new(&Allocator::default(), [1_usize])?, false)
+			.add_initializer("bad\0name", Tensor::<f32>::new(&Allocator::default(), [1_usize])?)
 			.is_err()
 	);
 	Ok(())

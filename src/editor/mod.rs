@@ -56,6 +56,8 @@ pub fn editor_api() -> Result<&'static ort_sys::OrtModelEditorApi> {
 #[repr(transparent)]
 pub struct Node(NonNull<ort_sys::OrtNode>);
 
+unsafe impl Send for Node {}
+
 impl Node {
 	/// Creates a new node in a [`Graph`].
 	///
@@ -156,6 +158,8 @@ pub struct Graph {
 	ptr: NonNull<ort_sys::OrtGraph>,
 	_extras: Vec<Arc<dyn Any + Send + Sync>>
 }
+
+unsafe impl Send for Graph {}
 
 impl Graph {
 	pub fn new() -> Result<Self> {
@@ -286,6 +290,8 @@ pub struct Model {
 	has_graph: bool,
 	pub(crate) _extras: Vec<Arc<dyn Any + Send + Sync>>
 }
+
+unsafe impl Send for Model {}
 
 impl Model {
 	pub fn new(opsets: impl AsRef<[Opset]>) -> Result<Self> {

@@ -221,6 +221,9 @@ pub struct CompiledModel {
 	allocator: Allocator
 }
 
+unsafe impl Send for CompiledModel {}
+unsafe impl Sync for CompiledModel {}
+
 impl CompiledModel {
 	pub fn as_slice(&self) -> &[u8] {
 		unsafe { core::slice::from_raw_parts(self.ptr.as_ptr().cast(), self.size) }

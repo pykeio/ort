@@ -14,11 +14,11 @@ fn test_memory_info_apis() {
 	assert_eq!(memory_info.allocator_type(), AllocatorType::Device);
 
 	let memory_info_clone = memory_info.clone();
-	assert_eq!(memory_info, &memory_info_clone);
+	assert_eq!(memory_info, memory_info_clone);
 
 	let arena_info = MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Arena, MemoryType::Default).unwrap();
 	assert_eq!(arena_info.allocator_type(), AllocatorType::Arena);
-	assert_ne!(memory_info, &arena_info);
+	assert_ne!(memory_info, arena_info);
 
 	assert!(MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default).is_err());
 }

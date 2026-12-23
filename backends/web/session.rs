@@ -80,7 +80,7 @@ pub(crate) struct RunOptions {
 /// let bounding_boxes = outputs.remove("bounding_boxes").unwrap();
 /// ...
 /// ```
-pub async fn sync_outputs(outputs: &mut SessionOutputs<'_>) -> crate::Result<()> {
+pub async fn sync_outputs(outputs: &mut SessionOutputs) -> crate::Result<()> {
 	for (_, mut value) in outputs.iter_mut() {
 		value.sync(SyncDirection::Rust).await?;
 	}

@@ -122,7 +122,7 @@ fn test_io_binding() -> ort::Result<()> {
 	let mut binding = session.create_binding()?;
 	binding.bind_input("x", Tensor::from_array(([2, 3], vec![1.0_f32, 2.0, 3.0, 4.0, 5.0, 6.0]))?)?;
 	binding.bind_output("y", Tensor::<f32>::new(&Allocator::default(), [2_usize, 3])?)?;
-	binding.bind_output_to_device("z", Allocator::default().memory_info())?;
+	binding.bind_output_to_device("z", &MemoryInfo::default())?;
 
 	for _ in 0..2 {
 		let outputs = session.run_binding(&binding)?;

@@ -83,6 +83,7 @@ pub(crate) mod load_dynamic {
 
 	#[derive(Debug)]
 	pub enum LoadError {
+		AlreadyInit,
 		Dlopen { error: libloading::Error, path: PathBuf },
 		MissingApi { path: PathBuf },
 		InvalidVersionString,
@@ -92,6 +93,7 @@ pub(crate) mod load_dynamic {
 	impl fmt::Display for LoadError {
 		fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 			match self {
+				Self::AlreadyInit => f.write_str("an API has already been initialized; `init_from` won't take effect"),
 				Self::Dlopen { error, path } => f.write_fmt(format_args!("failed to load from `{}`: {error}", path.display())),
 				Self::MissingApi { path } => f.write_fmt(format_args!("{} does not export `OrtGetApiBase`", path.display())),
 				Self::InvalidVersionString => f.write_str("`OrtGetApiBase.GetVersionString` returned a malformed string"),

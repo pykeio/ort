@@ -734,7 +734,9 @@ pub fn init() -> EnvironmentBuilder {
 #[cfg_attr(docsrs, doc(cfg(feature = "load-dynamic")))]
 #[must_use = "commit() must be called in order for the environment to take effect"]
 pub fn init_from<P: AsRef<std::path::Path>>(path: P) -> Result<EnvironmentBuilder, crate::LoadDynamicError> {
-	crate::load_dynamic::init(path.as_ref())?;
+	if !crate::load_dynamic::init(path.as_ref())? {
+		return Err(crate::LoadDynamicError::AlreadyInit);
+	}
 	Ok(EnvironmentBuilder::new())
 }
 

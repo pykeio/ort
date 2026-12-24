@@ -62,7 +62,9 @@ impl SessionOutputs {
 
 	pub fn contains_key(&self, key: impl AsRef<str>) -> bool {
 		let key = key.as_ref();
-		assert!(!key.is_empty(), "output name cannot be empty");
+		if key.is_empty() {
+			return false;
+		}
 		for k in &self.keys {
 			if Some(key) == k.as_deref() {
 				return true;
@@ -73,7 +75,9 @@ impl SessionOutputs {
 
 	pub fn get(&self, key: impl AsRef<str>) -> Option<&DynValue> {
 		let key = key.as_ref();
-		assert!(!key.is_empty(), "output name cannot be empty");
+		if key.is_empty() {
+			return None;
+		}
 		for (i, k) in self.keys.iter().enumerate() {
 			if Some(key) == k.as_deref() {
 				return self.values[i].as_ref();
@@ -84,7 +88,9 @@ impl SessionOutputs {
 
 	pub fn get_mut(&mut self, key: impl AsRef<str>) -> Option<&mut DynValue> {
 		let key = key.as_ref();
-		assert!(!key.is_empty(), "output name cannot be empty");
+		if key.is_empty() {
+			return None;
+		}
 		for (i, k) in self.keys.iter().enumerate() {
 			if Some(key) == k.as_deref() {
 				return self.values[i].as_mut();
@@ -95,7 +101,9 @@ impl SessionOutputs {
 
 	pub fn remove(&mut self, key: impl AsRef<str>) -> Option<DynValue> {
 		let key = key.as_ref();
-		assert!(!key.is_empty(), "output name cannot be empty");
+		if key.is_empty() {
+			return None;
+		}
 		for (i, k) in self.keys.iter_mut().enumerate() {
 			if Some(key) == k.as_deref() {
 				let value = self.values[i].take()?;

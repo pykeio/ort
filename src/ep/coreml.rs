@@ -4,6 +4,7 @@ use core::fmt;
 use super::{ExecutionProviderOptions, SimpleExecutionProvider};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SpecializationStrategy {
 	/// The strategy that should work well for most applications.
 	Default,
@@ -22,6 +23,7 @@ impl fmt::Display for SpecializationStrategy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ComputeUnits {
 	/// Enable CoreML EP for all compatible Apple devices.
 	All,
@@ -45,6 +47,7 @@ impl fmt::Display for ComputeUnits {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ModelFormat {
 	/// Requires Core ML 5 or later (iOS 15+ or macOS 12+).
 	MLProgram,

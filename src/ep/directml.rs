@@ -14,6 +14,7 @@ use crate::{
 };
 
 #[derive(Default, Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PerformancePreference {
 	#[default]
 	Default,
@@ -22,6 +23,7 @@ pub enum PerformancePreference {
 }
 
 #[derive(Default, Debug, Copy, Clone, Hash, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DeviceFilter {
 	#[default]
 	Gpu,

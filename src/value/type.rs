@@ -56,6 +56,7 @@ use crate::{
 /// # }
 /// ```
 #[derive(Debug, PartialEq, Eq, Clone)]
+#[non_exhaustive]
 pub enum ValueType {
 	/// Value is a tensor/multi-dimensional array.
 	Tensor {

@@ -346,6 +346,7 @@ mut_methods! {
 ///
 /// See [`Session::set_workload_type`].
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum WorkloadType {
 	/// Prioritize performance. This is the default behavior when the workload type is not overridden.
 	#[default]

@@ -4,6 +4,7 @@ use core::fmt;
 use super::{ExecutionProviderOptions, SimpleExecutionProvider};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum OptimizationLevel {
 	#[default]
 	None,
@@ -26,6 +27,7 @@ impl fmt::Display for OptimizationLevel {
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Target {
 	/// Newer, more flexible & performant backend for INT8 models; supports STX, KRK, and newer devices.
 	#[default]

@@ -4,6 +4,7 @@ use core::{ffi::c_void, fmt};
 use super::{ExecutionProviderOptions, SimpleExecutionProvider};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PreferredLayout {
 	NCHW,
 	NHWC
@@ -19,6 +20,7 @@ impl fmt::Display for PreferredLayout {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DawnBackendType {
 	Vulkan,
 	D3D12
@@ -34,6 +36,7 @@ impl fmt::Display for DawnBackendType {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BufferCacheMode {
 	Disabled,
 	LazyRelease,
@@ -53,6 +56,7 @@ impl fmt::Display for BufferCacheMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ValidationMode {
 	Disabled,
 	WgpuOnly,

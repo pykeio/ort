@@ -4,6 +4,7 @@ use core::fmt;
 use super::{ExecutionProviderOptions, SimpleExecutionProvider};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PerformanceMode {
 	Default,
 	Burst,
@@ -35,6 +36,7 @@ impl fmt::Display for PerformanceMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ProfilingLevel {
 	Off,
 	Basic,
@@ -54,6 +56,7 @@ impl fmt::Display for ProfilingLevel {
 }
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum ContextPriority {
 	Low,
 	#[default]

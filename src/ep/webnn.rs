@@ -3,6 +3,7 @@ use core::fmt;
 use super::{ExecutionProviderOptions, SimpleExecutionProvider};
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PowerPreference {
 	#[default]
 	Default,
@@ -21,6 +22,7 @@ impl fmt::Display for PowerPreference {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DeviceType {
 	CPU,
 	GPU,

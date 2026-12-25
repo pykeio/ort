@@ -320,7 +320,7 @@ impl fmt::Display for ValueType {
 			}
 			ValueType::Map { key, value } => write!(f, "Map<{key}, {value}>"),
 			ValueType::Sequence(inner) => write!(f, "Sequence<{inner}>"),
-			ValueType::Optional(inner) => write!(f, "Option<{inner}>")
+			ValueType::Optional(inner) => write!(f, "Optional<{inner}>")
 		}
 	}
 }

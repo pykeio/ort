@@ -248,7 +248,7 @@ impl GlobalThreadPoolOptions {
 	///
 	/// [wpe]: crate::session::builder::SessionBuilder::with_parallel_execution
 	pub fn with_inter_threads(&mut self, num_threads: usize) -> Result<&mut Self> {
-		ortsys![unsafe SetGlobalInterOpNumThreads(self.ptr_mut(), num_threads as _)?];
+		ortsys![unsafe SetGlobalInterOpNumThreads(self.ptr_mut(), num_threads.try_into().unwrap_or(i32::MAX))?];
 		Ok(self)
 	}
 
@@ -256,7 +256,7 @@ impl GlobalThreadPoolOptions {
 	///
 	/// A value of `0` will use the default thread count (likely determined by the logical core count of the system).
 	pub fn with_intra_threads(&mut self, num_threads: usize) -> Result<&mut Self> {
-		ortsys![unsafe SetGlobalIntraOpNumThreads(self.ptr_mut(), num_threads as _)?];
+		ortsys![unsafe SetGlobalIntraOpNumThreads(self.ptr_mut(), num_threads.try_into().unwrap_or(i32::MAX))?];
 		Ok(self)
 	}
 

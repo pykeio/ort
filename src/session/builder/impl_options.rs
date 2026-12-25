@@ -50,7 +50,7 @@ impl SessionBuilder {
 	/// For configuring the number of threads used when the session execution mode is set to `Parallel`, see
 	/// [`SessionBuilder::with_inter_threads()`].
 	pub fn with_intra_threads(&mut self, num_threads: usize) -> Result<&mut Self> {
-		ortsys![unsafe SetIntraOpNumThreads(self.ptr_mut(), num_threads as _)?];
+		ortsys![unsafe SetIntraOpNumThreads(self.ptr_mut(), num_threads.try_into().unwrap_or(i32::MAX))?];
 		Ok(self)
 	}
 
@@ -62,7 +62,7 @@ impl SessionBuilder {
 	/// For configuring the number of threads used to parallelize the execution within nodes, see
 	/// [`SessionBuilder::with_intra_threads()`].
 	pub fn with_inter_threads(&mut self, num_threads: usize) -> Result<&mut Self> {
-		ortsys![unsafe SetInterOpNumThreads(self.ptr_mut(), num_threads as _)?];
+		ortsys![unsafe SetInterOpNumThreads(self.ptr_mut(), num_threads.try_into().unwrap_or(i32::MAX))?];
 		Ok(self)
 	}
 

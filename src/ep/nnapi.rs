@@ -32,14 +32,14 @@ impl NNAPI {
 		self
 	}
 
-	/// Prevents NNAPI from using CPU devices. NNAPI is more efficient using GPU or NPU for execution, and NNAPI
-	/// might fall back to its own CPU implementation for operations not supported by the GPU/NPU. However, the
-	/// CPU implementation of NNAPI might be less efficient than the optimized versions of operators provided by
-	/// ORT's default MLAS execution provider. It might be better to disable the NNAPI CPU fallback and instead
-	/// use MLAS kernels. This option is only available after Android API level 29.
+	/// Enable/disable NNAPI's own CPU implementation, which is enabled by default. NNAPI is more efficient using GPU or
+	/// NPU for execution, and NNAPI might fall back to its own CPU implementation for operations not supported by the
+	/// GPU/NPU. However, the CPU implementation of NNAPI might be less efficient than the optimized versions of
+	/// operators provided by ORT's default MLAS execution provider. It might be better to disable the NNAPI CPU
+	/// fallback and instead use MLAS kernels. This option is only available after Android API level 29.
 	#[must_use]
-	pub fn with_disable_cpu(mut self, enable: bool) -> Self {
-		self.disable_cpu = enable;
+	pub fn with_cpu_fallback(mut self, enable: bool) -> Self {
+		self.disable_cpu = !enable;
 		self
 	}
 

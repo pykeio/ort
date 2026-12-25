@@ -69,7 +69,7 @@ impl Vitis {
 		pub fn with_xclbin(mut self, path: impl ToString) -> Self = "xclbin";
 
 		/// Set the optimization level (for INT8 models only). Default is [`OptimizationLevel::None`].
-		pub fn with_opt_level(mut self, level: OptimizationLevel) -> Self = "opt_level";
+		pub fn with_optimization_level(mut self, level: OptimizationLevel) -> Self = "opt_level";
 
 		/// Sets the backend used for INT8 models. Default is [`Target::X2`].
 		pub fn with_target(mut self, target: Target) -> Self = "target";

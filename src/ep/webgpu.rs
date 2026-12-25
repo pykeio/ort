@@ -1,4 +1,4 @@
-use alloc::string::{String, ToString};
+use alloc::string::ToString;
 use core::{ffi::c_void, fmt};
 
 use super::{ExecutionProviderOptions, SimpleExecutionProvider};
@@ -84,7 +84,7 @@ impl WebGPU {
 	super::define_options! {
 		pub fn with_preferred_layout(mut self, layout: PreferredLayout) -> Self = "preferredLayout";
 
-		pub fn with_enable_graph_capture(mut self, enable: bool) -> Self = "enableGraphCapture";
+		pub fn with_graph_capture(mut self, enable: bool) -> Self = "enableGraphCapture";
 
 		pub fn with_dawn_backend_type(mut self, backend_type: DawnBackendType) -> Self = "dawnBackendType";
 
@@ -100,9 +100,9 @@ impl WebGPU {
 
 		pub fn with_validation_mode(mut self, mode: ValidationMode) -> Self = "validationMode";
 
-		pub fn with_force_cpu_node_names(mut self, names: String) -> Self = "forceCpuNodeNames";
+		pub fn with_force_cpu_node_names(mut self, names: impl ToString) -> Self = "forceCpuNodeNames";
 
-		pub fn with_enable_pix_capture(mut self, enable: bool) -> Self = "enablePIXCapture";
+		pub fn with_pix_capture(mut self, enable: bool) -> Self = "enablePIXCapture";
 	}
 
 	/// Sets the Dawn proc table to use.

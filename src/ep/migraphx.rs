@@ -171,7 +171,7 @@ impl MIGraphX {
 	}
 
 	#[must_use]
-	pub fn with_mem_limit(mut self, bytes: usize) -> Self {
+	pub fn with_memory_limit(mut self, bytes: usize) -> Self {
 		self.memory_limit = bytes;
 		self
 	}

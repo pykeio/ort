@@ -50,7 +50,7 @@ impl WebNN {
 
 		pub fn with_power_preference(mut self, pref: PowerPreference) -> Self = "powerPreference";
 
-		pub fn with_threads(mut self, threads: u32) -> Self = "numThreads";
+		pub fn with_num_threads(mut self, num_threads: u32) -> Self = "numThreads";
 	}
 }
 

@@ -9,7 +9,7 @@ super::impl_ep!(arbitrary; NVRTX);
 
 impl NVRTX {
 	super::define_options! {
-		pub fn with_device_id(mut self, device_id: u32) -> Self = "device_id";
+		pub fn with_device_id(mut self, device_id: i32) -> Self = "device_id";
 
 		pub fn with_cuda_graph(mut self, enable: bool) -> Self = "enable_cuda_graph";
 

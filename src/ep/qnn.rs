@@ -107,8 +107,6 @@ impl QNN {
 
 		pub fn with_htp_fp16_precision(mut self, enable: bool) -> Self = "enable_htp_fp16_precision";
 
-		pub fn with_htp_weight_sharing(mut self, enable: bool) -> Self = "enable_htp_weight_sharing";
-
 		pub fn with_offload_graph_io_quantization(mut self, enable: bool) -> Self = "offload_graph_io_quantization";
 	}
 }

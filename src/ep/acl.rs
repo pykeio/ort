@@ -1,5 +1,3 @@
-use core::ffi;
-
 use super::ExecutionProvider;
 use crate::{
 	AsPointer,
@@ -42,7 +40,7 @@ impl ExecutionProvider for ACL {
 			OrtSessionOptionsAppendExecutionProvider_ACL(options: *mut ort_sys::OrtSessionOptions, enable_fast_math: bool) -> ort_sys::OrtStatusPtr
 		);
 		unsafe { Error::result_from_status(OrtSessionOptionsAppendExecutionProvider_ACL(session_builder.ptr_mut(), self.fast_math)) }?;
-		session_builder.record_execution_provider(true); // TODO: assumption!
+		session_builder.record_execution_provider(Self::NAME, true); // TODO: assumption!
 		Ok(())
 	}
 }

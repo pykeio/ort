@@ -303,7 +303,7 @@ impl SessionBuilder {
 	/// ```
 	pub fn with_auto_device(&mut self, policy: AutoDevicePolicy) -> Result<&mut Self> {
 		// we have no idea what onnxruntime registers, so just play it safe
-		self.record_execution_provider(false);
+		self.exclusive_runs = true;
 		ortsys![unsafe SessionOptionsSetEpSelectionPolicy(self.ptr_mut(), policy.into())?];
 		Ok(self)
 	}
@@ -368,9 +368,6 @@ impl SessionBuilder {
 		}
 
 		for (ep, group) in device_groups.iter() {
-			// TODO: expand this!
-			self.record_execution_provider(*ep == "CPUExecutionProvider");
-
 			let ptr = self.ptr_mut();
 			let env_ptr = self.environment.ptr().cast_mut();
 			with_cstr_ptr_array(&group.option_keys, &mut |option_keys| {
@@ -387,6 +384,9 @@ impl SessionBuilder {
 					Ok(())
 				})
 			})?;
+
+			// TODO: expand this!
+			self.record_execution_provider(ep, *ep == "CPUExecutionProvider");
 		}
 
 		Ok(self)

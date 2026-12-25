@@ -75,7 +75,7 @@ impl ExecutionProvider for NNAPI {
 			flags |= 0x008;
 		}
 		unsafe { Error::result_from_status(OrtSessionOptionsAppendExecutionProvider_Nnapi(session_builder.ptr_mut(), flags)) }?;
-		session_builder.record_execution_provider(true); // TODO: assumption!
+		session_builder.record_execution_provider(Self::NAME, true); // TODO: assumption!
 		Ok(())
 	}
 }

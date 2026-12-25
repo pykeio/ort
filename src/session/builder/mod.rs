@@ -9,9 +9,7 @@ use core::{
 
 use smallvec::SmallVec;
 
-use crate::{
-	AsPointer, environment::Environment, error::Result, logging::Logger, memory::MemoryInfo, operator::OperatorDomain, ortsys, util::with_cstr, value::DynValue
-};
+use crate::{AsPointer, environment::Environment, error::Result, logging::Logger, operator::OperatorDomain, ortsys, util::with_cstr, value::DynValue};
 
 mod editable;
 mod impl_commit;
@@ -50,6 +48,7 @@ pub struct SessionBuilder {
 	logger: Option<Arc<Arc<dyn Logger>>>,
 	no_global_thread_pool: bool,
 	no_env_eps: bool,
+	pub(crate) registered_eps: SmallVec<[Box<str>; 2]>,
 	pub(crate) exclusive_runs: bool,
 	pub(crate) environment: Arc<Environment>
 }
@@ -74,6 +73,7 @@ impl Clone for SessionBuilder {
 			logger: self.logger.clone(),
 			no_global_thread_pool: self.no_global_thread_pool,
 			no_env_eps: self.no_env_eps,
+			registered_eps: self.registered_eps.clone(),
 			exclusive_runs: self.exclusive_runs,
 			environment: self.environment.clone()
 		}
@@ -111,6 +111,7 @@ impl SessionBuilder {
 			logger: None,
 			no_global_thread_pool: false,
 			no_env_eps: false,
+			registered_eps: SmallVec::new(),
 			exclusive_runs: false,
 			environment
 		})
@@ -127,7 +128,8 @@ impl SessionBuilder {
 		})
 	}
 
-	pub(crate) fn record_execution_provider(&mut self, supports_concurrent_run: bool) {
+	pub(crate) fn record_execution_provider(&mut self, name: &str, supports_concurrent_run: bool) {
+		self.registered_eps.push(name.into());
 		self.exclusive_runs |= !supports_concurrent_run;
 	}
 

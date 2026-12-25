@@ -384,7 +384,7 @@ mod tests {
 				.add(slow_op("CustomOpTwo", 1, TensorElementType::Int32))?
 		)?;
 		if exclusive {
-			builder.record_execution_provider(false);
+			builder.exclusive_runs = true;
 		}
 		builder.commit_from_file("tests/data/custom_op_test.onnx")
 	}

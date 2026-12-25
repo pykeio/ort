@@ -19,7 +19,7 @@ use crate::util::OsCharArray;
 use crate::{
 	AsPointer,
 	editor::Model,
-	ep::apply_execution_providers,
+	ep::apply_environment_execution_providers,
 	error::Result,
 	memory::Allocator,
 	ortsys,
@@ -195,7 +195,7 @@ impl SessionBuilder {
 	pub(crate) fn pre_commit(&mut self) -> Result<()> {
 		if !self.no_env_eps {
 			let env = Arc::clone(&self.environment); // dumb borrowck hack
-			apply_execution_providers(self, env.execution_providers(), "environment")?;
+			apply_environment_execution_providers(self, env.execution_providers())?;
 		}
 
 		if self.environment.has_global_threadpool() && !self.no_global_thread_pool {

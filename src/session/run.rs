@@ -623,7 +623,7 @@ mod tests {
 	fn test_preallocated_output_after_abandoned_async_run() -> Result<()> {
 		let mut builder = Session::builder()?;
 		builder.with_intra_threads(2)?;
-		builder.record_execution_provider(false);
+		builder.exclusive_runs = true;
 		let session = builder.commit_from_file(PASSTHROUGH_MODEL)?;
 		let input = |value: f32| Tensor::<f32>::from_array(([2_usize], vec![value; 2]));
 

@@ -100,7 +100,7 @@ impl<E: SimpleExecutionProvider> ExecutionProvider for E {
 			ffi_options.len(),
 		)?];
 		// TODO: check these
-		session_builder.record_execution_provider(false);
+		session_builder.record_execution_provider(Self::NAME, false);
 		Ok(())
 	}
 }
@@ -298,7 +298,7 @@ macro_rules! register_with_options_struct {
 		let ffi_options = $options.to_ffi();
 		$crate::ortsys![unsafe $update(options, ffi_options.key_ptrs(), ffi_options.value_ptrs(), ffi_options.len())?];
 		$crate::ortsys![unsafe $append($session_builder.ptr_mut(), options)?];
-		$session_builder.record_execution_provider($concurrent_runs);
+		$session_builder.record_execution_provider(Self::NAME, $concurrent_runs);
 		Ok(())
 	}};
 }
@@ -351,6 +351,15 @@ macro_rules! define_options {
 	(@to_str($v:ident: $ty:ty)) => { ::alloc::string::ToString::to_string(&($v)) };
 }
 pub(crate) use define_options;
+
+pub(crate) fn apply_environment_execution_providers(session_builder: &mut SessionBuilder, eps: &[ExecutionProviderDispatch]) -> Result<()> {
+	let new_eps = eps
+		.iter()
+		.filter(|ep| !session_builder.registered_eps.iter().any(|c| &**c == ep.name()))
+		.cloned()
+		.collect::<Vec<_>>();
+	apply_execution_providers(session_builder, &new_eps, "environment")
+}
 
 pub(crate) fn apply_execution_providers(session_builder: &mut SessionBuilder, eps: &[ExecutionProviderDispatch], source: &'static str) -> Result<()> {
 	fn register_inner(session_builder: &mut SessionBuilder, ep: &ExecutionProviderDispatch, #[allow(unused)] source: &'static str) -> Result<bool> {
@@ -548,3 +557,51 @@ pub mod wasm;
 pub mod webnn;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use self::{wasm::WASM, webnn::WebNN};
+
+#[cfg(test)]
+mod tests {
+	use alloc::sync::Arc;
+	use core::sync::atomic::{AtomicUsize, Ordering};
+
+	use super::{ExecutionProvider, ExecutionProviderDispatch, apply_environment_execution_providers};
+	use crate::{Error, Result, session::builder::SessionBuilder};
+
+	struct TestEp<const FAIL: bool>(Arc<AtomicUsize>);
+
+	impl<const FAIL: bool> ExecutionProvider for TestEp<FAIL> {
+		const NAME: &'static str = if FAIL { "FailingExecutionProvider" } else { "CountingExecutionProvider" };
+
+		fn register(&self, session_builder: &mut SessionBuilder) -> Result<()> {
+			self.0.fetch_add(1, Ordering::Relaxed);
+			if FAIL {
+				return Err(Error::new("nuh uh"));
+			}
+			session_builder.record_execution_provider(Self::NAME, true);
+			Ok(())
+		}
+	}
+
+	#[test]
+	fn test_env_eps_registered_once() -> Result<()> {
+		let (session_count, env_count, fail_count) = (Arc::default(), Arc::default(), Arc::default());
+		let session_ep = ExecutionProviderDispatch::new(TestEp::<false>(Arc::clone(&session_count)));
+		let env_eps = [
+			ExecutionProviderDispatch::new(TestEp::<false>(Arc::clone(&env_count))),
+			ExecutionProviderDispatch::new(TestEp::<true>(Arc::clone(&fail_count)))
+		];
+
+		let mut builder = SessionBuilder::new()?;
+		apply_environment_execution_providers(&mut builder, &env_eps)?;
+		apply_environment_execution_providers(&mut builder, &env_eps)?;
+		apply_environment_execution_providers(&mut builder.clone(), &env_eps)?;
+		assert_eq!(env_count.load(Ordering::Relaxed), 1);
+		assert_eq!(fail_count.load(Ordering::Relaxed), 3);
+
+		let mut builder = SessionBuilder::new()?;
+		builder.with_execution_providers([session_ep])?;
+		apply_environment_execution_providers(&mut builder, &env_eps)?;
+		assert_eq!(session_count.load(Ordering::Relaxed), 1);
+		assert_eq!(env_count.load(Ordering::Relaxed), 1);
+		Ok(())
+	}
+}

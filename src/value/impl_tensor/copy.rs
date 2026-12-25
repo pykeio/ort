@@ -153,7 +153,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 
 		let options = ASYNC_RUN_OPTIONS.get_or_try_init(|| -> Result<RunOptions> {
 			let mut options = RunOptions::new()?;
-			options.disable_device_sync()?;
+			unsafe { options.disable_device_sync()? };
 			Ok(options)
 		})?;
 		let target_memory_info = MemoryInfo::new(device, device_id, AllocatorType::Device, MemoryType::Default)?;
@@ -248,7 +248,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 
 		let options = ASYNC_RUN_OPTIONS.get_or_try_init(|| -> Result<RunOptions> {
 			let mut options = RunOptions::new()?;
-			options.disable_device_sync()?;
+			unsafe { options.disable_device_sync()? };
 			Ok(options)
 		})?;
 		unsafe { identity_session.binding.bind_output_inner("output", target_inner) }?;

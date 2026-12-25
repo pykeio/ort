@@ -451,7 +451,7 @@ impl<O: SelectedOutputMarker> RunOptions<O> {
 		verbosity
 	}
 
-	pub fn disable_device_sync(&mut self) -> Result<()> {
+	pub unsafe fn disable_device_sync(&mut self) -> Result<()> {
 		self.set("disable_synchronize_execution_providers", "1")
 	}
 
@@ -530,7 +530,7 @@ mod tests {
 		options.set("foobar", "456")?;
 		assert_eq!(options.get("foobar").as_deref(), Some("456"));
 
-		options.disable_device_sync()?;
+		unsafe { options.disable_device_sync()? };
 		assert_eq!(options.get("disable_synchronize_execution_providers").as_deref(), Some("1"));
 
 		assert!(options.set("bad\0key", "1").is_err());

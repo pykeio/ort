@@ -38,7 +38,8 @@ impl fmt::Display for PerformanceMode {
 pub enum ProfilingLevel {
 	Off,
 	Basic,
-	Detailed
+	Detailed,
+	OpTrace
 }
 
 impl fmt::Display for ProfilingLevel {
@@ -46,7 +47,8 @@ impl fmt::Display for ProfilingLevel {
 		f.write_str(match self {
 			ProfilingLevel::Off => "off",
 			ProfilingLevel::Basic => "basic",
-			ProfilingLevel::Detailed => "detailed"
+			ProfilingLevel::Detailed => "detailed",
+			ProfilingLevel::OpTrace => "optrace"
 		})
 	}
 }

@@ -174,6 +174,9 @@ impl AsPointer for SessionBuilder {
 
 /// A handle which can be used to remotely terminate an in-progress session load.
 ///
+/// The cancellation signal is shared between a [`SessionBuilder`] and all of its clones, so canceling one will cancel
+/// all the others too.
+///
 /// See [`SessionBuilder::canceler`].
 #[derive(Debug, Clone)]
 pub struct LoadCanceler(Weak<SessionOptionsPointer>);
@@ -183,6 +186,9 @@ unsafe impl Sync for LoadCanceler {}
 
 impl LoadCanceler {
 	/// Cancels any active session commits.
+	///
+	/// The cancellation stays in effect until [`LoadCanceler::reset`] is called. Until then, any later commits will
+	/// also fail with [`ErrorCode::ModelLoadCanceled`](crate::ErrorCode::ModelLoadCanceled).
 	///
 	/// ```
 	/// # use ort::session::{builder::GraphOptimizationLevel, Session};
@@ -203,8 +209,33 @@ impl LoadCanceler {
 	/// # }
 	/// ```
 	pub fn cancel(&self) -> Result<()> {
+		self.set(true)
+	}
+
+	/// Undoes [`LoadCanceler::cancel`], allowing the session builder to be used again.
+	///
+	/// ```
+	/// # use ort::{ErrorCode, session::Session};
+	/// # fn main() -> ort::Result<()> {
+	/// let mut builder = Session::builder()?;
+	/// let canceler = builder.canceler();
+	///
+	/// canceler.cancel()?;
+	/// let err = builder.commit_from_file("tests/data/upsample.onnx").unwrap_err();
+	/// assert_eq!(err.code(), ErrorCode::ModelLoadCanceled);
+	///
+	/// canceler.reset()?;
+	/// let session = builder.commit_from_file("tests/data/upsample.onnx")?;
+	/// # Ok(())
+	/// # }
+	/// ```
+	pub fn reset(&self) -> Result<()> {
+		self.set(false)
+	}
+
+	fn set(&self, canceled: bool) -> Result<()> {
 		if let Some(ptr) = self.0.upgrade() {
-			ortsys![unsafe SessionOptionsSetLoadCancellationFlag(ptr.as_ptr(), true)?];
+			ortsys![unsafe SessionOptionsSetLoadCancellationFlag(ptr.as_ptr(), canceled)?];
 		}
 		Ok(())
 	}

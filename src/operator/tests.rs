@@ -210,7 +210,7 @@ impl Operator for AttrTesterString {
 
 	fn create_kernel(&self, ctx: &KernelContext) -> Result<Self::Kernel> {
 		#[cfg(feature = "api-25")]
-		assert_eq!(ctx.get::<Vec<String>>("strings"), Some(vec![String::from("more"), String::from("strings")]));
+		assert_eq!(ctx.attr::<Vec<String>>("strings"), Some(vec![String::from("more"), String::from("strings")]));
 
 		Ok(Box::new(|ctx: &ComputeContext| {
 			let x = ctx.input(0)?.ok_or_else(|| Error::new("missing input"))?;
@@ -638,18 +638,18 @@ impl Operator for KernelInfoTester {
 
 	fn create_kernel(&self, ctx: &KernelContext) -> Result<Self::Kernel> {
 		let mut record = self.0.lock();
-		record.float = ctx.get::<f32>("float");
-		record.floats = ctx.get::<Vec<f32>>("floats");
-		record.int = ctx.get::<i64>("int");
-		record.ints = ctx.get::<Vec<i64>>("ints");
-		record.string = ctx.get::<String>("string");
-		record.strings = ctx.get::<Vec<String>>("strings");
-		record.tensor = ctx.get::<Tensor<f32>>("tensor").map(|t| {
+		record.float = ctx.attr::<f32>("float");
+		record.floats = ctx.attr::<Vec<f32>>("floats");
+		record.int = ctx.attr::<i64>("int");
+		record.ints = ctx.attr::<Vec<i64>>("ints");
+		record.string = ctx.attr::<String>("string");
+		record.strings = ctx.attr::<Vec<String>>("strings");
+		record.tensor = ctx.attr::<Tensor<f32>>("tensor").map(|t| {
 			let (shape, data) = t.extract_tensor();
 			(shape.to_vec(), data.to_vec())
 		});
-		record.missing = ctx.get::<i64>("does_not_exist");
-		record.wrong_type = ctx.get::<String>("int");
+		record.missing = ctx.attr::<i64>("does_not_exist");
+		record.wrong_type = ctx.attr::<String>("int");
 
 		let describe = |outlets: Vec<Outlet>| -> Outlets { outlets.into_iter().map(|o| (o.name().to_string(), o.dtype().tensor_type())).collect() };
 		record.inputs = describe(ctx.inputs()?);

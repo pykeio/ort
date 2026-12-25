@@ -61,7 +61,7 @@ impl KernelContext {
 		Self { ptr, should_release }
 	}
 
-	pub fn get<T: FromKernelContext>(&self, name: impl AsRef<str>) -> Option<T> {
+	pub fn attr<T: FromKernelContext>(&self, name: impl AsRef<str>) -> Option<T> {
 		with_cstr(name.as_ref().as_bytes(), &|name| unsafe { T::from_info(self.ptr.as_ptr(), name.as_ptr()) }).ok()
 	}
 

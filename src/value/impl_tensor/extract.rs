@@ -6,7 +6,6 @@ use alloc::{
 };
 use core::{
 	ffi::c_void,
-	fmt::Debug,
 	ptr::{self, NonNull},
 	slice
 };
@@ -51,7 +50,7 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 	#[cfg(feature = "ndarray")]
 	#[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
 	pub fn try_extract_array<T: PrimitiveTensorElementType, D: ndarray::Dimension>(&self) -> Result<ndarray::ArrayView<'_, T, D>> {
-		extract_tensor(self, T::into_tensor_element_type()).and_then(|(ptr, shape)| {
+		extract_tensor(self, T::ELEMENT_TYPE).and_then(|(ptr, shape)| {
 			Ok(unsafe { ndarray::ArrayView::from_shape_ptr(array_dim::<T>(shape)?, data_ptr(ptr, num_elements(shape)?)?) }.into_dimensionality()?)
 		})
 	}
@@ -79,11 +78,11 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 	///
 	/// [`DynValue`]: crate::value::DynValue
 	pub fn try_extract_scalar<T: PrimitiveTensorElementType + Copy>(&self) -> Result<T> {
-		extract_tensor(self, T::into_tensor_element_type()).and_then(|(ptr, shape)| {
+		extract_tensor(self, T::ELEMENT_TYPE).and_then(|(ptr, shape)| {
 			if shape.num_elements() != Some(1) {
 				return Err(Error::new_with_code(
 					ErrorCode::InvalidArgument,
-					format!("Cannot extract scalar {} from a tensor with shape {shape:?}", T::into_tensor_element_type())
+					format!("Cannot extract scalar {} from a tensor with shape {shape:?}", T::ELEMENT_TYPE)
 				));
 			}
 
@@ -120,7 +119,7 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 	///
 	/// [`DynValue`]: crate::value::DynValue
 	pub fn try_extract_tensor<T: PrimitiveTensorElementType>(&self) -> Result<(&Shape, &[T])> {
-		extract_tensor(self, T::into_tensor_element_type()).and_then(|(ptr, shape)| {
+		extract_tensor(self, T::ELEMENT_TYPE).and_then(|(ptr, shape)| {
 			let numel = num_elements(shape)?;
 			Ok((shape, unsafe { slice::from_raw_parts(data_ptr(ptr, numel)?, numel) }))
 		})
@@ -231,7 +230,7 @@ mut_methods! {
 		#[cfg(feature = "ndarray")]
 		#[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
 		pub fn try_extract_array_mut[T: PrimitiveTensorElementType, D: ndarray::Dimension](&mut self) -> Result<ndarray::ArrayViewMut<'_, T, D>> {
-			extract_tensor::<Type>(self, T::into_tensor_element_type())
+			extract_tensor::<Type>(self, T::ELEMENT_TYPE)
 				.and_then(|(ptr, shape)| Ok(unsafe { ndarray::ArrayViewMut::from_shape_ptr(array_dim::<T>(shape)?, data_ptr(ptr, num_elements(shape)?)?) }.into_dimensionality()?))
 		}
 
@@ -261,7 +260,7 @@ mut_methods! {
 		///
 		/// [`DynValue`]: crate::value::DynValue
 		pub fn try_extract_tensor_mut[T: PrimitiveTensorElementType](&mut self) -> Result<(&Shape, &mut [T])> {
-			extract_tensor(self, T::into_tensor_element_type())
+			extract_tensor(self, T::ELEMENT_TYPE)
 				.and_then(|(ptr, shape)| {
 					let numel = num_elements(shape)?;
 					Ok((shape, unsafe { slice::from_raw_parts_mut(data_ptr(ptr, numel)?, numel) }))
@@ -337,7 +336,7 @@ pub(crate) unsafe fn data_ptr<T: IntoTensorElementType>(ptr: *mut ort_sys::OrtVa
 
 	// ONNX Runtime copies the bytes from a bool initializer as-is, without verifying if they're all 0 or 1, so we have
 	// to do that ourselves. Yay.
-	if T::into_tensor_element_type() == TensorElementType::Bool {
+	if T::ELEMENT_TYPE == TensorElementType::Bool {
 		let bytes = unsafe { slice::from_raw_parts(data_ptr.cast::<u8>(), numel) };
 		if bytes.iter().any(|byte| *byte > 1) {
 			return Err(Error::new("Boolean tensor contains values other than 0 or 1"));

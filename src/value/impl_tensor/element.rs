@@ -194,8 +194,8 @@ impl From<ort_sys::ONNXTensorElementDataType> for TensorElementType {
 /// Trait used to map Rust types (for example `f32`) to ONNX tensor element data types (for example `Float`).
 #[diagnostic::on_unimplemented(message = "`{Self}` is not a supported tensor element type")]
 pub trait IntoTensorElementType: Send + Sync {
-	/// Returns the ONNX tensor element data type corresponding to the given Rust type.
-	fn into_tensor_element_type() -> TensorElementType;
+	/// The ONNX tensor element data type corresponding to the given Rust type.
+	const ELEMENT_TYPE: TensorElementType;
 
 	private_trait!();
 }
@@ -214,9 +214,7 @@ macro_rules! impl_type_trait {
 	($(#[$m:meta])* $type_:ty, $variant:ident) => {
 		$(#[$m])*
 		impl IntoTensorElementType for $type_ {
-			fn into_tensor_element_type() -> TensorElementType {
-				TensorElementType::$variant
-			}
+			const ELEMENT_TYPE: TensorElementType = TensorElementType::$variant;
 
 			private_impl!();
 		}
@@ -271,9 +269,7 @@ impl_type_trait!(
 );
 
 impl IntoTensorElementType for String {
-	fn into_tensor_element_type() -> TensorElementType {
-		TensorElementType::String
-	}
+	const ELEMENT_TYPE: TensorElementType = TensorElementType::String;
 
 	private_impl!();
 }

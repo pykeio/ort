@@ -1,4 +1,4 @@
-use alloc::{boxed::Box, format, string::String, sync::Arc, vec, vec::Vec};
+use alloc::{format, string::String, sync::Arc, vec, vec::Vec};
 use core::{
 	fmt::{self, Debug},
 	hash::Hash,
@@ -50,9 +50,9 @@ pub struct MapValueType<K: IntoTensorElementType + Clone + Hash + Eq, V: IntoTen
 impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq, V: IntoTensorElementType + Debug> ValueTypeMarker for MapValueType<K, V> {
 	fn fmt(f: &mut fmt::Formatter) -> fmt::Result {
 		f.write_str("Map<")?;
-		<TensorElementType as fmt::Display>::fmt(&K::into_tensor_element_type(), f)?;
+		<TensorElementType as fmt::Display>::fmt(&K::ELEMENT_TYPE, f)?;
 		f.write_str(", ")?;
-		<TensorElementType as fmt::Display>::fmt(&V::into_tensor_element_type(), f)?;
+		<TensorElementType as fmt::Display>::fmt(&V::ELEMENT_TYPE, f)?;
 		f.write_str(">")
 	}
 
@@ -65,7 +65,7 @@ impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq, V: IntoTensorElementT
 impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq, V: IntoTensorElementType + Debug> DowncastableTarget for MapValueType<K, V> {
 	fn can_downcast(dtype: &ValueType) -> bool {
 		match dtype {
-			ValueType::Map { key, value } => *key == K::into_tensor_element_type() && *value == V::into_tensor_element_type(),
+			ValueType::Map { key, value } => *key == K::ELEMENT_TYPE && *value == V::ELEMENT_TYPE,
 			_ => false
 		}
 	}
@@ -85,8 +85,8 @@ impl<Type: MapValueTypeMarker + ?Sized> Value<Type> {
 	pub fn try_extract_key_values<K: IntoTensorElementType + Clone + Hash + Eq, V: PrimitiveTensorElementType + Clone>(&self) -> Result<Vec<(K, V)>> {
 		match self.dtype() {
 			ValueType::Map { key, value } => {
-				let want_key = K::into_tensor_element_type();
-				let want_value = V::into_tensor_element_type();
+				let want_key = K::ELEMENT_TYPE;
+				let want_value = V::ELEMENT_TYPE;
 				if want_key != *key || want_value != *value {
 					return Err(Error::new_with_code(
 						ErrorCode::InvalidArgument,
@@ -99,7 +99,7 @@ impl<Type: MapValueTypeMarker + ?Sized> Value<Type> {
 				let mut key_tensor_ptr = ptr::null_mut();
 				ortsys![unsafe GetValue(self.ptr(), 0, allocator.ptr().cast_mut(), &mut key_tensor_ptr)?; nonNull(key_tensor_ptr)];
 				let key_value: DynTensor = unsafe { Value::from_ptr(key_tensor_ptr, Some(&allocator)) };
-				if K::into_tensor_element_type() != TensorElementType::String {
+				if K::ELEMENT_TYPE != TensorElementType::String {
 					let dtype = key_value.dtype();
 					let (key_tensor_shape, key_tensor) = match dtype {
 						ValueType::Tensor { ty, shape, .. } => {
@@ -111,7 +111,7 @@ impl<Type: MapValueTypeMarker + ?Sized> Value<Type> {
 								)));
 							}
 
-							if *ty == K::into_tensor_element_type() {
+							if *ty == K::ELEMENT_TYPE {
 								let numel = impl_tensor::num_elements(shape)?;
 								let output_array_ptr = unsafe { impl_tensor::data_ptr::<K>(key_tensor_ptr.as_ptr(), numel) }?;
 
@@ -163,10 +163,7 @@ impl<Type: MapValueTypeMarker + ?Sized> Value<Type> {
 					Ok(vec.into_iter().collect())
 				}
 			}
-			t => Err(Error::new_with_code(
-				ErrorCode::InvalidArgument,
-				format!("Cannot extract Map<{}, {}> from {t}", K::into_tensor_element_type(), V::into_tensor_element_type())
-			))
+			t => Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("Cannot extract Map<{}, {}> from {t}", K::ELEMENT_TYPE, V::ELEMENT_TYPE)))
 		}
 	}
 
@@ -253,8 +250,8 @@ impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq + 'static, V: IntoTens
 			inner: ValueInner::new(
 				value_ptr,
 				ValueType::Map {
-					key: K::into_tensor_element_type(),
-					value: V::into_tensor_element_type()
+					key: K::ELEMENT_TYPE,
+					value: V::ELEMENT_TYPE
 				},
 				None,
 				None,

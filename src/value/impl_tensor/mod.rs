@@ -53,7 +53,7 @@ pub struct TensorValueType<T: IntoTensorElementType>(PhantomData<T>);
 impl<T: IntoTensorElementType> ValueTypeMarker for TensorValueType<T> {
 	fn fmt(f: &mut fmt::Formatter) -> fmt::Result {
 		f.write_str("Tensor<")?;
-		<TensorElementType as fmt::Display>::fmt(&T::into_tensor_element_type(), f)?;
+		<TensorElementType as fmt::Display>::fmt(&T::ELEMENT_TYPE, f)?;
 		f.write_str(">")
 	}
 
@@ -329,7 +329,7 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 impl<T: IntoTensorElementType> DowncastableTarget for TensorValueType<T> {
 	fn can_downcast(dtype: &ValueType) -> bool {
 		match dtype {
-			ValueType::Tensor { ty, .. } => *ty == T::into_tensor_element_type(),
+			ValueType::Tensor { ty, .. } => *ty == T::ELEMENT_TYPE,
 			_ => false
 		}
 	}
@@ -359,7 +359,7 @@ impl<T: IntoTensorElementType + Clone, const N: usize> Index<[i64; N]> for Tenso
 
 		let mut out: *mut ort_sys::c_void = ptr::null_mut();
 		ortsys![unsafe TensorAt(self.ptr().cast_mut(), index.as_ptr(), N, &mut out).expect("Failed to index tensor"); nonNull(out)];
-		if T::into_tensor_element_type() == TensorElementType::Bool {
+		if T::ELEMENT_TYPE == TensorElementType::Bool {
 			assert!(unsafe { *out.cast::<u8>().as_ptr() } < 2, "Boolean tensor contains values other than 0 or 1");
 		}
 		unsafe { out.cast::<T>().as_ref() }
@@ -373,7 +373,7 @@ impl<T: IntoTensorElementType + Clone, const N: usize> IndexMut<[i64; N]> for Te
 
 		let mut out: *mut ort_sys::c_void = ptr::null_mut();
 		ortsys![unsafe TensorAt(self.ptr_mut(), index.as_ptr(), N, &mut out).expect("Failed to index tensor"); nonNull(out)];
-		if T::into_tensor_element_type() == TensorElementType::Bool {
+		if T::ELEMENT_TYPE == TensorElementType::Bool {
 			assert!(unsafe { *out.cast::<u8>().as_ptr() } < 2, "Boolean tensor contains values other than 0 or 1");
 		}
 		unsafe { out.cast::<T>().as_mut() }

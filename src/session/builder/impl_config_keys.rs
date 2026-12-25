@@ -40,23 +40,23 @@ impl SessionBuilder {
 		self.with_config_entry("session.disable_prepacking", if enable { "0" } else { "1" })
 	}
 
-	/// Use allocators from the registered environment.
+	/// Enable/disable using allocators from the registered environment.
 	///
 	/// This option is **disabled** by default.
-	pub fn with_env_allocators(&mut self) -> Result<&mut Self> {
-		self.with_config_entry("session.use_env_allocators", "1")
+	pub fn with_env_allocators(&mut self, enable: bool) -> Result<&mut Self> {
+		self.with_config_entry("session.use_env_allocators", if enable { "1" } else { "0" })
 	}
 
-	/// Disables subnormal floats by enabling the denormals-are-zero and flush-to-zero flags for all threads in the
-	/// session's internal thread pool.
+	/// Enable/disable flushing subnormal floats to zero, by setting the denormals-are-zero and flush-to-zero flags for
+	/// all threads in the session's internal thread pool.
 	///
 	/// [Subnormal floats](https://en.wikipedia.org/wiki/Subnormal_number) are extremely small numbers very close to zero.
 	/// Operations involving subnormal numbers can be very slow; enabling this flag will instead treat them as `0.0`,
 	/// giving faster & more consistent performance, but lower accuracy (in cases where subnormals are involved).
 	///
 	/// This option is **disabled** by default, as it may hurt model accuracy.
-	pub fn with_flush_to_zero(&mut self) -> Result<&mut Self> {
-		self.with_config_entry("session.set_denormal_as_zero", "1")
+	pub fn with_flush_to_zero(&mut self, enable: bool) -> Result<&mut Self> {
+		self.with_config_entry("session.set_denormal_as_zero", if enable { "1" } else { "0" })
 	}
 
 	/// Enable/disable fusion for quantized models in QDQ (`QuantizeLinear`/`DequantizeLinear`) format.
@@ -73,25 +73,25 @@ impl SessionBuilder {
 		self.with_config_entry("session.disable_double_qdq_remover", if enable { "0" } else { "1" })
 	}
 
-	/// Enable the removal of Q/DQ node pairs once all QDQ handling has been completed.
+	/// Enable/disable the removal of Q/DQ node pairs once all QDQ handling has been completed.
 	///
 	/// This option is **disabled** by default.
-	pub fn with_qdq_cleanup(&mut self) -> Result<&mut Self> {
-		self.with_config_entry("session.enable_quant_qdq_cleanup", "1")
+	pub fn with_qdq_cleanup(&mut self, enable: bool) -> Result<&mut Self> {
+		self.with_config_entry("session.enable_quant_qdq_cleanup", if enable { "1" } else { "0" })
 	}
 
-	/// Enable fast tanh-based GELU approximation (like PyTorch's `nn.GELU(approximate='tanh')`).
+	/// Enable/disable fast tanh-based GELU approximation (like PyTorch's `nn.GELU(approximate='tanh')`).
 	///
 	/// This option is **disabled** by default, as it may impact results.
-	pub fn with_approximate_gelu(&mut self) -> Result<&mut Self> {
-		self.with_config_entry("optimization.enable_gelu_approximation", "1")
+	pub fn with_approximate_gelu(&mut self, enable: bool) -> Result<&mut Self> {
+		self.with_config_entry("optimization.enable_gelu_approximation", if enable { "1" } else { "0" })
 	}
 
-	/// Enable the `Cast` chain elimination optimization.
+	/// Enable/disable the `Cast` chain elimination optimization.
 	///
 	/// This option is **disabled** by default, as it may impact results.
-	pub fn with_cast_chain_elimination(&mut self) -> Result<&mut Self> {
-		self.with_config_entry("optimization.enable_cast_chain_elimination", "1")
+	pub fn with_cast_chain_elimination(&mut self, enable: bool) -> Result<&mut Self> {
+		self.with_config_entry("optimization.enable_cast_chain_elimination", if enable { "1" } else { "0" })
 	}
 
 	/// Enable/disable ahead-of-time function inlining.
@@ -116,12 +116,12 @@ impl SessionBuilder {
 		self.with_config_entry("optimization.disable_specified_optimizers", optimizers)
 	}
 
-	/// Enable using the device allocator for allocating initialized tensor memory, potentially bypassing arena
+	/// Enable/disable using the device allocator for allocating initialized tensor memory, potentially bypassing arena
 	/// allocators.
 	///
 	/// This option is **disabled** by default.
-	pub fn with_device_allocated_initializers(&mut self) -> Result<&mut Self> {
-		self.with_config_entry("session.use_device_allocator_for_initializers", "1")
+	pub fn with_device_allocated_initializers(&mut self, enable: bool) -> Result<&mut Self> {
+		self.with_config_entry("session.use_device_allocator_for_initializers", if enable { "1" } else { "0" })
 	}
 
 	/// Enable/disable allowing the inter-op threads to spin for a short period before blocking.
@@ -138,18 +138,22 @@ impl SessionBuilder {
 		self.with_config_entry("session.intra_op.allow_spinning", if enable { "1" } else { "0" })
 	}
 
-	/// Disables falling back to the CPU for operations not supported by any other EP.
-	/// Models with graphs that cannot be placed entirely on the EP(s) will fail to commit.
-	pub fn with_disable_cpu_fallback(&mut self) -> Result<&mut Self> {
-		self.with_config_entry("session.disable_cpu_ep_fallback", "1")
+	/// Enable/disable falling back to the CPU for operations not supported by any other EP.
+	///
+	/// When disabled, models with graphs that cannot be placed entirely on the EP(s) will fail to commit.
+	///
+	/// This option is **enabled** by default.
+	pub fn with_cpu_fallback(&mut self, enable: bool) -> Result<&mut Self> {
+		self.with_config_entry("session.disable_cpu_ep_fallback", if enable { "1" } else { "0" })
 	}
 
-	/// Uses slower U8U8 matrix multiplication in place of U8S8 matrix multiplication that could potentially overflow on
-	/// x86-64 platforms without the VNNI extension.
+	/// Enable/disable using slower U8U8 matrix multiplication in place of U8S8 matrix multiplication that could
+	/// potentially overflow on x86-64 platforms without the VNNI extension.
 	///
-	/// This should only be enabled if you encounter overflow issues with quantized models.
-	pub fn with_precise_qmm(&mut self) -> Result<&mut Self> {
-		self.with_config_entry("session.x64quantprecision", "1")
+	/// This option is **disabled** by default, and should only be enabled if you encounter overflow issues with
+	/// quantized models.
+	pub fn with_precise_qmm(&mut self, enable: bool) -> Result<&mut Self> {
+		self.with_config_entry("session.x64quantprecision", if enable { "1" } else { "0" })
 	}
 
 	/// Enables dynamic thread block sizing with the given base block size.
@@ -157,14 +161,14 @@ impl SessionBuilder {
 		self.with_config_entry("session.dynamic_block_base", size.to_string())
 	}
 
-	/// Enable weightless mode, requesting that execution providers operate without embedding or copying constant
-	/// initializers.
+	/// Enable/disable weightless mode, requesting that execution providers operate without embedding or copying
+	/// constant initializers.
 	///
 	/// Committing will fail if an execution provider does not support weightless mode.
 	///
 	/// This option is **disabled** by default. Requires ONNX Runtime v1.29 or later.
-	pub fn with_weightless(&mut self) -> Result<&mut Self> {
-		self.with_config_entry("ep.enable_weightless", "1")
+	pub fn with_weightless(&mut self, enable: bool) -> Result<&mut Self> {
+		self.with_config_entry("ep.enable_weightless", if enable { "1" } else { "0" })
 	}
 
 	/// Sets the largest shapes expected for the given model inputs, which ONNX Runtime uses to estimate workspace

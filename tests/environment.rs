@@ -33,12 +33,12 @@ fn environment_options() -> ort::Result<()> {
 		Session::builder()?,
 		{
 			let mut builder = Session::builder()?;
-			builder.with_independent_thread_pool()?.with_intra_threads(1)?;
+			builder.with_independent_thread_pool(true)?.with_intra_threads(1)?;
 			builder
 		},
 		{
 			let mut builder = Session::builder()?;
-			builder.with_no_environment_execution_providers()?;
+			builder.with_environment_execution_providers(false)?;
 			builder
 		}
 	] {

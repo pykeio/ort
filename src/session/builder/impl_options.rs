@@ -210,15 +210,21 @@ impl SessionBuilder {
 		Ok(self)
 	}
 
-	/// Configures this session to use its own thread pool instead of defaulting to the
-	/// [`Environment`](crate::environment::Environment)'s global thread pool if one was defined.
-	pub fn with_independent_thread_pool(&mut self) -> Result<&mut Self> {
-		self.no_global_thread_pool = true;
+	/// Configures whether this session uses its own thread pool instead of the
+	/// [`Environment`](crate::environment::Environment)'s global thread pool, if one was defined.
+	///
+	/// This option is **disabled** by default.
+	pub fn with_independent_thread_pool(&mut self, enable: bool) -> Result<&mut Self> {
+		self.no_global_thread_pool = enable;
 		Ok(self)
 	}
 
-	pub fn with_no_environment_execution_providers(&mut self) -> Result<&mut Self> {
-		self.no_env_eps = true;
+	/// Enable/disable registering the execution providers configured in the
+	/// [`Environment`](crate::environment::Environment) for this session.
+	///
+	/// This option is **enabled** by default.
+	pub fn with_environment_execution_providers(&mut self, enable: bool) -> Result<&mut Self> {
+		self.no_env_eps = !enable;
 		Ok(self)
 	}
 

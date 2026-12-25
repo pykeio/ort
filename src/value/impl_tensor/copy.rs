@@ -335,7 +335,7 @@ impl<'s> IdentitySessionHandle<'s> {
 					.with_inter_op_spinning(false)?
 					.with_intra_op_spinning(false)?
 					.with_memory_pattern(false)?
-					.with_no_environment_execution_providers()?;
+					.with_environment_execution_providers(false)?;
 				// Avoid registering the same EP twice, since that's an error.
 				if source_ep.name() != target_ep.name() {
 					builder.with_execution_providers([source_ep, target_ep])?;

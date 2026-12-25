@@ -513,8 +513,8 @@ impl EnvironmentBuilder {
 	///
 	/// [`SessionBuilder::with_execution_providers`]: crate::session::builder::SessionBuilder::with_execution_providers
 	#[must_use = "commit() must be called in order for the environment to take effect"]
-	pub fn with_execution_providers(mut self, execution_providers: impl IntoIterator<Item = impl Into<ExecutionProviderDispatch>>) -> Self {
-		self.execution_providers = execution_providers.into_iter().map(|e| e.into()).collect();
+	pub fn with_execution_providers(mut self, execution_providers: impl IntoIterator<Item = ExecutionProviderDispatch>) -> Self {
+		self.execution_providers = execution_providers.into_iter().collect();
 		self
 	}
 

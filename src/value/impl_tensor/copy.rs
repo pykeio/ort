@@ -235,7 +235,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	/// # }
 	/// ```
 	#[cfg_attr(docsrs, doc(cfg(not(all(target_family = "wasm", target_os = "unknown")))))]
-	pub fn copy_into_async(&self, target: &mut Value<Type>) -> Result<()> {
+	pub fn copy_into_async(&self, mut target: impl AsValueMut<Type>) -> Result<()> {
 		let target_inner = target.value_inner();
 		if self.dtype() != &target_inner.dtype {
 			return Err(Error::new("target data type or shape does not match source data type or shape"));

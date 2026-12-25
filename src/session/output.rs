@@ -524,9 +524,9 @@ mod tests {
 	}
 
 	#[test]
-	#[should_panic = "output name cannot be empty"]
 	fn test_empty_key() {
 		let outputs = SessionOutputs::new_empty();
-		outputs.contains_key("");
+		assert!(!outputs.contains_key(""));
+		assert!(outputs.get("").is_none());
 	}
 }

@@ -4,7 +4,7 @@ use crate::{AsPointer, error::Result, ortsys, session::builder::SessionBuilder};
 /// The default CPU execution provider, powered by MLAS.
 #[derive(Debug, Default, Clone)]
 pub struct CPU {
-	use_arena: bool
+	use_arena: Option<bool>
 }
 
 super::impl_ep!(CPU);
@@ -21,7 +21,7 @@ impl CPU {
 	/// ```
 	#[must_use]
 	pub fn with_arena_allocator(mut self, enable: bool) -> Self {
-		self.use_arena = enable;
+		self.use_arena = Some(enable);
 		self
 	}
 }
@@ -35,10 +35,10 @@ impl ExecutionProvider for CPU {
 	}
 
 	fn register(&self, session_builder: &mut SessionBuilder) -> Result<()> {
-		if self.use_arena {
-			ortsys![unsafe EnableCpuMemArena(session_builder.ptr_mut())?];
-		} else {
-			ortsys![unsafe DisableCpuMemArena(session_builder.ptr_mut())?];
+		match self.use_arena {
+			Some(true) => ortsys![unsafe EnableCpuMemArena(session_builder.ptr_mut())?],
+			Some(false) => ortsys![unsafe DisableCpuMemArena(session_builder.ptr_mut())?],
+			None => {}
 		}
 		Ok(())
 	}

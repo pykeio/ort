@@ -367,9 +367,9 @@ macro_rules! ortsys {
 		ortsys![@nonNull_panic; $($check),+];
 		_x
 	};
-	(unsafe $method:ident($($n:expr),* $(,)?)?) => {
+	(unsafe $method:ident($($n:expr),* $(,)?)?) => {{
 		ortsys![@ort: unsafe $method($($n),+) as Result]?;
-	};
+	}};
 	(unsafe $method:ident($($n:expr),* $(,)?)?; nonNull($($check:ident),+)$(;)?) => {
 		ortsys![unsafe $method($($n),*)?];
 		ortsys![@nonNull?; $($check),+];

@@ -14,8 +14,8 @@ impl ExecutionProvider for RKNPU {
 	const NAME: &'static str = "RknpuExecutionProvider";
 
 	fn register(&self, session_builder: &mut SessionBuilder) -> Result<()> {
-		super::define_ep_register!(OrtSessionOptionsAppendExecutionProvider_RKNPU(options: *mut ort_sys::OrtSessionOptions) -> ort_sys::OrtStatusPtr);
-		unsafe { Error::result_from_status(OrtSessionOptionsAppendExecutionProvider_RKNPU(session_builder.ptr_mut())) }?;
+		super::define_ep_register!(OrtSessionOptionsAppendExecutionProvider_Rknpu(options: *mut ort_sys::OrtSessionOptions) -> ort_sys::OrtStatusPtr);
+		unsafe { Error::result_from_status(OrtSessionOptionsAppendExecutionProvider_Rknpu(session_builder.ptr_mut())) }?;
 		session_builder.record_execution_provider(Self::NAME, false); // TODO: assumption!
 		Ok(())
 	}

@@ -86,7 +86,7 @@ impl<Type: SequenceValueTypeMarker + Sized> Value<Type> {
 
 				let mut vec = Vec::with_capacity(len);
 				for i in 0..len {
-					let value = extract_from_sequence(self.ptr(), i, &allocator)?;
+					let value = extract_from_sequence(self.ptr(), i.try_into().map_err(|_| Error::new("unrealistically large sequence"))?, &allocator)?;
 
 					let value_type = value.dtype();
 					if !OtherType::can_downcast(value.dtype()) {
@@ -166,7 +166,7 @@ impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized> Value<SequenceValu
 	}
 
 	pub fn get(&self, index: usize) -> Option<Value<T>> {
-		extract_from_sequence(self.ptr(), index, &Allocator::default())
+		extract_from_sequence(self.ptr(), index.try_into().ok()?, &Allocator::default())
 			.ok()
 			.and_then(|x| x.downcast().ok())
 	}
@@ -200,9 +200,9 @@ impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized> Value<SequenceValu
 	}
 }
 
-fn extract_from_sequence(ptr: *const ort_sys::OrtValue, i: usize, allocator: &Allocator) -> Result<DynValue> {
+fn extract_from_sequence(ptr: *const ort_sys::OrtValue, i: i32, allocator: &Allocator) -> Result<DynValue> {
 	let mut value_ptr = ptr::null_mut();
-	ortsys![unsafe GetValue(ptr, i as _, allocator.ptr().cast_mut(), &mut value_ptr)?; nonNull(value_ptr)];
+	ortsys![unsafe GetValue(ptr, i, allocator.ptr().cast_mut(), &mut value_ptr)?; nonNull(value_ptr)];
 	Ok(unsafe { Value::from_ptr(value_ptr, Some(allocator)) })
 }
 

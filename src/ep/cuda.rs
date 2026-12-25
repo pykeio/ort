@@ -18,9 +18,9 @@ impl AttentionBackend {
 
 	pub const TRT_FLASH_ATTENTION: Self = Self(1 << 5);
 	pub const TRT_CROSS_ATTENTION: Self = Self(1 << 6);
-	pub const TRT_CAUSAL_ATTENTION: Self = Self(1 << 7);
 
 	pub const LEAN_ATTENTION: Self = Self(1 << 8);
+	pub const DECODER_ATTENTION: Self = Self(1 << 9);
 
 	pub fn none() -> Self {
 		AttentionBackend(0)
@@ -34,7 +34,8 @@ impl AttentionBackend {
 			| Self::MATH
 			| Self::TRT_FLASH_ATTENTION
 			| Self::TRT_CROSS_ATTENTION
-			| Self::TRT_CAUSAL_ATTENTION
+			| Self::LEAN_ATTENTION
+			| Self::DECODER_ATTENTION
 	}
 }
 

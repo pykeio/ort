@@ -259,7 +259,7 @@ impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq + 'static, V: IntoTens
 				None,
 				None,
 				ValueFlags::DROP | ValueFlags::UPGRADABLE,
-				Some(Box::new(values))
+				None
 			),
 			_markers: PhantomData
 		})

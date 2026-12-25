@@ -141,7 +141,7 @@ unsafe impl Send for ExecutionProviderDispatch {}
 unsafe impl Sync for ExecutionProviderDispatch {}
 
 impl ExecutionProviderDispatch {
-	pub(crate) fn new<E: ExecutionProvider>(ep: E) -> ExecutionProviderDispatch {
+	pub fn new<E: ExecutionProvider + 'static>(ep: E) -> ExecutionProviderDispatch {
 		fn register<E: ExecutionProvider>(ep: *const (), session_builder: &mut SessionBuilder) -> Result<()> {
 			let ep = unsafe { &*ep.cast::<E>() };
 			ep.register(session_builder)
@@ -194,6 +194,12 @@ impl ExecutionProviderDispatch {
 impl Drop for ExecutionProviderDispatch {
 	fn drop(&mut self) {
 		(self.vtable.drop)(self.ep);
+	}
+}
+
+impl<E: ExecutionProvider + 'static> From<E> for ExecutionProviderDispatch {
+	fn from(ep: E) -> Self {
+		ExecutionProviderDispatch::new(ep)
 	}
 }
 
@@ -320,12 +326,6 @@ macro_rules! impl_ep {
 			#[must_use]
 			pub fn build(self) -> $crate::ep::ExecutionProviderDispatch {
 				self.into()
-			}
-		}
-
-		impl From<$symbol> for $crate::ep::ExecutionProviderDispatch {
-			fn from(value: $symbol) -> Self {
-				$crate::ep::ExecutionProviderDispatch::new(value)
 			}
 		}
 	};

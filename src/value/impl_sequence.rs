@@ -158,11 +158,17 @@ impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized> Value<SequenceValu
 	}
 
 	#[inline]
-	#[allow(clippy::len_without_is_empty)] // Sequences cannot be empty.
 	pub fn len(&self) -> usize {
 		let mut len = 0;
 		ortsys![unsafe GetValueCount(self.ptr(), &mut len).expect("infallible")];
 		len
+	}
+
+	#[inline]
+	pub fn is_empty(&self) -> bool {
+		let mut len = 0;
+		ortsys![unsafe GetValueCount(self.ptr(), &mut len).expect("infallible")];
+		len == 0
 	}
 
 	pub fn get(&self, index: usize) -> Option<Value<T>> {

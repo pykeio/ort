@@ -92,17 +92,17 @@ pub struct ShapeInferenceContext {
 }
 
 impl ShapeInferenceContext {
-	pub fn inputs(&self) -> Vec<ValueType> {
+	pub fn inputs(&self) -> Result<Vec<ValueType>> {
 		let mut count = 0;
-		ortsys![unsafe ShapeInferContext_GetInputCount(self.ptr(), &mut count).expect("failed to get input count")];
+		ortsys![unsafe ShapeInferContext_GetInputCount(self.ptr(), &mut count)?];
 
 		let mut tys = Vec::with_capacity(count);
 		for i in 0..count {
 			let mut ty_info = ptr::null_mut();
-			ortsys![unsafe ShapeInferContext_GetInputTypeShape(self.ptr(), i, &mut ty_info).expect("failed to get info type"); nonNull(ty_info)];
+			ortsys![unsafe ShapeInferContext_GetInputTypeShape(self.ptr(), i, &mut ty_info)?; nonNull(ty_info)];
 			tys.push(unsafe { extract_data_type_from_tensor_info(ty_info) });
 		}
-		tys
+		Ok(tys)
 	}
 
 	pub fn attr<T: FromOpAttr>(&self, name: impl AsRef<str>) -> Result<T> {

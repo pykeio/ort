@@ -61,8 +61,8 @@ impl KernelContext {
 		Self { ptr, should_release }
 	}
 
-	pub fn attr<T: FromKernelContext>(&self, name: impl AsRef<str>) -> Option<T> {
-		with_cstr(name.as_ref().as_bytes(), &|name| unsafe { T::from_info(self.ptr.as_ptr(), name.as_ptr()) }).ok()
+	pub fn attr<T: FromKernelContext>(&self, name: impl AsRef<str>) -> Result<T> {
+		with_cstr(name.as_ref().as_bytes(), &|name| unsafe { T::from_info(self.ptr.as_ptr(), name.as_ptr()) })
 	}
 
 	pub fn inputs(&self) -> Result<Vec<Outlet>> {

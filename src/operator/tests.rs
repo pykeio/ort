@@ -162,7 +162,7 @@ impl Operator for AttrTesterIntFloat {
 		assert!(matches!(ctx.attr::<Vec<i64>>("ints").as_deref(), Ok(&[3, 4, 5])));
 		assert!(matches!(ctx.attr::<Vec<f32>>("floats").as_deref(), Ok(&[6., 7., 8.])));
 
-		ctx.set_output(0, &ctx.inputs()[0])?;
+		ctx.set_output(0, &ctx.inputs()?[0])?;
 
 		Ok(())
 	}
@@ -203,14 +203,14 @@ impl Operator for AttrTesterString {
 	fn infer_shape(&self, ctx: &mut ShapeInferenceContext) -> Result<()> {
 		assert!(matches!(ctx.attr::<String>("a_string").as_deref(), Ok("iamastring")));
 
-		ctx.set_output(0, &ctx.inputs()[0])?;
+		ctx.set_output(0, &ctx.inputs()?[0])?;
 
 		Ok(())
 	}
 
 	fn create_kernel(&self, ctx: &KernelContext) -> Result<Self::Kernel> {
 		#[cfg(feature = "api-25")]
-		assert_eq!(ctx.attr::<Vec<String>>("strings"), Some(vec![String::from("more"), String::from("strings")]));
+		assert_eq!(ctx.attr::<Vec<String>>("strings")?, vec![String::from("more"), String::from("strings")]);
 
 		Ok(Box::new(|ctx: &ComputeContext| {
 			let x = ctx.input(0)?.ok_or_else(|| Error::new("missing input"))?;
@@ -257,7 +257,7 @@ impl Operator for CopyTensorArrayAllVariadic {
 	}
 
 	fn infer_shape(&self, ctx: &mut ShapeInferenceContext) -> Result<()> {
-		for (i, input) in ctx.inputs().into_iter().enumerate() {
+		for (i, input) in ctx.inputs()?.into_iter().enumerate() {
 			ctx.set_output(i, &input)?;
 		}
 
@@ -308,7 +308,7 @@ impl Operator for CopyTensorArrayCombined {
 	}
 
 	fn infer_shape(&self, ctx: &mut ShapeInferenceContext) -> Result<()> {
-		for (i, input) in ctx.inputs().into_iter().enumerate() {
+		for (i, input) in ctx.inputs()?.into_iter().enumerate() {
 			ctx.set_output(i, &input)?;
 		}
 
@@ -473,7 +473,7 @@ impl Operator for AddOne {
 	}
 
 	fn infer_shape(&self, ctx: &mut ShapeInferenceContext) -> Result<()> {
-		let input = ctx.inputs().remove(0);
+		let input = ctx.inputs()?.remove(0);
 		ctx.set_output(0, &input)
 	}
 
@@ -557,7 +557,7 @@ impl Operator for IdentityAddOne {
 	}
 
 	fn infer_shape(&self, ctx: &mut ShapeInferenceContext) -> Result<()> {
-		let input = ctx.inputs().remove(0);
+		let input = ctx.inputs()?.remove(0);
 		ctx.set_output(0, &input)
 	}
 
@@ -638,18 +638,18 @@ impl Operator for KernelInfoTester {
 
 	fn create_kernel(&self, ctx: &KernelContext) -> Result<Self::Kernel> {
 		let mut record = self.0.lock();
-		record.float = ctx.attr::<f32>("float");
-		record.floats = ctx.attr::<Vec<f32>>("floats");
-		record.int = ctx.attr::<i64>("int");
-		record.ints = ctx.attr::<Vec<i64>>("ints");
-		record.string = ctx.attr::<String>("string");
-		record.strings = ctx.attr::<Vec<String>>("strings");
-		record.tensor = ctx.attr::<Tensor<f32>>("tensor").map(|t| {
+		record.float = ctx.attr::<f32>("float").ok();
+		record.floats = ctx.attr::<Vec<f32>>("floats").ok();
+		record.int = ctx.attr::<i64>("int").ok();
+		record.ints = ctx.attr::<Vec<i64>>("ints").ok();
+		record.string = ctx.attr::<String>("string").ok();
+		record.strings = ctx.attr::<Vec<String>>("strings").ok();
+		record.tensor = ctx.attr::<Tensor<f32>>("tensor").ok().map(|t| {
 			let (shape, data) = t.extract_tensor();
 			(shape.to_vec(), data.to_vec())
 		});
-		record.missing = ctx.attr::<i64>("does_not_exist");
-		record.wrong_type = ctx.attr::<String>("int");
+		record.missing = ctx.attr::<i64>("does_not_exist").ok();
+		record.wrong_type = ctx.attr::<String>("int").ok();
 
 		let describe = |outlets: Vec<Outlet>| -> Outlets { outlets.into_iter().map(|o| (o.name().to_string(), o.dtype().tensor_type())).collect() };
 		record.inputs = describe(ctx.inputs()?);

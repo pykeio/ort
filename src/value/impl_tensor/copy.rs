@@ -327,7 +327,7 @@ impl<'s> IdentitySessionHandle<'s> {
 
 				let mut builder = Session::builder()?;
 				builder
-					.with_optimization_level(GraphOptimizationLevel::Level3)?
+					.with_optimization_level(GraphOptimizationLevel::All)?
 					// since these sessions are persistent for the lifetime of the program, keep them as lean as possible
 					// by disabling threading & memory optimizations (there's only 1 operation in the graph anyway)
 					.with_intra_threads(1)?

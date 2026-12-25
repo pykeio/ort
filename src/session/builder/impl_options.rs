@@ -405,7 +405,7 @@ impl SessionBuilder {
 /// The optimizations belonging to one level are performed after the optimizations of the previous level have been
 /// applied (e.g., extended optimizations are applied after basic optimizations have been applied).
 ///
-/// **All optimizations (i.e. [`GraphOptimizationLevel::Level3`]) are enabled by default.**
+/// **All optimizations (i.e. [`GraphOptimizationLevel::All`]) are enabled by default.**
 ///
 /// # Online/offline mode
 /// All optimizations can be performed either online or offline. In online mode, when initializing an inference session,
@@ -422,7 +422,7 @@ impl SessionBuilder {
 /// - When layout optimizations are enabled, the offline mode can only be used on compatible hardware to the environment
 ///   when the offline model is saved. For example, if model has layout optimized for AVX2, the offline model would
 ///   require CPUs that support AVX2.
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Default, Debug, Clone, Copy, Eq, PartialEq, Hash, Ord, PartialOrd)]
 #[non_exhaustive]
 pub enum GraphOptimizationLevel {
 	/// Disables all graph optimizations.
@@ -473,6 +473,7 @@ pub enum GraphOptimizationLevel {
 	/// layout rather than NCHW to improve spatial locality for some targets.
 	Level3,
 	/// Enable all optimizations.
+	#[default]
 	All
 }
 

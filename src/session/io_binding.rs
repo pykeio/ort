@@ -91,8 +91,8 @@ use crate::{
 ///
 /// 	// changes made to the bound input will be seen by the next run
 /// 	let mut latents = io_binding.input_mut("latents")?;
-/// 	let mut latents = latents.try_extract_array_mut::<f32>()?;
-/// 	latents += &noise_pred.try_extract_array::<f32>()?;
+/// 	let mut latents = latents.try_extract_array_mut::<f32, ndarray::Ix4>()?;
+/// 	latents += &noise_pred.try_extract_array::<f32, ndarray::Ix4>()?;
 /// }
 /// # Ok(())
 /// # }
@@ -495,6 +495,9 @@ impl Drop for IoBinding {
 #[cfg(test)]
 mod tests {
 	#[cfg(feature = "ndarray")]
+	use ndarray::IxDyn;
+
+	#[cfg(feature = "ndarray")]
 	use crate::test_util::{download_model, mnist};
 	use crate::{
 		ErrorCode, Result,
@@ -619,13 +622,16 @@ mod tests {
 			&MemoryInfo::new(AllocationDevice::CPU, 0, AllocatorType::Device, MemoryType::CPUOutput)?
 		)?;
 
-		binding.input_mut(input_name)?.try_extract_array_mut::<f32>()?.assign(&mnist::get_image());
+		binding
+			.input_mut(input_name)?
+			.try_extract_array_mut::<f32, IxDyn>()?
+			.assign(&mnist::get_image());
 		{
 			let outputs = session.run_binding(&binding)?;
 			let probabilities = mnist::extract_probabilities(&outputs[0])?;
 			assert_eq!(probabilities[0].0, 5);
 		}
-		assert_eq!(binding.input(input_name).expect("").try_extract_array::<f32>()?, mnist::get_image().into_dyn());
+		assert_eq!(binding.input(input_name).expect("").try_extract_array::<f32, IxDyn>()?, mnist::get_image().into_dyn());
 
 		let data: &'static [f32] = Box::leak(mnist::get_image().into_raw_vec_and_offset().0.into_boxed_slice());
 		binding.bind_input(input_name.clone(), TensorRef::from_array_view(([1_usize, 1, 28, 28], data))?)?;

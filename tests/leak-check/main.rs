@@ -1,3 +1,4 @@
+use ndarray::IxDyn;
 use ort::{
 	ep,
 	memory::{AllocationDevice, Allocator, AllocatorType, MemoryInfo, MemoryType},
@@ -100,7 +101,7 @@ fn main() -> ort::Result<()> {
 	}
 	{
 		let values = session.run(ort::inputs![&value1, &value2])?;
-		let _ = values[0].try_extract_array::<i32>()?;
+		let _ = values[0].try_extract_array::<i32, IxDyn>()?;
 	}
 
 	{

@@ -194,6 +194,13 @@ impl From<crate::LoadDynamicError> for Error {
 	}
 }
 
+#[cfg(feature = "ndarray")]
+impl From<ndarray::ShapeError> for Error {
+	fn from(value: ndarray::ShapeError) -> Self {
+		Error::wrap(value)
+	}
+}
+
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ErrorCode {

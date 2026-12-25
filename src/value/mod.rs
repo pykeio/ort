@@ -692,7 +692,7 @@ mod tests {
 			key: TensorElementType::String,
 			value: TensorElementType::Float32
 		}))));
-		assert_eq!(ty.to_string(), "Option<Sequence<Map<String, f32>>>");
+		assert_eq!(ty.to_string(), "Optional<Sequence<Map<String, f32>>>");
 		assert_eq!(ty.tensor_shape(), None);
 		assert_eq!(ty.tensor_type(), None);
 		assert!(!ty.is_tensor() && !ty.is_map() && !ty.is_sequence());

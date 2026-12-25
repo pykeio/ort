@@ -34,8 +34,8 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 	/// let array = ndarray::Array4::<f32>::ones((1, 16, 16, 3));
 	/// let value = TensorRef::from_array_view(array.view())?.into_dyn();
 	///
-	/// let extracted = value.try_extract_array::<f32>()?;
-	/// assert_eq!(array.view().into_dyn(), extracted);
+	/// let extracted = value.try_extract_array::<f32, ndarray::Ix4>()?;
+	/// assert_eq!(array.view(), extracted);
 	/// # 	Ok(())
 	/// # }
 	/// ```
@@ -50,9 +50,10 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 	/// [`DynValue`]: crate::value::DynValue
 	#[cfg(feature = "ndarray")]
 	#[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-	pub fn try_extract_array<T: PrimitiveTensorElementType>(&self) -> Result<ndarray::ArrayViewD<'_, T>> {
-		extract_tensor(self, T::into_tensor_element_type())
-			.and_then(|(ptr, shape)| Ok(unsafe { ndarray::ArrayView::from_shape_ptr(array_dim::<T>(shape)?, data_ptr(ptr, num_elements(shape)?)?) }))
+	pub fn try_extract_array<T: PrimitiveTensorElementType, D: ndarray::Dimension>(&self) -> Result<ndarray::ArrayView<'_, T, D>> {
+		extract_tensor(self, T::into_tensor_element_type()).and_then(|(ptr, shape)| {
+			Ok(unsafe { ndarray::ArrayView::from_shape_ptr(array_dim::<T>(shape)?, data_ptr(ptr, num_elements(shape)?)?) }.into_dimensionality()?)
+		})
 	}
 
 	/// Attempt to extract the singular value from a scalar tensor of type `T`.
@@ -140,10 +141,12 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 	/// ```
 	#[cfg(feature = "ndarray")]
 	#[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-	pub fn try_extract_string_array(&self) -> Result<ndarray::ArrayD<String>> {
+	pub fn try_extract_string_array<D: ndarray::Dimension>(&self) -> Result<ndarray::Array<String, D>> {
 		extract_tensor(self, TensorElementType::String).and_then(|(ptr, shape)| {
 			let strings = extract_strings(ptr, shape)?;
-			Ok(ndarray::Array::from_shape_vec(shape.to_ixdyn(), strings).expect("Shape extracted from tensor didn't match tensor contents"))
+			Ok(ndarray::Array::from_shape_vec(shape.to_ixdyn(), strings)
+				.expect("Shape extracted from tensor didn't match tensor contents")
+				.into_dimensionality()?)
 		})
 	}
 
@@ -209,7 +212,7 @@ mut_methods! {
 		/// let mut array = ndarray::Array4::<f32>::ones((1, 16, 16, 3));
 		/// {
 		/// 	let mut value = TensorRefMut::from_array_view_mut(array.view_mut())?.into_dyn();
-		/// 	let mut extracted = value.try_extract_array_mut::<f32>()?;
+		/// 	let mut extracted = value.try_extract_array_mut::<f32, ndarray::Ix4>()?;
 		/// 	extracted[[0, 0, 0, 1]] = 0.0;
 		/// }
 		///
@@ -227,9 +230,9 @@ mut_methods! {
 		/// [`DynValue`]: crate::value::DynValue
 		#[cfg(feature = "ndarray")]
 		#[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-		pub fn try_extract_array_mut[T: PrimitiveTensorElementType](&mut self) -> Result<ndarray::ArrayViewMutD<'_, T>> {
+		pub fn try_extract_array_mut[T: PrimitiveTensorElementType, D: ndarray::Dimension](&mut self) -> Result<ndarray::ArrayViewMut<'_, T, D>> {
 			extract_tensor::<Type>(self, T::into_tensor_element_type())
-				.and_then(|(ptr, shape)| Ok(unsafe { ndarray::ArrayViewMut::from_shape_ptr(array_dim::<T>(shape)?, data_ptr(ptr, num_elements(shape)?)?) }))
+				.and_then(|(ptr, shape)| Ok(unsafe { ndarray::ArrayViewMut::from_shape_ptr(array_dim::<T>(shape)?, data_ptr(ptr, num_elements(shape)?)?) }.into_dimensionality()?))
 		}
 
 		/// Attempt to extract the underlying data into a view tuple, consisting of the tensor's shape and a
@@ -390,14 +393,14 @@ impl<T: PrimitiveTensorElementType + Debug> Tensor<T> {
 	/// let array = ndarray::Array4::<f32>::ones((1, 16, 16, 3));
 	/// let tensor = TensorRef::from_array_view(&array)?;
 	///
-	/// let extracted = tensor.extract_array();
-	/// assert_eq!(array.view().into_dyn(), extracted);
+	/// let extracted = tensor.extract_array::<ndarray::Ix4>();
+	/// assert_eq!(array.view(), extracted);
 	/// # 	Ok(())
 	/// # }
 	/// ```
 	#[cfg(feature = "ndarray")]
 	#[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-	pub fn extract_array(&self) -> ndarray::ArrayViewD<'_, T> {
+	pub fn extract_array<D: ndarray::Dimension>(&self) -> ndarray::ArrayView<'_, T, D> {
 		self.try_extract_array().expect("Failed to extract tensor")
 	}
 
@@ -432,7 +435,7 @@ mut_methods! {
 		/// let mut array = ndarray::Array4::<f32>::ones((1, 16, 16, 3));
 		/// {
 		/// 	let mut tensor = TensorRefMut::from_array_view_mut(array.view_mut())?;
-		/// 	let mut extracted = tensor.extract_array_mut();
+		/// 	let mut extracted = tensor.extract_array_mut::<ndarray::Ix4>();
 		/// 	extracted[[0, 0, 0, 1]] = 0.0;
 		/// }
 		///
@@ -442,7 +445,7 @@ mut_methods! {
 		/// ```
 		#[cfg(feature = "ndarray")]
 		#[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-		pub fn extract_array_mut(&mut self) -> ndarray::ArrayViewMutD<'_, T> {
+		pub fn extract_array_mut[D: ndarray::Dimension](&mut self) -> ndarray::ArrayViewMut<'_, T, D> {
 			self.try_extract_array_mut().expect("Failed to extract tensor")
 		}
 
@@ -502,11 +505,13 @@ mod tests {
 	#[test]
 	#[cfg(feature = "ndarray")]
 	fn test_extract_oversized_empty_array() -> Result<()> {
+		use ndarray::IxDyn;
+
 		let Ok(mut tensor) = Tensor::<f32>::new(&Allocator::default(), Shape::new([0, i64::MAX / 2, i64::MAX / 2])) else {
 			return Ok(());
 		};
-		assert!(tensor.try_extract_array::<f32>().is_err());
-		assert!(tensor.try_extract_array_mut::<f32>().is_err());
+		assert!(tensor.try_extract_array::<f32, IxDyn>().is_err());
+		assert!(tensor.try_extract_array_mut::<f32, IxDyn>().is_err());
 		assert_eq!(tensor.try_extract_tensor::<f32>()?.1.len(), 0);
 		Ok(())
 	}
@@ -522,7 +527,7 @@ mod tests {
 		assert!(tensor.try_extract_tensor::<bool>().is_err());
 		assert!(tensor.try_extract_tensor_mut::<bool>().is_err());
 		#[cfg(feature = "ndarray")]
-		assert!(tensor.try_extract_array::<bool>().is_err());
+		assert!(tensor.try_extract_array::<bool, ndarray::IxDyn>().is_err());
 		assert!(!tensor[[0]]);
 		assert!(catch_unwind(AssertUnwindSafe(|| tensor[[2]])).is_err());
 

@@ -67,8 +67,8 @@ fn test_dyn_shape() -> ort::Result<()> {
 		let input = ndarray::Array2::<f32>::from_shape_fn((batch, 3), |(i, j)| (i * 3 + j) as f32);
 		let outputs = session.run(ort::inputs![TensorRef::from_array_view(&input)?])?;
 
-		assert_eq!(outputs["y"].try_extract_array::<f32>()?, input.mapv(|x| x * 2.0).into_dyn());
-		assert_eq!(outputs["z"].try_extract_array::<f32>()?, (input + ndarray::arr1(&[1.0, 2.0, 3.0])).into_dyn());
+		assert_eq!(outputs["y"].try_extract_array()?, input.mapv(|x| x * 2.0));
+		assert_eq!(outputs["z"].try_extract_array()?, (input + ndarray::arr1(&[1.0, 2.0, 3.0])));
 	}
 
 	Ok(())

@@ -383,7 +383,7 @@ fn extract_strings(ptr: *mut ort_sys::OrtValue, shape: &Shape) -> Result<Vec<Str
 	Ok(strings)
 }
 
-impl<T: PrimitiveTensorElementType + Debug> Tensor<T> {
+impl<T: PrimitiveTensorElementType> Tensor<T> {
 	/// Extracts the underlying data into a read-only [`ndarray::ArrayView`].
 	///
 	/// ```
@@ -425,7 +425,7 @@ impl<T: PrimitiveTensorElementType + Debug> Tensor<T> {
 }
 
 mut_methods! {
-	impl[T: PrimitiveTensorElementType + Debug] TensorValueType<T> {
+	impl[T: PrimitiveTensorElementType] TensorValueType<T> {
 		/// Extracts the underlying data into a mutable [`ndarray::ArrayViewMut`].
 		///
 		/// ```

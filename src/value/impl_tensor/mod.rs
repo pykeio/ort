@@ -49,8 +49,8 @@ impl TensorValueTypeMarker for DynTensorValueType {
 impl DefiniteTensorValueTypeMarker for DynTensorValueType {}
 
 #[derive(Debug)]
-pub struct TensorValueType<T: IntoTensorElementType + Debug>(PhantomData<T>);
-impl<T: IntoTensorElementType + Debug> ValueTypeMarker for TensorValueType<T> {
+pub struct TensorValueType<T: IntoTensorElementType>(PhantomData<T>);
+impl<T: IntoTensorElementType> ValueTypeMarker for TensorValueType<T> {
 	fn fmt(f: &mut fmt::Formatter) -> fmt::Result {
 		f.write_str("Tensor<")?;
 		<TensorElementType as fmt::Display>::fmt(&T::into_tensor_element_type(), f)?;
@@ -59,10 +59,10 @@ impl<T: IntoTensorElementType + Debug> ValueTypeMarker for TensorValueType<T> {
 
 	private_impl!();
 }
-impl<T: IntoTensorElementType + Debug> TensorValueTypeMarker for TensorValueType<T> {
+impl<T: IntoTensorElementType> TensorValueTypeMarker for TensorValueType<T> {
 	private_impl!();
 }
-impl<T: IntoTensorElementType + Debug> DefiniteTensorValueTypeMarker for TensorValueType<T> {}
+impl<T: IntoTensorElementType> DefiniteTensorValueTypeMarker for TensorValueType<T> {}
 
 /// A tensor [`Value`] whose data type is unknown.
 pub type DynTensor = Value<DynTensorValueType>;
@@ -326,7 +326,7 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 	}
 }
 
-impl<T: IntoTensorElementType + Debug> DowncastableTarget for TensorValueType<T> {
+impl<T: IntoTensorElementType> DowncastableTarget for TensorValueType<T> {
 	fn can_downcast(dtype: &ValueType) -> bool {
 		match dtype {
 			ValueType::Tensor { ty, .. } => *ty == T::into_tensor_element_type(),
@@ -337,7 +337,7 @@ impl<T: IntoTensorElementType + Debug> DowncastableTarget for TensorValueType<T>
 	private_impl!();
 }
 
-impl<T: IntoTensorElementType + Debug> From<Value<TensorValueType<T>>> for DynValue {
+impl<T: IntoTensorElementType> From<Value<TensorValueType<T>>> for DynValue {
 	fn from(value: Value<TensorValueType<T>>) -> Self {
 		value.into_dyn()
 	}
@@ -348,7 +348,7 @@ impl From<Value<DynTensorValueType>> for DynValue {
 	}
 }
 
-impl<T: IntoTensorElementType + Clone + Debug, const N: usize> Index<[i64; N]> for Tensor<T> {
+impl<T: IntoTensorElementType + Clone, const N: usize> Index<[i64; N]> for Tensor<T> {
 	type Output = T;
 	fn index(&self, index: [i64; N]) -> &Self::Output {
 		// Interestingly, the `TensorAt` API doesn't check if the tensor is on CPU, so we have to perform the check
@@ -365,7 +365,7 @@ impl<T: IntoTensorElementType + Clone + Debug, const N: usize> Index<[i64; N]> f
 		unsafe { out.cast::<T>().as_ref() }
 	}
 }
-impl<T: IntoTensorElementType + Clone + Debug, const N: usize> IndexMut<[i64; N]> for Tensor<T> {
+impl<T: IntoTensorElementType + Clone, const N: usize> IndexMut<[i64; N]> for Tensor<T> {
 	fn index_mut(&mut self, index: [i64; N]) -> &mut Self::Output {
 		if !self.memory_info().is_cpu_accessible() {
 			panic!("Cannot directly index a tensor which is not allocated on the CPU.");

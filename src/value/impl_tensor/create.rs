@@ -2,7 +2,6 @@ use alloc::{boxed::Box, ffi::CString, format, string::String, sync::Arc, vec::Ve
 use core::{
 	any::Any,
 	ffi::c_void,
-	fmt::Debug,
 	marker::PhantomData,
 	mem::{self, size_of},
 	ptr::{self, NonNull}
@@ -93,7 +92,7 @@ impl Tensor<String> {
 	}
 }
 
-impl<T: PrimitiveTensorElementType + Debug> Tensor<T> {
+impl<T: PrimitiveTensorElementType> Tensor<T> {
 	/// Construct a tensor via a given allocator with a given shape and datatype. The data in the tensor will be
 	/// **uninitialized**.
 	///
@@ -195,7 +194,7 @@ fn tensor_from_array(
 	})
 }
 
-impl<'a, T: PrimitiveTensorElementType + Debug> TensorRef<'a, T> {
+impl<'a, T: PrimitiveTensorElementType> TensorRef<'a, T> {
 	/// Construct a tensor from borrowed data.
 	///
 	/// Borrowed tensors can be created from:
@@ -232,7 +231,7 @@ impl<'a, T: PrimitiveTensorElementType + Debug> TensorRef<'a, T> {
 	}
 }
 
-impl<'a, T: PrimitiveTensorElementType + Debug> TensorRefMut<'a, T> {
+impl<'a, T: PrimitiveTensorElementType> TensorRefMut<'a, T> {
 	/// Construct a mutable tensor view from borrowed data. Modifying data through this view will modify the
 	/// underlying buffer as well.
 	///

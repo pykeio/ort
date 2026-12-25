@@ -358,10 +358,14 @@ pub(crate) fn apply_environment_execution_providers(session_builder: &mut Sessio
 		.filter(|ep| !session_builder.registered_eps.iter().any(|c| &**c == ep.name()))
 		.cloned()
 		.collect::<Vec<_>>();
-	apply_execution_providers(session_builder, &new_eps, "environment")
+	apply_execution_providers(session_builder, new_eps.iter().cloned(), "environment")
 }
 
-pub(crate) fn apply_execution_providers(session_builder: &mut SessionBuilder, eps: &[ExecutionProviderDispatch], source: &'static str) -> Result<()> {
+pub(crate) fn apply_execution_providers(
+	session_builder: &mut SessionBuilder,
+	eps: impl Iterator<Item = ExecutionProviderDispatch>,
+	source: &'static str
+) -> Result<()> {
 	fn register_inner(session_builder: &mut SessionBuilder, ep: &ExecutionProviderDispatch, #[allow(unused)] source: &'static str) -> Result<bool> {
 		if let Err(e) = ep.register(session_builder) {
 			if ep.error_on_failure {
@@ -376,13 +380,15 @@ pub(crate) fn apply_execution_providers(session_builder: &mut SessionBuilder, ep
 		}
 	}
 
-	let mut fallback_to_cpu = !eps.is_empty();
+	let mut is_empty = true;
+	let mut fallback_to_cpu = true;
 	for ep in eps {
-		if register_inner(session_builder, ep, source)? {
+		is_empty = false;
+		if register_inner(session_builder, &ep, source)? {
 			fallback_to_cpu = false;
 		}
 	}
-	if fallback_to_cpu {
+	if fallback_to_cpu && !is_empty {
 		crate::warn!("No execution providers from {source} registered successfully; may fall back to CPU.");
 	}
 	Ok(())

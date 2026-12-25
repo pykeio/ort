@@ -37,8 +37,8 @@ impl SessionBuilder {
 	/// - **Indiscriminate use of [`SessionBuilder::with_execution_providers`] in a library** (e.g. always enabling
 	///   CUDA) **is discouraged** unless you allow the user to configure the execution providers by providing a `Vec`
 	///   of [`ExecutionProviderDispatch`]es.
-	pub fn with_execution_providers(&mut self, execution_providers: impl AsRef<[ExecutionProviderDispatch]>) -> Result<&mut Self> {
-		apply_execution_providers(self, execution_providers.as_ref(), "session options")?;
+	pub fn with_execution_providers(&mut self, execution_providers: impl IntoIterator<Item = impl Into<ExecutionProviderDispatch>>) -> Result<&mut Self> {
+		apply_execution_providers(self, execution_providers.into_iter().map(|e| e.into()), "session options")?;
 		Ok(self)
 	}
 

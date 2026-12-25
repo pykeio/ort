@@ -22,7 +22,7 @@ use crate::{
 	ortsys,
 	session::{OutputAliasGuard, SessionInputs, SessionOutputs, builder::SessionBuilder},
 	util::{char_p_to_string, run_on_drop, with_cstr_ptr_array},
-	value::{IntoTensorElementType, Outlet, Shape, SymbolicDimensions, Tensor, TensorElementType, Value, ValueFlags, ValueInner, ValueType}
+	value::{IntoTensorElementType, Outlet, Tensor, Value, ValueFlags, ValueInner, ValueType}
 };
 
 #[derive(Debug)]
@@ -325,12 +325,8 @@ fn extract_outlets(
 			unsafe { allocator.free(name_bytes.cast_mut()) };
 			Ok(Outlet::new(
 				name,
-				// TODO: replace this with ::Unknown/::Opaque when i get around to those
-				ValueType::Tensor {
-					ty: TensorElementType::Float32,
-					shape: Shape::scalar(),
-					dimension_symbols: SymbolicDimensions::empty(0)
-				}
+				// training API doesn't tell us
+				ValueType::Unknown
 			))
 		})
 		.collect::<Result<Vec<Outlet>>>()

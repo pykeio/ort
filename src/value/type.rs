@@ -12,7 +12,7 @@ use core::{
 use smallvec::{SmallVec, smallvec};
 
 use crate::{
-	Result, ortsys,
+	Error, ErrorCode, Result, ortsys,
 	util::{self, c_enum, run_on_drop, with_cstr, with_cstr_ptr_array},
 	value::{Shape, SymbolicDimensions, TensorElementType}
 };
@@ -76,22 +76,16 @@ pub enum ValueType {
 	Sequence(Box<ValueType>),
 	/// A map/dictionary from one element type to another.
 	Map {
-		/// The map key type. Allowed types are:
-		/// - [`TensorElementType::Int8`]
-		/// - [`TensorElementType::Int16`]
-		/// - [`TensorElementType::Int32`]
-		/// - [`TensorElementType::Int64`]
-		/// - [`TensorElementType::Uint8`]
-		/// - [`TensorElementType::Uint16`]
-		/// - [`TensorElementType::Uint32`]
-		/// - [`TensorElementType::Uint64`]
-		/// - [`TensorElementType::String`]
+		/// The map key type. ONNX Runtime can only create & read maps with [`TensorElementType::Int64`] or
+		/// [`TensorElementType::String`] keys.
 		key: TensorElementType,
 		/// The map value type.
 		value: TensorElementType
 	},
 	/// An optional value, which may or may not contain a [`Value`][super::Value].
-	Optional(Box<ValueType>)
+	Optional(Box<ValueType>),
+	/// A type `ort` doesn't know how to represent, like an opaque type defined by a custom operator.
+	Unknown
 }
 
 impl ValueType {
@@ -133,7 +127,7 @@ impl ValueType {
 						let ty = unsafe { extract_data_type_from_map_info(info_ptr) };
 						ValueType::Sequence(Box::new(ty))
 					}
-					_ => panic!("expected sequence value element type to be tensor or map")
+					_ => ValueType::Sequence(Box::new(ValueType::Unknown))
 				}
 			}
 			Some(ort_sys::ONNXType::ONNX_TYPE_MAP) => {
@@ -150,7 +144,7 @@ impl ValueType {
 
 				ValueType::Optional(Box::new(unsafe { ValueType::from_type_info(contained_type) }))
 			}
-			_ => panic!("value has unknown type")
+			_ => ValueType::Unknown
 		}
 	}
 
@@ -231,6 +225,7 @@ impl ValueType {
 				let _guard = util::run_on_drop(|| ortsys![unsafe ReleaseTypeInfo(ty)]);
 				ortsys![@editor: unsafe CreateOptionalTypeInfo(ty, &mut info_ptr)?];
 			}
+			Self::Unknown => return Err(Error::new_with_code(ErrorCode::InvalidArgument, "cannot create type info for an unknown type"))
 		}
 		Ok(info_ptr)
 	}
@@ -320,7 +315,8 @@ impl fmt::Display for ValueType {
 			}
 			ValueType::Map { key, value } => write!(f, "Map<{key}, {value}>"),
 			ValueType::Sequence(inner) => write!(f, "Sequence<{inner}>"),
-			ValueType::Optional(inner) => write!(f, "Optional<{inner}>")
+			ValueType::Optional(inner) => write!(f, "Optional<{inner}>"),
+			ValueType::Unknown => f.write_str("Unknown")
 		}
 	}
 }
@@ -500,5 +496,12 @@ mod tests {
 		assert_eq!(ty, ty2);
 
 		Ok(())
+	}
+
+	#[test]
+	fn test_unknown() {
+		assert!(ValueType::Unknown.to_type_info().is_err());
+		assert!(ValueType::Unknown.tensor_shape().is_none());
+		assert_eq!(format!("{}", ValueType::Sequence(Box::new(ValueType::Unknown))), "Sequence<Unknown>");
 	}
 }

@@ -17,7 +17,7 @@ use crate::{Result, error::IntoStatus};
 struct OperatorVTable {
 	create_kernel: fn(*const (), attributes: &KernelContext) -> crate::Result<Box<dyn Kernel>>,
 	infer_shape: fn(*const (), ctx: &mut ShapeInferenceContext) -> crate::Result<()>,
-	versions: fn(*const ()) -> RangeInclusive<u32>,
+	versions: fn(*const ()) -> RangeInclusive<i32>,
 	drop: fn(*mut ())
 }
 
@@ -36,7 +36,7 @@ impl DynOperator {
 			let op = unsafe { &*op.cast::<O>() };
 			op.infer_shape(ctx)
 		}
-		fn versions<O: Operator>(op: *const ()) -> RangeInclusive<u32> {
+		fn versions<O: Operator>(op: *const ()) -> RangeInclusive<i32> {
 			let op = unsafe { &*op.cast::<O>() };
 			op.versions()
 		}
@@ -64,7 +64,7 @@ impl DynOperator {
 		(self.vtable.infer_shape)(self.op, ctx)
 	}
 	#[inline(always)]
-	pub fn versions(&self) -> RangeInclusive<u32> {
+	pub fn versions(&self) -> RangeInclusive<i32> {
 		(self.vtable.versions)(self.op)
 	}
 }
@@ -137,12 +137,12 @@ pub(super) fn erase<O: Operator + 'static>(operator: O) -> Result<ErasedOperator
 
 	unsafe extern "system" fn get_min_version(op: *const ort_sys::OrtCustomOp) -> ort_sys::c_int {
 		let erased = unsafe { &*op.cast::<ErasedOperator>() };
-		*erased.operator.versions().start() as _
+		*erased.operator.versions().start()
 	}
 
 	unsafe extern "system" fn get_max_version(op: *const ort_sys::OrtCustomOp) -> ort_sys::c_int {
 		let erased = unsafe { &*op.cast::<ErasedOperator>() };
-		*erased.operator.versions().end() as _
+		*erased.operator.versions().end()
 	}
 
 	unsafe extern "system" fn get_input_memory_type(op: *const ort_sys::OrtCustomOp, index: usize) -> ort_sys::OrtMemType {

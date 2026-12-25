@@ -59,8 +59,8 @@ pub trait Operator: Send + Sync {
 	fn name(&self) -> &str;
 
 	/// Returns the domain version range supported by this operator.
-	fn versions(&self) -> RangeInclusive<u32> {
-		1..=u32::MAX
+	fn versions(&self) -> RangeInclusive<i32> {
+		1..=i32::MAX
 	}
 
 	/// Returns the internal name of the execution provider this operator runs on, e.g. `"CUDAExecutionProvider"` (see

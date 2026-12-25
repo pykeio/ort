@@ -205,7 +205,7 @@ macro_rules! inputs {
 		[$($crate::__private::core::convert::Into::<$crate::session::SessionInputValue<'_>>::into($v)),+]
 	);
 	($($n:expr => $v:expr),+ $(,)?) => (
-		vec![$(($crate::__private::alloc::sync::Arc::<str>::from($n), $crate::session::SessionInputValue::<'_>::from($v)),)+]
+		$crate::__private::alloc::vec![$(($crate::__private::alloc::sync::Arc::<str>::from($n), $crate::session::SessionInputValue::<'_>::from($v)),)+]
 	);
 }
 

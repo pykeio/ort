@@ -13,8 +13,7 @@ use core::{
 	marker::PhantomData,
 	ops::{Deref, DerefMut},
 	panic::AssertUnwindSafe,
-	ptr::{self, NonNull},
-	slice
+	ptr::{self, NonNull}
 };
 
 use smallvec::SmallVec;
@@ -166,39 +165,6 @@ impl Drop for KernelContext {
 			ortsys![unsafe ReleaseKernelInfo(self.ptr.as_ptr())];
 			crate::logging::drop!(KernelAttributes, self.ptr);
 		}
-	}
-}
-
-pub struct ScratchBuffer<T> {
-	allocator: Allocator,
-	buffer: *mut T,
-	size: usize
-}
-
-impl<T> ScratchBuffer<T> {
-	pub fn as_slice(&self) -> Option<&[T]> {
-		if self.allocator.memory_info().is_cpu_accessible() {
-			Some(unsafe { slice::from_raw_parts(self.buffer.cast_const(), self.size) })
-		} else {
-			None
-		}
-	}
-
-	pub fn as_mut_slice(&mut self) -> Option<&mut [T]> {
-		if self.allocator.memory_info().is_cpu_accessible() {
-			Some(unsafe { slice::from_raw_parts_mut(self.buffer, self.size) })
-		} else {
-			None
-		}
-	}
-}
-
-impl<T> Drop for ScratchBuffer<T> {
-	fn drop(&mut self) {
-		unsafe {
-			self.allocator.free(self.buffer);
-		}
-		crate::logging::drop!(ScratchBuffer, self.buffer);
 	}
 }
 
@@ -357,28 +323,6 @@ impl ComputeContext {
 		ortsys![unsafe KernelContext_GetLogger(self.ptr.as_ptr(), &mut logger)?; nonNull(logger)];
 		Ok(unsafe { OperatorLogger::from_raw(logger) })
 	}
-
-	// TODO: STATUS_ACCESS_VIOLATION inside `KernelContext_GetScratchBuffer`. gonna assume this one is just an internal
-	// ONNX Runtime bug.
-	//
-	// pub fn allocate<T>(&self, memory_info: &MemoryInfo, len: usize) -> Result<ScratchBuffer<T>> {
-	// 	let mut buffer = ptr::null_mut();
-	// 	let allocator = self.allocator(memory_info)?;
-	// 	ortsys![
-	// 		unsafe KernelContext_GetScratchBuffer(
-	// 			self.ptr.as_ptr(),
-	// 			memory_info.ptr.as_ptr(),
-	// 			len * core::mem::size_of::<T>(),
-	// 			&mut buffer
-	// 		)?;
-	// 		nonNull(buffer)
-	// 	];
-	// 	Ok(ScratchBuffer {
-	// 		allocator,
-	// 		buffer: buffer.cast::<T>(),
-	// 		size: len
-	// 	})
-	// }
 
 	/// Returns a pointer to the GPU compute stream (i.e. `cudaStream_t`) used by the execution provider, if this
 	/// kernel's operator was configured to use said execution provider (see

@@ -16,8 +16,8 @@ mod tests;
 use self::erased::ErasedOperator;
 pub use self::{
 	attribute::{Attribute, FromKernelContext, FromOpAttr, ToAttribute},
-	io::{InputOutputCharacteristic, OperatorInput, OperatorOutput},
-	kernel::{BoxedKernel, ComputeContext, Kernel, KernelContext, ScratchBuffer}
+	io::{OperatorInput, OperatorOutput},
+	kernel::{BoxedKernel, ComputeContext, Kernel, KernelContext}
 };
 use crate::{
 	AsPointer, Error,

@@ -276,9 +276,6 @@ impl DowncastableTarget for DynValueTypeMarker {
 /// The dynamic type marker, used for values which can be of any type.
 #[derive(Debug)]
 pub struct DynValueTypeMarker;
-pub trait UnknownValueTypeMarker {
-	private_trait!();
-}
 impl ValueTypeMarker for DynValueTypeMarker {
 	fn fmt(f: &mut fmt::Formatter) -> fmt::Result {
 		f.write_str("DynValue")
@@ -293,9 +290,6 @@ impl SequenceValueTypeMarker for DynValueTypeMarker {
 	private_impl!();
 }
 impl TensorValueTypeMarker for DynValueTypeMarker {
-	private_impl!();
-}
-impl UnknownValueTypeMarker for DynValueTypeMarker {
 	private_impl!();
 }
 

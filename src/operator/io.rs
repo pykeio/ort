@@ -62,7 +62,7 @@ impl OperatorInput {
 	}
 
 	#[inline]
-	pub const fn homogenous(mut self, r#type: TensorElementType) -> Self {
+	pub const fn homogeneous(mut self, r#type: TensorElementType) -> Self {
 		self.r#type = Some(r#type);
 		self.variadic_homogeneity = Some(true);
 		self
@@ -114,7 +114,7 @@ impl OperatorOutput {
 	}
 
 	#[inline]
-	pub const fn homogenous(mut self, r#type: TensorElementType) -> Self {
+	pub const fn homogeneous(mut self, r#type: TensorElementType) -> Self {
 		self.r#type = Some(r#type);
 		self.variadic_homogeneity = Some(true);
 		self

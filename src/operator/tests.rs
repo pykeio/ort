@@ -249,11 +249,11 @@ impl Operator for CopyTensorArrayAllVariadic {
 	}
 
 	fn inputs(&self) -> impl IntoIterator<Item = OperatorInput> {
-		[OperatorInput::variadic(1).homogenous(TensorElementType::Float32)]
+		[OperatorInput::variadic(1).homogeneous(TensorElementType::Float32)]
 	}
 
 	fn outputs(&self) -> impl IntoIterator<Item = OperatorOutput> {
-		[OperatorOutput::variadic(1).homogenous(TensorElementType::Float32)]
+		[OperatorOutput::variadic(1).homogeneous(TensorElementType::Float32)]
 	}
 
 	fn infer_shape(&self, ctx: &mut ShapeInferenceContext) -> Result<()> {
@@ -297,11 +297,14 @@ impl Operator for CopyTensorArrayCombined {
 	}
 
 	fn inputs(&self) -> impl IntoIterator<Item = OperatorInput> {
-		vec![OperatorInput::optional(TensorElementType::Float32), OperatorInput::variadic(0).homogenous(TensorElementType::Float32)]
+		vec![OperatorInput::optional(TensorElementType::Float32), OperatorInput::variadic(0).homogeneous(TensorElementType::Float32)]
 	}
 
 	fn outputs(&self) -> impl IntoIterator<Item = OperatorOutput> {
-		vec![OperatorOutput::optional(TensorElementType::Float32), OperatorOutput::variadic(0).homogenous(TensorElementType::Float32)]
+		vec![
+			OperatorOutput::optional(TensorElementType::Float32),
+			OperatorOutput::variadic(0).homogeneous(TensorElementType::Float32),
+		]
 	}
 
 	fn infer_shape(&self, ctx: &mut ShapeInferenceContext) -> Result<()> {

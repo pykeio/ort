@@ -3,8 +3,7 @@ use alloc::{
 	vec::Vec
 };
 use core::{
-	ffi::c_char,
-	marker::PhantomData,
+	ffi::{CStr, c_char},
 	ptr::{self, NonNull},
 	slice
 };
@@ -14,129 +13,123 @@ use crate::{
 	error::Result,
 	memory::Allocator,
 	ortsys,
-	util::{AllocatedString, char_p_to_string, with_cstr}
+	util::{AllocatedString, run_on_drop}
 };
 
-/// Container for model metadata, including name & producer information.
-pub struct ModelMetadata<'s> {
-	ptr: NonNull<ort_sys::OrtModelMetadata>,
-	allocator: Allocator,
-	_p: PhantomData<&'s ()>
+/// Model metadata, including name & producer information.
+///
+/// Obtained with [`Session::metadata`](crate::session::Session::metadata).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelMetadata {
+	name: String,
+	description: String,
+	graph_description: String,
+	producer: String,
+	domain: String,
+	version: i64,
+	custom: Vec<(String, String)>
 }
 
-impl ModelMetadata<'_> {
-	pub(crate) unsafe fn new(ptr: NonNull<ort_sys::OrtModelMetadata>) -> Self {
-		crate::logging::create!(ModelMetadata, ptr);
-		ModelMetadata {
-			ptr,
-			allocator: Allocator::default(),
-			_p: PhantomData
+impl ModelMetadata {
+	pub(crate) unsafe fn from_ptr(ptr: NonNull<ort_sys::OrtModelMetadata>) -> Result<Self> {
+		let allocator = Allocator::default();
+		let ptr = ptr.as_ptr();
+
+		macro_rules! read_string {
+			($getter:ident) => {{
+				let mut str_ptr: *mut c_char = ptr::null_mut();
+				ortsys![unsafe $getter(ptr, allocator.ptr().cast_mut(), &mut str_ptr)?];
+				unsafe { AllocatedString::from_ptr(str_ptr, &allocator) }?.to_string()
+			}};
 		}
+
+		let mut version = 0;
+		ortsys![unsafe ModelMetadataGetVersion(ptr, &mut version)?];
+
+		Ok(Self {
+			name: read_string!(ModelMetadataGetGraphName),
+			description: read_string!(ModelMetadataGetDescription),
+			graph_description: read_string!(ModelMetadataGetGraphDescription),
+			producer: read_string!(ModelMetadataGetProducerName),
+			domain: read_string!(ModelMetadataGetDomain),
+			version,
+			custom: unsafe { read_custom(ptr, &allocator) }?
+		})
 	}
 
-	/// Gets the model description, or `None` if no description is present.
-	pub fn description(&self) -> Option<String> {
-		let mut str_bytes: *mut c_char = ptr::null_mut();
-		ortsys![@ort: unsafe ModelMetadataGetDescription(self.ptr.as_ptr(), self.allocator.ptr().cast_mut(), &mut str_bytes) as Result].ok()?;
-		unsafe { AllocatedString::from_ptr(str_bytes, &self.allocator) }
-			.ok()
-			.map(|s| s.to_string())
+	/// Returns the model name, or `None` if no name is present.
+	pub fn name(&self) -> Option<&str> {
+		non_empty(&self.name)
 	}
 
-	/// Gets the description of the graph.
-	pub fn graph_description(&self) -> Option<String> {
-		let mut str_bytes: *mut c_char = ptr::null_mut();
-		ortsys![@ort: unsafe ModelMetadataGetGraphDescription(self.ptr.as_ptr(), self.allocator.ptr().cast_mut(), &mut str_bytes) as Result].ok()?;
-		unsafe { AllocatedString::from_ptr(str_bytes, &self.allocator) }
-			.ok()
-			.map(|s| s.to_string())
+	/// Returns the model description, or `None` if no description is present.
+	pub fn description(&self) -> Option<&str> {
+		non_empty(&self.description)
 	}
 
-	/// Gets the model producer name, or `None` if no producer name is present.
-	pub fn producer(&self) -> Option<String> {
-		let mut str_bytes: *mut c_char = ptr::null_mut();
-		ortsys![@ort: unsafe ModelMetadataGetProducerName(self.ptr.as_ptr(), self.allocator.ptr().cast_mut(), &mut str_bytes) as Result].ok()?;
-		unsafe { AllocatedString::from_ptr(str_bytes, &self.allocator) }
-			.ok()
-			.map(|s| s.to_string())
+	/// Returns the description of the graph, or `None` if no description is present.
+	pub fn graph_description(&self) -> Option<&str> {
+		non_empty(&self.graph_description)
 	}
 
-	/// Gets the model name, or `None` if no name is present.
-	pub fn name(&self) -> Option<String> {
-		let mut str_bytes: *mut c_char = ptr::null_mut();
-		ortsys![@ort: unsafe ModelMetadataGetGraphName(self.ptr.as_ptr(), self.allocator.ptr().cast_mut(), &mut str_bytes) as Result].ok()?;
-		unsafe { AllocatedString::from_ptr(str_bytes, &self.allocator) }
-			.ok()
-			.map(|s| s.to_string())
+	/// Returns the model producer name, or `None` if no producer name is present.
+	pub fn producer(&self) -> Option<&str> {
+		non_empty(&self.producer)
 	}
 
 	/// Returns the model's domain, or `None` if no domain is present.
-	pub fn domain(&self) -> Option<String> {
-		let mut str_bytes: *mut c_char = ptr::null_mut();
-		ortsys![@ort: unsafe ModelMetadataGetDomain(self.ptr.as_ptr(), self.allocator.ptr().cast_mut(), &mut str_bytes) as Result].ok()?;
-		unsafe { AllocatedString::from_ptr(str_bytes, &self.allocator) }
-			.ok()
-			.map(|s| s.to_string())
+	pub fn domain(&self) -> Option<&str> {
+		non_empty(&self.domain)
 	}
 
-	/// Gets the model version, or `None` if no version is present.
+	/// Returns the model version, or `None` if no version is present.
 	pub fn version(&self) -> Option<i64> {
-		let mut ver = 0i64;
-		ortsys![@ort: unsafe ModelMetadataGetVersion(self.ptr.as_ptr(), &mut ver) as Result].ok()?;
-		Some(ver)
+		// `kNoVersion` in ONNX Runtime
+		(self.version != i64::MAX).then_some(self.version)
 	}
 
-	/// Fetch the value of a custom metadata key. Returns `None` if the key is not found.
-	pub fn custom(&self, key: &str) -> Option<String> {
-		let str_bytes = with_cstr(key.as_bytes(), &|key| {
-			let mut str_bytes: *mut c_char = ptr::null_mut();
-			ortsys![unsafe ModelMetadataLookupCustomMetadataMap(self.ptr.as_ptr(), self.allocator.ptr().cast_mut(), key.as_ptr(), &mut str_bytes)?];
-			Ok(str_bytes)
+	/// Returns the value of a custom metadata key, or `None` if the key is not present.
+	pub fn custom(&self, key: impl AsRef<str>) -> Option<&str> {
+		let key = key.as_ref();
+		self.custom.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+	}
+
+	/// Iterates over all custom metadata as `(key, value)` pairs in no particular order.
+	pub fn custom_entries(&self) -> impl ExactSizeIterator<Item = (&str, &str)> + '_ {
+		self.custom.iter().map(|(k, v)| (k.as_str(), v.as_str()))
+	}
+}
+
+fn non_empty(value: &str) -> Option<&str> {
+	// ONNX Runtime doesn't differentiate between missing & empty strings
+	(!value.is_empty()).then_some(value)
+}
+
+unsafe fn read_custom(ptr: *const ort_sys::OrtModelMetadata, allocator: &Allocator) -> Result<Vec<(String, String)>> {
+	let mut keys: *mut *mut c_char = ptr::null_mut();
+	let mut num_keys = 0;
+	ortsys![unsafe ModelMetadataGetCustomMetadataMapKeys(ptr, allocator.ptr().cast_mut(), &mut keys, &mut num_keys)?];
+	if num_keys == 0 || keys.is_null() {
+		return Ok(Vec::new());
+	}
+
+	let key_ptrs = unsafe { slice::from_raw_parts(keys, num_keys as usize) };
+	let _guard = run_on_drop(|| unsafe {
+		for key in key_ptrs {
+			allocator.free(*key);
+		}
+		allocator.free(keys);
+	});
+
+	key_ptrs
+		.iter()
+		.map(|&key| {
+			let mut value: *mut c_char = ptr::null_mut();
+			ortsys![unsafe ModelMetadataLookupCustomMetadataMap(ptr, allocator.ptr().cast_mut(), key, &mut value)?];
+			let value = unsafe { AllocatedString::from_ptr(value, allocator) }?.to_string();
+			Ok((unsafe { CStr::from_ptr(key) }.to_str()?.to_string(), value))
 		})
-		.ok()?;
-		// ONNX Runtime returns a null pointer when the key doesn't exist.
-		if str_bytes.is_null() {
-			return None;
-		}
-		unsafe { AllocatedString::from_ptr(str_bytes, &self.allocator) }
-			.ok()
-			.map(|s| s.to_string())
-	}
-
-	pub fn custom_keys(&self) -> Result<Vec<String>> {
-		let mut keys: *mut *mut c_char = ptr::null_mut();
-		let mut key_len = 0;
-		ortsys![unsafe ModelMetadataGetCustomMetadataMapKeys(self.ptr.as_ptr(), self.allocator.ptr().cast_mut(), &mut keys, &mut key_len)?];
-		if key_len != 0 && !keys.is_null() {
-			let res = unsafe { slice::from_raw_parts(keys, key_len as usize) }
-				.iter()
-				.map(|c| {
-					let res = char_p_to_string(*c);
-					unsafe { self.allocator.free(*c) };
-					res
-				})
-				.collect();
-			unsafe { self.allocator.free(keys) };
-			res
-		} else {
-			Ok(Vec::new())
-		}
-	}
-}
-
-impl AsPointer for ModelMetadata<'_> {
-	type Sys = ort_sys::OrtModelMetadata;
-	fn ptr(&self) -> *const Self::Sys {
-		self.ptr.as_ptr()
-	}
-	private_impl!();
-}
-
-impl Drop for ModelMetadata<'_> {
-	fn drop(&mut self) {
-		ortsys![unsafe ReleaseModelMetadata(self.ptr.as_ptr())];
-		crate::logging::drop!(ModelMetadata, self.ptr);
-	}
+		.collect()
 }
 
 #[cfg(test)]
@@ -154,19 +147,19 @@ mod tests {
 	fn test_metadata() -> Result<()> {
 		let session = Session::builder()?.commit_from_file("tests/data/mul_add.onnx")?;
 		let metadata = session.metadata()?;
-		assert_eq!(metadata.name().as_deref(), Some("mul_add"));
-		assert_eq!(metadata.description().as_deref(), Some("for testing"));
-		assert_eq!(metadata.graph_description().as_deref(), Some("multiplies & adds"));
-		assert_eq!(metadata.producer().as_deref(), Some("generate-models.py"));
-		assert_eq!(metadata.domain().as_deref(), Some("io.pyke.ort"));
+		assert_eq!(metadata.name(), Some("mul_add"));
+		assert_eq!(metadata.description(), Some("for testing"));
+		assert_eq!(metadata.graph_description(), Some("multiplies & adds"));
+		assert_eq!(metadata.producer(), Some("generate-models.py"));
+		assert_eq!(metadata.domain(), Some("io.pyke.ort"));
 		assert_eq!(metadata.version(), Some(42));
-		assert_eq!(metadata.custom("author").as_deref(), Some("pyke"));
-		assert_eq!(metadata.custom("license").as_deref(), Some("WTFPL"));
+		assert_eq!(metadata.custom("author"), Some("pyke"));
+		assert_eq!(metadata.custom("license"), Some("WTFPL"));
 		assert_eq!(metadata.custom("bad\0key"), None);
 
-		let mut keys = metadata.custom_keys()?;
-		keys.sort();
-		assert_eq!(keys, ["author", "license"]);
+		let mut entries = metadata.custom_entries().collect::<Vec<_>>();
+		entries.sort();
+		assert_eq!(entries, [("author", "pyke"), ("license", "WTFPL")]);
 		Ok(())
 	}
 
@@ -174,8 +167,8 @@ mod tests {
 	fn test_empty_metadata() -> Result<()> {
 		let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 		let metadata = session.metadata()?;
-		assert!(metadata.custom_keys()?.is_empty());
-		assert_eq!(metadata.description().as_deref(), Some(""));
+		assert_eq!(metadata.custom_entries().len(), 0);
+		assert_eq!(metadata.description(), None);
 		Ok(())
 	}
 }

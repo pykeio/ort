@@ -31,7 +31,7 @@ use crate::{
 	error::{Error, Result},
 	memory::Allocator,
 	ortsys,
-	util::{AllocatedString, with_cstr},
+	util::{AllocatedString, run_on_drop, with_cstr},
 	value::{Outlet, ValueType}
 };
 
@@ -238,10 +238,11 @@ impl Session {
 	}
 
 	/// Gets the session model metadata. See [`ModelMetadata`] for more info.
-	pub fn metadata(&self) -> Result<ModelMetadata<'_>> {
+	pub fn metadata(&self) -> Result<ModelMetadata> {
 		let mut metadata_ptr: *mut ort_sys::OrtModelMetadata = ptr::null_mut();
 		ortsys![unsafe SessionGetModelMetadata(self.inner.session_ptr.as_ptr(), &mut metadata_ptr)?; nonNull(metadata_ptr)];
-		Ok(unsafe { ModelMetadata::new(metadata_ptr) })
+		let _guard = run_on_drop(|| ortsys![unsafe ReleaseModelMetadata(metadata_ptr.as_ptr())]);
+		unsafe { ModelMetadata::from_ptr(metadata_ptr) }
 	}
 
 	/// Returns the time that profiling was started, in nanoseconds.

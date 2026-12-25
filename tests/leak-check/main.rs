@@ -141,7 +141,7 @@ fn main() -> ort::Result<()> {
 	{
 		let metadata = session.metadata()?;
 
-		let _ = metadata.custom_keys();
+		let _ = metadata.custom_entries();
 		let _ = metadata.description();
 		let _ = metadata.domain();
 		let _ = metadata.graph_description();

@@ -101,19 +101,27 @@ impl SessionBuilder {
 		self.with_config_entry("session.disable_aot_function_inlining", if enable { "0" } else { "1" })
 	}
 
-	/// Accepts a semicolon-separated list of optimizers to disable.
+	/// Disables specific graph optimizers by name, regardless of the [optimization
+	/// level](SessionBuilder::with_optimization_level).
 	///
 	/// ```
 	/// # use ort::session::Session;
 	/// # fn main() -> ort::Result<()> {
 	/// let session = Session::builder()?
-	/// 	.with_disabled_optimizers("ConstantFolding;GeluFusionL2")?
+	/// 	.with_disabled_optimizers(["ConstantFolding", "GeluFusionL2"])?
 	/// 	.commit_from_file("tests/data/upsample.onnx")?;
 	/// # Ok(())
 	/// # }
 	/// ```
-	pub fn with_disabled_optimizers(&mut self, optimizers: impl AsRef<str>) -> Result<&mut Self> {
-		self.with_config_entry("optimization.disable_specified_optimizers", optimizers)
+	pub fn with_disabled_optimizers(&mut self, optimizers: impl IntoIterator<Item = impl AsRef<str>>) -> Result<&mut Self> {
+		let mut value = String::new();
+		for name in optimizers {
+			if !value.is_empty() {
+				value.push(';');
+			}
+			value.push_str(name.as_ref());
+		}
+		self.with_config_entry("optimization.disable_specified_optimizers", value)
 	}
 
 	/// Enable/disable using the device allocator for allocating initialized tensor memory, potentially bypassing arena

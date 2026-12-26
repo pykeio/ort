@@ -141,14 +141,14 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	/// # fn main() -> ort::Result<()> {
 	/// # let tensor = Tensor::<f32>::new(&Allocator::default(), [1_usize, 3, 224, 224])?;
 	/// # if false {
-	/// let cuda_tensor = tensor.to_async(AllocationDevice::CUDA, 0)?;
+	/// let cuda_tensor = unsafe { tensor.to_async(AllocationDevice::CUDA, 0)? };
 	/// // pass to other CUDA code, or to session input
 	/// # }
 	/// # Ok(())
 	/// # }
 	/// ```
 	#[cfg_attr(docsrs, doc(cfg(not(all(target_family = "wasm", target_os = "unknown")))))]
-	pub fn to_async(&self, device: AllocationDevice, device_id: i32) -> Result<Value<Type>> {
+	pub unsafe fn to_async(&self, device: AllocationDevice, device_id: i32) -> Result<Value<Type>> {
 		let mut identity_session = IdentitySessionHandle::new(self.upcast_ref(), &device, device_id, *self.data_type())?;
 
 		let options = ASYNC_RUN_OPTIONS.get_or_try_init(|| -> Result<RunOptions> {
@@ -230,12 +230,12 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	/// # }
 	/// # let mut cuda_tensor = Tensor::<f32>::new(&Allocator::default(), [1_usize, 3, 224, 224])?;
 	///
-	/// cpu_tensor.copy_into_async(&mut cuda_tensor)?;
+	/// unsafe { cpu_tensor.copy_into_async(&mut cuda_tensor)? };
 	/// # Ok(())
 	/// # }
 	/// ```
 	#[cfg_attr(docsrs, doc(cfg(not(all(target_family = "wasm", target_os = "unknown")))))]
-	pub fn copy_into_async(&self, mut target: impl AsValueMut<Type>) -> Result<()> {
+	pub unsafe fn copy_into_async(&self, mut target: impl AsValueMut<Type>) -> Result<()> {
 		let target_inner = target.value_inner();
 		if self.dtype() != &target_inner.dtype {
 			return Err(Error::new("target data type or shape does not match source data type or shape"));
@@ -400,7 +400,7 @@ mod tests {
 	fn test_tensor_to_cpu() -> Result<()> {
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 
-		let tensor2 = tensor.to_async(AllocationDevice::CPU, 0)?;
+		let tensor2 = unsafe { tensor.to_async(AllocationDevice::CPU, 0)? };
 		let tensor3 = tensor2.to(AllocationDevice::CPU, 0)?;
 		assert_eq!(tensor.extract_tensor(), tensor3.extract_tensor());
 
@@ -412,7 +412,7 @@ mod tests {
 		let tensor = Tensor::<f32>::from_array(([2], vec![1.0, 2.0]))?;
 		let err = tensor.to(AllocationDevice::new("NotARealDevice"), 0).expect_err("its not a real device!");
 		assert!(err.message().contains("NotARealDevice"), "{err}");
-		assert!(tensor.to_async(AllocationDevice::new("NotARealDevice"), 0).is_err());
+		assert!(unsafe { tensor.to_async(AllocationDevice::new("NotARealDevice"), 0) }.is_err());
 		Ok(())
 	}
 
@@ -452,7 +452,7 @@ mod tests {
 	fn test_copy_cuda_async() -> Result<()> {
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 
-		let cuda_tensor = tensor.to_async(AllocationDevice::CUDA, 0)?;
+		let cuda_tensor = unsafe { tensor.to_async(AllocationDevice::CUDA, 0)? };
 		let cpu_tensor = cuda_tensor.to(AllocationDevice::CPU, 0)?;
 		assert_eq!(tensor.extract_tensor(), cpu_tensor.extract_tensor());
 
@@ -474,11 +474,11 @@ mod tests {
 		tensor.copy_into(target.try_clone()?)?;
 
 		let mut target = Tensor::<f32>::new(&Allocator::default(), [2_usize, 2])?;
-		tensor.copy_into_async(&mut target)?;
+		unsafe { tensor.copy_into_async(&mut target)? };
 		assert_eq!(target.extract_tensor().1, [9.0, 10.0, 11.0, 12.0]);
 
 		let mut target_bad_shape = Tensor::<f32>::new(&Allocator::default(), [4_usize])?;
-		assert!(tensor.copy_into_async(&mut target_bad_shape).is_err());
+		assert!(unsafe { tensor.copy_into_async(&mut target_bad_shape) }.is_err());
 		Ok(())
 	}
 
@@ -523,7 +523,7 @@ mod tests {
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 		let mut cuda_tensor = Tensor::<f32>::new(&allocator, [1_i64, 5])?;
 
-		tensor.copy_into_async(&mut cuda_tensor)?;
+		unsafe { tensor.copy_into_async(&mut cuda_tensor)? };
 		let cpu_tensor = cuda_tensor.to(AllocationDevice::CPU, 0)?;
 		assert_eq!(tensor.extract_tensor(), cpu_tensor.extract_tensor());
 

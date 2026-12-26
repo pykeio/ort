@@ -426,6 +426,26 @@ impl<T: PrimitiveTensorElementType> Tensor<T> {
 	}
 }
 
+impl Tensor<String> {
+	/// Extracts the underlying strings into a tuple, consisting of the tensor's [`Shape`] and an owned `Vec` of its
+	/// data.
+	///
+	/// ```
+	/// # use ort::value::Tensor;
+	/// # fn main() -> ort::Result<()> {
+	/// let tensor = Tensor::from_string_array(([2], &["hello", "world"]))?;
+	///
+	/// let (shape, data) = tensor.extract_strings();
+	/// assert_eq!(data, ["hello", "world"]);
+	/// assert_eq!(**shape, [2]);
+	/// # 	Ok(())
+	/// # }
+	/// ```
+	pub fn extract_strings(&self) -> (&Shape, Vec<String>) {
+		self.try_extract_strings().expect("Failed to extract strings")
+	}
+}
+
 mut_methods! {
 	impl[T: PrimitiveTensorElementType] TensorValueType<T> {
 		/// Extracts the underlying data into a mutable [`ndarray::ArrayViewMut`].

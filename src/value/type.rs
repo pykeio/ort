@@ -323,7 +323,7 @@ impl fmt::Display for ValueType {
 
 /// The input/output to a [session](crate::session::Session), [node](crate::editor::Node), or
 /// [operator](crate::operator::Operator), consisting of a name and expected [data type](ValueType).
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Outlet {
 	name: Arc<str>,
 	dtype: ValueType

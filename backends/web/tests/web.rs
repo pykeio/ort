@@ -34,7 +34,7 @@ async fn test_input_output_info() -> ort::Result<()> {
 
 	assert_eq!(session.inputs().len(), 1);
 	assert_eq!(&**session.inputs()[0].name(), "x");
-	assert_eq!(session.inputs()[0].dtype().tensor_type(), Some(TensorElementType::Float32));
+	assert_eq!(session.inputs()[0].dtype().tensor_element_type(), Some(TensorElementType::Float32));
 	assert_eq!(**session.inputs()[0].dtype().tensor_shape().unwrap(), [-1, 3]);
 	let ort::value::ValueType::Tensor { dimension_symbols, .. } = session.inputs()[0].dtype() else {
 		unreachable!()
@@ -235,7 +235,7 @@ async fn test_tensors() -> ort::Result<()> {
 
 	for ty in [TensorElementType::Float16, TensorElementType::Uint64, TensorElementType::Bool, TensorElementType::String] {
 		let tensor = DynTensor::new(&Allocator::default(), ty, [4_usize])?;
-		assert_eq!(*tensor.data_type(), ty);
+		assert_eq!(tensor.element_type(), ty);
 	}
 
 	let allocator = Allocator::default();

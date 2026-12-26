@@ -42,7 +42,7 @@ fn test_allocated_tensor() -> ort::Result<()> {
 		(TensorElementType::Float64, 8)
 	] {
 		let tensor = DynTensor::new(&Allocator::default(), ty, [4_usize])?;
-		assert_eq!(*tensor.data_type(), ty);
+		assert_eq!(tensor.element_type(), ty);
 		assert_eq!(tensor.size(), Some(4 * size));
 	}
 

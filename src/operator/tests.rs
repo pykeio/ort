@@ -278,7 +278,7 @@ impl Kernel for CopyVariadic {
 		for i in self.start..ctx.num_inputs()? {
 			let input = ctx.input(i)?.ok_or_else(|| Error::new("missing input"))?;
 			let mut output = ctx
-				.output(i, input.shape().clone())?
+				.output(i, input.dtype().tensor_shape().expect("input is a tensor").clone())?
 				.ok_or_else(|| Error::new(format!("failed to allocate output {i}")))?;
 
 			output.try_extract_tensor_mut::<f32>()?.1.copy_from_slice(input.try_extract_tensor()?.1);
@@ -319,7 +319,7 @@ impl Operator for CopyTensorArrayCombined {
 		Ok(Box::new(move |ctx: &ComputeContext| {
 			if let Ok(Some(input)) = ctx.input(0) {
 				let mut output = ctx
-					.output(0, input.shape().clone())?
+					.output(0, input.dtype().tensor_shape().expect("input is a tensor").clone())?
 					.ok_or_else(|| crate::Error::new("failed to allocate output 0"))?;
 
 				output.try_extract_tensor_mut::<f32>()?.1.copy_from_slice(input.try_extract_tensor()?.1);
@@ -393,11 +393,15 @@ impl Operator for PreallocatedOutputOp {
 			let (x_shape, _) = x.try_extract_tensor::<f32>()?;
 
 			let preallocated = ctx.preallocated_output(0)?;
-			seen.lock().push(preallocated.as_ref().map(|v| v.shape().to_vec()));
+			seen.lock().push(
+				preallocated
+					.as_ref()
+					.map(|v| v.dtype().tensor_shape().expect("output is a tensor").to_vec())
+			);
 
 			let mut z = match preallocated {
 				Some(z) => {
-					assert_eq!(z.shape(), x_shape);
+					assert_eq!(z.dtype().tensor_shape(), Some(x_shape));
 					z
 				}
 				None => ctx.output(0, x_shape.to_vec())?.ok_or_else(|| Error::new("missing output"))?
@@ -482,7 +486,13 @@ impl Operator for AddOne {
 		Ok(Box::new(move |ctx: &ComputeContext| {
 			let missing = || Error::new("missing input/output");
 
-			let shape = ctx.input(0)?.ok_or_else(missing)?.shape().to_vec();
+			let shape = ctx
+				.input(0)?
+				.ok_or_else(missing)?
+				.dtype()
+				.tensor_shape()
+				.expect("input is a tensor")
+				.to_vec();
 			let mut output = ctx.output(0, shape.clone())?.ok_or_else(missing)?;
 			let mut ok = ctx.output(0, shape.clone()).is_err();
 
@@ -565,7 +575,13 @@ impl Operator for IdentityAddOne {
 		let check_passed = Arc::clone(&self.check_passed);
 		Ok(Box::new(move |ctx: &ComputeContext| {
 			let missing = || Error::new("missing input/output");
-			let shape = ctx.input(0)?.ok_or_else(missing)?.shape().to_vec();
+			let shape = ctx
+				.input(0)?
+				.ok_or_else(missing)?
+				.dtype()
+				.tensor_shape()
+				.expect("input is a tensor")
+				.to_vec();
 			let output = ctx.output(0, shape.clone())?;
 			check_passed.store(output.is_none(), Ordering::Release);
 			Ok(())
@@ -651,7 +667,12 @@ impl Operator for KernelInfoTester {
 		record.missing = ctx.attr::<i64>("does_not_exist").ok();
 		record.wrong_type = ctx.attr::<String>("int").ok();
 
-		let describe = |outlets: Vec<Outlet>| -> Outlets { outlets.into_iter().map(|o| (o.name().to_string(), o.dtype().tensor_type())).collect() };
+		let describe = |outlets: Vec<Outlet>| -> Outlets {
+			outlets
+				.into_iter()
+				.map(|o| (o.name().to_string(), o.dtype().tensor_element_type()))
+				.collect()
+		};
 		record.inputs = describe(ctx.inputs()?);
 		record.outputs = describe(ctx.outputs()?);
 		record.node_name = ctx.node_name()?;

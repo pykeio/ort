@@ -373,9 +373,9 @@ mod tests {
 			($name:ident, $ty:ty, $value:expr) => {{
 				let data: [$ty; 5] = [$value; 5];
 				let value = TensorRef::<$ty>::from_array_view((vec![5i64], data.as_slice()))?;
-				assert_eq!(value.dtype().tensor_type(), Some($name));
+				assert_eq!(value.dtype().tensor_element_type(), Some($name));
 				let value = value.into_dyn().downcast::<TensorValueType<$ty>>()?;
-				assert_eq!(value.dtype().tensor_type(), Some($name));
+				assert_eq!(value.dtype().tensor_element_type(), Some($name));
 				assert_eq!(value.extract_tensor().1, &data);
 			}};
 		}

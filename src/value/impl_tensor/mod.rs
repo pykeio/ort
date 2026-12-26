@@ -260,7 +260,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	}
 }
 
-impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
+impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	/// Converts from a strongly-typed [`Tensor<T>`] to a type-erased [`DynTensor`].
 	///
 	/// ```
@@ -397,7 +397,7 @@ mod tests {
 	fn test_tensor_value() -> Result<()> {
 		let v: Vec<f32> = vec![1., 2., 3., 4., 5.];
 		let value = Tensor::from_array(Array1::from_vec(v.clone()))?;
-		assert_eq!(value.dtype().tensor_type(), Some(TensorElementType::Float32));
+		assert_eq!(value.dtype().tensor_element_type(), Some(TensorElementType::Float32));
 		assert_eq!(
 			value.dtype(),
 			&ValueType::Tensor {
@@ -439,7 +439,7 @@ mod tests {
 				Shape::new(vec![5i64])
 			)?
 		};
-		assert_eq!(value.dtype().tensor_type(), Some(TensorElementType::Float32));
+		assert_eq!(value.dtype().tensor_element_type(), Some(TensorElementType::Float32));
 		assert_eq!(
 			value.dtype(),
 			&ValueType::Tensor {

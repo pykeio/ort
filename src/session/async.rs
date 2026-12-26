@@ -361,7 +361,13 @@ mod tests {
 				activity.max_active.fetch_max(active, Ordering::SeqCst);
 				thread::sleep(Duration::from_millis(100));
 
-				let shape = ctx.input(0)?.ok_or_else(|| Error::new("missing input"))?.shape().to_vec();
+				let shape = ctx
+					.input(0)?
+					.ok_or_else(|| Error::new("missing input"))?
+					.dtype()
+					.tensor_shape()
+					.expect("input is a tensor")
+					.to_vec();
 				ctx.output(0, shape)?.ok_or_else(|| Error::new("missing output"))?;
 
 				activity.active.fetch_sub(1, Ordering::SeqCst);

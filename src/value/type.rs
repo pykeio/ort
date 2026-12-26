@@ -230,7 +230,7 @@ impl ValueType {
 		Ok(info_ptr)
 	}
 
-	/// Returns the shape of this value type if it is a tensor, or `None` if it is a sequence or map.
+	/// Returns the shape of this value type if it is a tensor, or `None` otherwise.
 	///
 	/// ```
 	/// # use ort::value::{Tensor, DynValue};
@@ -250,18 +250,18 @@ impl ValueType {
 		}
 	}
 
-	/// Returns the element type of this value type if it is a tensor, or `None` if it is a sequence or map.
+	/// Returns the element type of this value type if it is a tensor, or `None` otherwise.
 	///
 	/// ```
 	/// # use ort::value::{Tensor, TensorElementType};
 	/// # fn main() -> ort::Result<()> {
 	/// let value = Tensor::from_array(([5usize], vec![1_i64, 2, 3, 4, 5].into_boxed_slice()))?;
-	/// assert_eq!(value.dtype().tensor_type(), Some(TensorElementType::Int64));
+	/// assert_eq!(value.dtype().tensor_element_type(), Some(TensorElementType::Int64));
 	/// # 	Ok(())
 	/// # }
 	/// ```
 	#[must_use]
-	pub fn tensor_type(&self) -> Option<TensorElementType> {
+	pub fn tensor_element_type(&self) -> Option<TensorElementType> {
 		match self {
 			ValueType::Tensor { ty, .. } => Some(*ty),
 			_ => None

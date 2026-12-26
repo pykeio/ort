@@ -45,7 +45,7 @@ fn test_io_info() -> ort::Result<()> {
 
 	assert_eq!(session.inputs().len(), 1);
 	assert_eq!(&**session.inputs()[0].name(), "x");
-	assert_eq!(session.inputs()[0].dtype().tensor_type(), Some(TensorElementType::Float32));
+	assert_eq!(session.inputs()[0].dtype().tensor_element_type(), Some(TensorElementType::Float32));
 	assert_eq!(**session.inputs()[0].dtype().tensor_shape().unwrap(), [-1, 3]);
 	let ValueType::Tensor { dimension_symbols, .. } = session.inputs()[0].dtype() else {
 		unreachable!()

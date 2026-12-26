@@ -15,7 +15,7 @@ use crate::{
 	AsPointer,
 	error::{Error, ErrorCode, Result},
 	ortsys,
-	value::{IntoTensorElementType, TensorValueType, Value, ValueType, ref_mut::mut_methods}
+	value::{DefiniteTensorValueTypeMarker, IntoTensorElementType, TensorValueType, Value, ValueType, ref_mut::mut_methods}
 };
 
 impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
@@ -170,7 +170,9 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 			Ok((shape, strings))
 		})
 	}
+}
 
+impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	/// Returns the shape of the tensor.
 	///
 	/// ```
@@ -190,9 +192,9 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 		}
 	}
 
-	pub fn data_type(&self) -> &TensorElementType {
+	pub fn element_type(&self) -> TensorElementType {
 		match self.dtype() {
-			ValueType::Tensor { ty, .. } => ty,
+			ValueType::Tensor { ty, .. } => *ty,
 			_ => unreachable!()
 		}
 	}

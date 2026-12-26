@@ -30,7 +30,7 @@ fn run_async_error_and_success() -> ort::Result<()> {
 	let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
 	for _ in 0..3 {
 		let outputs = rt.block_on(session.run_async(ort::inputs![input.try_clone()?], &options)?)?;
-		assert_eq!(&**outputs[0].shape(), &[1, 128, 128, 3]);
+		assert_eq!(outputs[0].dtype().tensor_shape().map(|s| &**s), Some(&[1, 128, 128, 3][..]))
 	}
 	Ok(())
 }
@@ -49,7 +49,7 @@ fn run_async_preallocated_output() -> ort::Result<()> {
 	let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
 	for _ in 0..3 {
 		let outputs = rt.block_on(session.run_async(ort::inputs![input.try_clone()?], &options)?)?;
-		assert_eq!(&**outputs[0].shape(), &[1, 128, 128, 3]);
+		assert_eq!(outputs[0].dtype().tensor_shape().map(|s| &**s), Some(&[1, 128, 128, 3][..]))
 	}
 	drop(options);
 	Ok(())

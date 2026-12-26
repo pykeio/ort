@@ -684,7 +684,7 @@ mod tests {
 		};
 		assert_eq!(ty.to_string(), "Tensor<i64>(batch, dyn, 3)");
 		assert_eq!(ty.tensor_shape().map(|s| s.len()), Some(3));
-		assert_eq!(ty.tensor_type(), Some(TensorElementType::Int64));
+		assert_eq!(ty.tensor_element_type(), Some(TensorElementType::Int64));
 		assert!(!ty.is_map() && !ty.is_sequence());
 
 		let ty = ValueType::Optional(Box::new(ValueType::Sequence(Box::new(ValueType::Map {
@@ -693,7 +693,7 @@ mod tests {
 		}))));
 		assert_eq!(ty.to_string(), "Optional<Sequence<Map<String, f32>>>");
 		assert_eq!(ty.tensor_shape(), None);
-		assert_eq!(ty.tensor_type(), None);
+		assert_eq!(ty.tensor_element_type(), None);
 		assert!(!ty.is_tensor() && !ty.is_map() && !ty.is_sequence());
 	}
 }

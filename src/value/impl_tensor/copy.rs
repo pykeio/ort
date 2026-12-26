@@ -114,7 +114,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	/// ```
 	#[cfg_attr(docsrs, doc(cfg(not(all(target_family = "wasm", target_os = "unknown")))))]
 	pub fn to(&self, device: AllocationDevice, device_id: i32) -> Result<Value<Type>> {
-		let mut identity_session = IdentitySessionHandle::new(self.upcast_ref(), &device, device_id, *self.data_type())?;
+		let mut identity_session = IdentitySessionHandle::new(self.upcast_ref(), &device, device_id, self.element_type())?;
 
 		let target_memory_info = MemoryInfo::new(device, device_id, AllocatorType::Device, MemoryType::Default)?;
 		identity_session.binding.bind_output_to_device("output", &target_memory_info)?;
@@ -149,7 +149,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	/// ```
 	#[cfg_attr(docsrs, doc(cfg(not(all(target_family = "wasm", target_os = "unknown")))))]
 	pub unsafe fn to_async(&self, device: AllocationDevice, device_id: i32) -> Result<Value<Type>> {
-		let mut identity_session = IdentitySessionHandle::new(self.upcast_ref(), &device, device_id, *self.data_type())?;
+		let mut identity_session = IdentitySessionHandle::new(self.upcast_ref(), &device, device_id, self.element_type())?;
 
 		let options = ASYNC_RUN_OPTIONS.get_or_try_init(|| -> Result<RunOptions> {
 			let mut options = RunOptions::new()?;
@@ -200,7 +200,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 		// SAFETY: tensors always have memory info
 		let target_memory_info = unsafe { target_inner.memory_info.as_ref().unwrap_unchecked() };
 		let mut identity_session =
-			IdentitySessionHandle::new(self.upcast_ref(), &target_memory_info.allocation_device(), target_memory_info.device_id(), *self.data_type())?;
+			IdentitySessionHandle::new(self.upcast_ref(), &target_memory_info.allocation_device(), target_memory_info.device_id(), self.element_type())?;
 
 		unsafe { identity_session.binding.bind_output_inner("output", target_inner) }?;
 		{
@@ -244,7 +244,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 		// SAFETY: tensors always have memory info
 		let target_memory_info = unsafe { target_inner.memory_info.as_ref().unwrap_unchecked() };
 		let mut identity_session =
-			IdentitySessionHandle::new(self.upcast_ref(), &target_memory_info.allocation_device(), target_memory_info.device_id(), *self.data_type())?;
+			IdentitySessionHandle::new(self.upcast_ref(), &target_memory_info.allocation_device(), target_memory_info.device_id(), self.element_type())?;
 
 		let options = ASYNC_RUN_OPTIONS.get_or_try_init(|| -> Result<RunOptions> {
 			let mut options = RunOptions::new()?;

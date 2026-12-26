@@ -390,7 +390,7 @@ mod tests {
 	use crate::{
 		ErrorCode, Result,
 		memory::{AllocationDevice, Allocator, AllocatorType, MemoryInfo, MemoryType},
-		value::{DynTensor, DynTensorRef, DynTensorValueType, DynValue, TensorRef, TensorRefMut, TensorValueType, ValueType}
+		value::{DynTensor, DynTensorRef, DynTensorRefMut, DynTensorValueType, DynValue, TensorRef, TensorRefMut, TensorValueType, ValueType}
 	};
 
 	#[test]
@@ -455,6 +455,30 @@ mod tests {
 
 		assert!(value.try_upgrade().is_err());
 
+		Ok(())
+	}
+
+	#[test]
+	fn test_tensor_ref_from_raw() -> Result<()> {
+		let info = MemoryInfo::default();
+		let data = vec![1_i32, 2, 3, 4];
+
+		let tensor = unsafe { TensorRef::from_raw(&info, data.as_ptr(), [2, 2]) }?;
+		assert_eq!(&**tensor.shape(), [2, 2]);
+		assert_eq!(tensor.extract_tensor().1, data);
+
+		let tensor = unsafe { DynTensorRef::from_raw(&info, data.as_ptr().cast(), TensorElementType::Int32, [4]) }?;
+		assert_eq!(tensor.try_extract_tensor::<i32>()?.1, data);
+
+		let mut packed = [0x21_u8, 0x03];
+		let tensor = unsafe { DynTensorRefMut::from_raw(&info, packed.as_mut_ptr().cast(), TensorElementType::Int4, [3]) }?;
+		assert_eq!(tensor.element_type(), TensorElementType::Int4);
+		assert_eq!(tensor.size(), Some(2));
+
+		let strings = unsafe { DynTensorRef::from_raw(&info, data.as_ptr().cast(), TensorElementType::String, [1]) };
+		assert_eq!(strings.map(|_| ()).map_err(|e| e.code()), Err(ErrorCode::InvalidArgument));
+		let negative = unsafe { TensorRef::from_raw(&info, data.as_ptr(), [-1]) };
+		assert_eq!(negative.map(|_| ()).map_err(|e| e.code()), Err(ErrorCode::InvalidArgument));
 		Ok(())
 	}
 
@@ -678,6 +702,9 @@ mod tests {
 		let scalar = Tensor::from_array(((), vec![7_i32]))?;
 		assert_eq!(scalar.shape().len(), 0);
 		assert!(Tensor::from_array(((), vec![1_i32, 2])).is_err());
+
+		assert_eq!(TensorRef::from_array_view(([2], &v))?.extract_tensor().1, v);
+		assert_eq!(TensorRef::from_array_view(([1, 2], &[3_i64, 4]))?.extract_tensor().1, [3, 4]);
 
 		Ok(())
 	}

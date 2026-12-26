@@ -17,7 +17,7 @@ use crate::{
 	memory::{Allocator, MemoryInfo},
 	ortsys,
 	util::run_on_drop,
-	value::{ToShape, Value, ValueFlags, ValueInner, ValueType}
+	value::{DynTensorRef, DynTensorRefMut, ToShape, Value, ValueFlags, ValueInner, ValueType}
 };
 
 impl Tensor<String> {
@@ -230,6 +230,24 @@ impl<'a, T: PrimitiveTensorElementType> TensorRef<'a, T> {
 		tensor_from_array(&MemoryInfo::default(), shape, false, data.as_ptr() as *mut _, T::ELEMENT_TYPE, guard)
 			.map(|tensor| TensorRef::new(unsafe { tensor.transmute_type() }))
 	}
+
+	/// Create a tensor view from a raw pointer and shape.
+	///
+	/// The size of the data is determined by `T` and the given shape, so the given buffer must be at least
+	/// `shape.num_elements() * size_of::<T>()` bytes.
+	///
+	/// See [`TensorRefMut::from_raw`] for more information.
+	///
+	/// # Safety
+	/// - `data` must point to memory on the device described by `info`, valid for reads of the size described above,
+	///   and be properly aligned for the element type.
+	/// - The memory must contain initialized, valid values of the element type.
+	/// - The memory must stay valid for the lifetime `'a` of the returned view, and must not be written to during that
+	///   time.
+	pub unsafe fn from_raw(info: &MemoryInfo, data: *const T, shape: impl ToShape) -> Result<TensorRef<'a, T>> {
+		tensor_from_array(info, shape.to_shape()?, false, data.cast_mut().cast(), T::ELEMENT_TYPE, None)
+			.map(|tensor| TensorRef::new(unsafe { tensor.transmute_type() }))
+	}
 }
 
 impl<'a, T: PrimitiveTensorElementType> TensorRefMut<'a, T> {
@@ -288,10 +306,56 @@ impl<'a, T: PrimitiveTensorElementType> TensorRefMut<'a, T> {
 	/// ```
 	///
 	/// # Safety
-	/// - The pointer must be valid for the device description provided by `MemoryInfo`.
-	/// - The returned tensor must outlive the data described by the data pointer.
-	pub unsafe fn from_raw(info: &MemoryInfo, data: *mut ort_sys::c_void, shape: Shape) -> Result<TensorRefMut<'a, T>> {
-		tensor_from_array(info, shape, false, data, T::ELEMENT_TYPE, None).map(|tensor| TensorRefMut::new(unsafe { tensor.transmute_type() }))
+	/// - `data` must point to memory on the device described by `info`, valid for reads & writes of the size described
+	///   above, and be properly aligned for the element type.
+	/// - The memory must contain initialized, valid values of the element type.
+	/// - The memory must stay valid for the lifetime `'a` of the returned view, and must not be accessed through any
+	///   other pointer during that time.
+	pub unsafe fn from_raw(info: &MemoryInfo, data: *mut T, shape: impl ToShape) -> Result<TensorRefMut<'a, T>> {
+		tensor_from_array(info, shape.to_shape()?, false, data.cast(), T::ELEMENT_TYPE, None)
+			.map(|tensor| TensorRefMut::new(unsafe { tensor.transmute_type() }))
+	}
+}
+
+impl<'a> DynTensorRef<'a> {
+	/// Create a tensor view from a raw pointer, shape, and element type.
+	///
+	/// The given buffer must be at least as large as [`element_type.byte_size(shape.num_elements())`]. String tensors
+	/// cannot be created with this function.
+	///
+	/// See [`TensorRefMut::from_raw`] for more information.
+	///
+	/// # Safety
+	/// - `data` must point to memory on the device described by `info`, valid for reads of the size described above,
+	///   and be properly aligned for the element type.
+	/// - The memory must contain initialized, valid values of the element type.
+	/// - The memory must stay valid for the lifetime `'a` of the returned view, and must not be written to during that
+	///   time.
+	///
+	/// [`element_type.byte_size(shape.num_elements())`]: TensorElementType::byte_size
+	pub unsafe fn from_raw(info: &MemoryInfo, data: *const c_void, element_type: TensorElementType, shape: impl ToShape) -> Result<DynTensorRef<'a>> {
+		tensor_from_array(info, shape.to_shape()?, false, data.cast_mut(), element_type, None).map(DynTensorRef::new)
+	}
+}
+
+impl<'a> DynTensorRefMut<'a> {
+	/// Create a mutable tensor view from a raw pointer, shape, and element type.
+	///
+	/// The given buffer must be at least as large as [`element_type.byte_size(shape.num_elements())`]. String tensors
+	/// can't be created with this function.
+	///
+	/// See [`TensorRefMut::from_raw`] for more information.
+	///
+	/// # Safety
+	/// - `data` must point to memory on the device described by `info`, valid for reads & writes of the size described
+	///   above, and be properly aligned for the element type.
+	/// - The memory must contain initialized, valid values of the element type.
+	/// - The memory must stay valid for the lifetime `'a` of the returned view, and must not be accessed through any
+	///   other pointer during that time.
+	///
+	/// [`element_type.byte_size(shape.num_elements())`]: TensorElementType::byte_size
+	pub unsafe fn from_raw(info: &MemoryInfo, data: *mut c_void, element_type: TensorElementType, shape: impl ToShape) -> Result<DynTensorRefMut<'a>> {
+		tensor_from_array(info, shape.to_shape()?, false, data, element_type, None).map(DynTensorRefMut::new)
 	}
 }
 

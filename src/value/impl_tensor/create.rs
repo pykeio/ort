@@ -492,6 +492,24 @@ impl<T: Clone + Send + Sync, D: ToShape> TensorArrayData<T> for (D, &[T]) {
 	private_impl!();
 }
 
+impl<T: Clone + Send + Sync, D: ToShape> TensorArrayData<T> for (D, &Vec<T>) {
+	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
+		let shape = shape_for_data(&self.0, self.1.len())?;
+		Ok((shape, self.1, None))
+	}
+
+	private_impl!();
+}
+
+impl<T: Clone + Send + Sync, D: ToShape, const N: usize> TensorArrayData<T> for (D, &[T; N]) {
+	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
+		let shape = shape_for_data(&self.0, N)?;
+		Ok((shape, self.1, None))
+	}
+
+	private_impl!();
+}
+
 impl<T: Clone + Send + Sync, D: ToShape> TensorArrayData<T> for (D, &mut [T]) {
 	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = shape_for_data(&self.0, self.1.len())?;

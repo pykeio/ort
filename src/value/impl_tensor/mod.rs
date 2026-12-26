@@ -347,7 +347,7 @@ impl From<Value<DynTensorValueType>> for DynValue {
 	}
 }
 
-impl<T: IntoTensorElementType + Clone, const N: usize> Index<[i64; N]> for Tensor<T> {
+impl<T: PrimitiveTensorElementType + Clone, const N: usize> Index<[i64; N]> for Tensor<T> {
 	type Output = T;
 	fn index(&self, index: [i64; N]) -> &Self::Output {
 		// Interestingly, the `TensorAt` API doesn't check if the tensor is on CPU, so we have to perform the check
@@ -364,7 +364,7 @@ impl<T: IntoTensorElementType + Clone, const N: usize> Index<[i64; N]> for Tenso
 		unsafe { out.cast::<T>().as_ref() }
 	}
 }
-impl<T: IntoTensorElementType + Clone, const N: usize> IndexMut<[i64; N]> for Tensor<T> {
+impl<T: PrimitiveTensorElementType + Clone, const N: usize> IndexMut<[i64; N]> for Tensor<T> {
 	fn index_mut(&mut self, index: [i64; N]) -> &mut Self::Output {
 		if !self.memory_info().is_cpu_accessible() {
 			panic!("Cannot directly index a tensor which is not allocated on the CPU.");

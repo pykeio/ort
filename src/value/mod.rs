@@ -40,9 +40,9 @@ pub use self::{
 		DynSequence, DynSequenceRef, DynSequenceRefMut, DynSequenceValueType, Sequence, SequenceRef, SequenceRefMut, SequenceValueType, SequenceValueTypeMarker
 	},
 	impl_tensor::{
-		DefiniteTensorValueTypeMarker, DynTensor, DynTensorRef, DynTensorRefMut, DynTensorValueType, IntoShape, IntoTensorElementType, OwnedTensorArrayData,
+		DefiniteTensorValueTypeMarker, DynTensor, DynTensorRef, DynTensorRefMut, DynTensorValueType, ToShape, IntoTensorElementType, OwnedTensorArrayData,
 		PrimitiveTensorElementType, Shape, SymbolicDimensions, Tensor, TensorArrayData, TensorArrayDataMut, TensorArrayDataParts, TensorElementType, TensorRef,
-		TensorRefMut, TensorValueType, TensorValueTypeMarker, ToShape, Utf8Data
+		TensorRefMut, TensorValueType, TensorValueTypeMarker, Utf8Data
 	},
 	r#ref::{DynValueRef, ValueRef},
 	ref_mut::{AsValueMut, DynValueRefMut, ValueRefMut},

@@ -17,7 +17,7 @@ use crate::{
 	memory::{Allocator, MemoryInfo},
 	ortsys,
 	util::run_on_drop,
-	value::{IntoShape, Value, ValueFlags, ValueInner, ValueType}
+	value::{ToShape, Value, ValueFlags, ValueInner, ValueType}
 };
 
 impl Tensor<String> {
@@ -111,7 +111,7 @@ impl<T: PrimitiveTensorElementType> Tensor<T> {
 	/// # Ok(())
 	/// # }
 	/// ```
-	pub fn new(allocator: &Allocator, shape: impl IntoShape) -> Result<Tensor<T>> {
+	pub fn new(allocator: &Allocator, shape: impl ToShape) -> Result<Tensor<T>> {
 		let tensor = DynTensor::new(allocator, T::ELEMENT_TYPE, shape)?;
 		Ok(unsafe { tensor.transmute_type() })
 	}
@@ -290,13 +290,13 @@ impl<'a, T: PrimitiveTensorElementType> TensorRefMut<'a, T> {
 	/// - The pointer must be valid for the device description provided by `MemoryInfo`.
 	/// - The returned tensor must outlive the data described by the data pointer.
 	pub unsafe fn from_raw(info: &MemoryInfo, data: *mut ort_sys::c_void, shape: Shape) -> Result<TensorRefMut<'a, T>> {
-		tensor_from_array(info, shape, false, data, size_of::<T>(), T::ELEMENT_TYPE, None)
-			.map(|tensor| TensorRefMut::new(unsafe { tensor.transmute_type() }))
+		tensor_from_array(info, shape, false, data, size_of::<T>(), T::ELEMENT_TYPE, None).map(|tensor| TensorRefMut::new(unsafe { tensor.transmute_type() }))
 	}
 }
 
 pub trait TensorArrayData<I> {
 	#[allow(clippy::type_complexity)]
+	#[doc(hidden)]
 	fn ref_parts(&self) -> Result<(Shape, &[I], Option<Box<dyn Any + Send + Sync>>)>;
 
 	private_trait!();
@@ -304,99 +304,41 @@ pub trait TensorArrayData<I> {
 
 pub trait TensorArrayDataMut<I>: TensorArrayData<I> {
 	#[allow(clippy::type_complexity)]
+	#[doc(hidden)]
 	fn ref_parts_mut(&mut self) -> Result<(Shape, &mut [I], Option<Box<dyn Any + Send + Sync>>)>;
 
 	private_trait!();
 }
 
 pub trait OwnedTensorArrayData<I> {
+	#[doc(hidden)]
 	fn into_parts(self) -> Result<TensorArrayDataParts<I>>;
 
 	private_trait!();
 }
 
+#[doc(hidden)]
 pub struct TensorArrayDataParts<I> {
-	pub shape: Shape,
-	pub ptr: NonNull<I>,
-	pub guard: Option<Box<dyn Any + Send + Sync>>
+	pub(crate) shape: Shape,
+	pub(crate) ptr: NonNull<I>,
+	pub(crate) guard: Option<Box<dyn Any + Send + Sync>>
 }
 
-#[diagnostic::on_unimplemented(
-	message = "`{Self}` is not a valid tensor shape definition",
-	note = "slices or `Vec`s of `usize`, `i32`, or `i64` are supported",
-	note = "you may have to explicitly define the type of integer literals (like 42_i64 instead of 42)"
-)]
-pub trait ToShape {
-	fn to_shape(&self, expected_size: Option<usize>) -> Result<Shape>;
-
-	private_trait!();
-}
-
-macro_rules! impl_to_shape {
-	(@inner) => {
-		fn to_shape(&self, expected_size: Option<usize>) -> Result<Shape> {
-			let v = self
-				.iter()
-				.enumerate()
-				.map(|(i, c)| {
-					#[allow(unused_comparisons)]
-					if *c >= 0 {
-						Ok(*c as i64)
-					} else {
-						Err(Error::new_with_code(
-							ErrorCode::InvalidArgument,
-							format!("Invalid dimension #{}; all dimensions must be >= 0 when creating a tensor from raw data", i + 1)
-						))
-					}
-				})
-				.collect::<Result<Shape>>()?;
-			if let Some(expected_size) = expected_size {
-				let size = v.num_elements().ok_or_else(|| Error::new_with_code(ErrorCode::InvalidArgument, format!("Shape {v:?} is too large")))?;
-				if size != expected_size {
-					Err(Error::new_with_code(
-						ErrorCode::InvalidArgument,
-						format!(
-							"Cannot create a tensor from raw data; shape {:?} ({} elements) is different from the length of the data provided ({} elements)",
-							v,
-							size,
-							expected_size
-						)
-					))
-				} else {
-					Ok(v)
-				}
-			} else {
-				Ok(v)
-			}
-		}
-	};
-	($(for $t:ty),+) => {
-		$(impl ToShape for $t {
-			impl_to_shape!(@inner);
-			private_impl!();
-		})+
-	};
-	(<N> $(for $t:ty),+) => {
-		$(impl<const N: usize> ToShape for $t {
-			impl_to_shape!(@inner);
-			private_impl!();
-		})+
-	};
-}
-
-impl ToShape for () {
-	fn to_shape(&self, expected_size: Option<usize>) -> Result<Shape> {
-		match expected_size {
-			Some(1) | None => Ok(Shape::default()),
-			Some(_) => Err(Error::new_with_code(ErrorCode::InvalidArgument, "Expected data to have a length of exactly 1 for scalar shape"))
-		}
+fn shape_for_data(shape: &impl ToShape, len: usize) -> Result<Shape> {
+	let shape = shape.to_shape()?;
+	let numel = shape
+		.num_elements()
+		.ok_or_else(|| Error::new_with_code(ErrorCode::InvalidArgument, format!("Shape {shape:?} is too large")))?;
+	if numel != len {
+		return Err(Error::new_with_code(
+			ErrorCode::InvalidArgument,
+			format!(
+				"Cannot create a tensor from raw data; shape {shape:?} ({numel} elements) is different from the length of the data provided ({len} elements)"
+			)
+		));
 	}
-
-	private_impl!();
+	Ok(shape)
 }
-
-impl_to_shape!(for Shape, for &[usize], for &[i32], for &[i64], for Vec<usize>, for Vec<i32>, for Vec<i64>);
-impl_to_shape!(<N> for [usize; N], for [i32; N], for [i64; N]);
 
 #[cfg(feature = "ndarray")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
@@ -542,7 +484,7 @@ impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayDataMu
 
 impl<T: Clone + Send + Sync, D: ToShape> TensorArrayData<T> for (D, &[T]) {
 	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
-		let shape = self.0.to_shape(Some(self.1.len()))?;
+		let shape = shape_for_data(&self.0, self.1.len())?;
 		Ok((shape, self.1, None))
 	}
 
@@ -551,7 +493,7 @@ impl<T: Clone + Send + Sync, D: ToShape> TensorArrayData<T> for (D, &[T]) {
 
 impl<T: Clone + Send + Sync, D: ToShape> TensorArrayData<T> for (D, &mut [T]) {
 	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
-		let shape = self.0.to_shape(Some(self.1.len()))?;
+		let shape = shape_for_data(&self.0, self.1.len())?;
 		Ok((shape, self.1, None))
 	}
 
@@ -560,7 +502,7 @@ impl<T: Clone + Send + Sync, D: ToShape> TensorArrayData<T> for (D, &mut [T]) {
 
 impl<T: Clone + Send + Sync + 'static, D: ToShape> TensorArrayDataMut<T> for (D, &mut [T]) {
 	fn ref_parts_mut(&mut self) -> Result<(Shape, &mut [T], Option<Box<dyn Any + Send + Sync>>)> {
-		let shape = self.0.to_shape(Some(self.1.len()))?;
+		let shape = shape_for_data(&self.0, self.1.len())?;
 		Ok((shape, self.1, None))
 	}
 
@@ -569,7 +511,7 @@ impl<T: Clone + Send + Sync + 'static, D: ToShape> TensorArrayDataMut<T> for (D,
 
 impl<T: Clone + Send + Sync + 'static, D: ToShape> OwnedTensorArrayData<T> for (D, Vec<T>) {
 	fn into_parts(mut self) -> Result<TensorArrayDataParts<T>> {
-		let shape = self.0.to_shape(Some(self.1.len()))?;
+		let shape = shape_for_data(&self.0, self.1.len())?;
 		// SAFETY: A `Vec` always has a non-null pointer.
 		let ptr = unsafe { NonNull::new_unchecked(self.1.as_mut_ptr()) };
 		assert_eq!(shape.num_elements(), Some(self.1.len()));
@@ -585,7 +527,7 @@ impl<T: Clone + Send + Sync + 'static, D: ToShape> OwnedTensorArrayData<T> for (
 
 impl<T: Clone + Send + Sync + 'static, D: ToShape> OwnedTensorArrayData<T> for (D, Box<[T]>) {
 	fn into_parts(mut self) -> Result<TensorArrayDataParts<T>> {
-		let shape = self.0.to_shape(Some(self.1.len()))?;
+		let shape = shape_for_data(&self.0, self.1.len())?;
 		// SAFETY: A `Box` always has a non-null pointer.
 		let ptr = unsafe { NonNull::new_unchecked(self.1.as_mut_ptr()) };
 		assert_eq!(shape.num_elements(), Some(self.1.len()));
@@ -601,7 +543,7 @@ impl<T: Clone + Send + Sync + 'static, D: ToShape> OwnedTensorArrayData<T> for (
 
 impl<T: Clone + Send + Sync + 'static, D: ToShape> TensorArrayData<T> for (D, Arc<[T]>) {
 	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
-		let shape = self.0.to_shape(Some(self.1.len()))?;
+		let shape = shape_for_data(&self.0, self.1.len())?;
 		let data = &*self.1;
 		Ok((shape, data, Some(Box::new(self.1.clone()))))
 	}
@@ -611,7 +553,7 @@ impl<T: Clone + Send + Sync + 'static, D: ToShape> TensorArrayData<T> for (D, Ar
 
 impl<T: Clone + Send + Sync + 'static, D: ToShape> TensorArrayData<T> for (D, Arc<Box<[T]>>) {
 	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
-		let shape = self.0.to_shape(Some(self.1.len()))?;
+		let shape = shape_for_data(&self.0, self.1.len())?;
 		let data = &*self.1;
 		Ok((shape, data, Some(Box::new(self.1.clone()))))
 	}

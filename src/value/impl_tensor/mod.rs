@@ -14,9 +14,9 @@ use core::{
 };
 
 pub use self::{
-	create::{OwnedTensorArrayData, TensorArrayData, TensorArrayDataMut, TensorArrayDataParts, ToShape},
+	create::{OwnedTensorArrayData, TensorArrayData, TensorArrayDataMut, TensorArrayDataParts},
 	element::{IntoTensorElementType, PrimitiveTensorElementType, TensorElementType, Utf8Data},
-	shape::{IntoShape, Shape, SymbolicDimensions}
+	shape::{Shape, SymbolicDimensions, ToShape}
 };
 use super::{DowncastableTarget, DynValue, Value, ValueInner, ValueRef, ValueRefMut, ValueType, ValueTypeMarker};
 use crate::{
@@ -104,8 +104,8 @@ impl DynTensor {
 	/// # Ok(())
 	/// # }
 	/// ```
-	pub fn new(allocator: &Allocator, data_type: TensorElementType, shape: impl IntoShape) -> Result<DynTensor> {
-		Self::new_inner(allocator, data_type, shape.into())
+	pub fn new(allocator: &Allocator, data_type: TensorElementType, shape: impl ToShape) -> Result<DynTensor> {
+		Self::new_inner(allocator, data_type, shape.to_shape()?)
 	}
 
 	fn new_inner(allocator: &Allocator, data_type: TensorElementType, shape: Shape) -> Result<DynTensor> {

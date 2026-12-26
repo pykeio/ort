@@ -27,7 +27,7 @@ use crate::{
 	memory::{Allocator, MemoryInfo, MemoryType},
 	ortsys,
 	util::{catch_unwind, with_cstr},
-	value::{DowncastableTarget, DynValue, IntoShape, Outlet, Value, ValueInner, ValueRef, ValueRefMut, ValueType}
+	value::{DowncastableTarget, DynValue, ToShape, Outlet, Value, ValueInner, ValueRef, ValueRefMut, ValueType}
 };
 
 pub trait Kernel: Send + Sync + 'static {
@@ -242,11 +242,11 @@ impl ComputeContext {
 			.transpose()
 	}
 
-	pub fn output(&self, idx: usize, shape: impl IntoShape) -> Result<Option<ValueRefMut<'_>>> {
+	pub fn output(&self, idx: usize, shape: impl ToShape) -> Result<Option<ValueRefMut<'_>>> {
 		self.ensure_output_unused(idx)?;
 
 		let mut value_ptr: *mut ort_sys::OrtValue = ptr::null_mut();
-		let shape = shape.into();
+		let shape = shape.to_shape()?;
 		ortsys![unsafe KernelContext_GetOutput(self.ptr.as_ptr(), idx, shape.as_ptr(), shape.len(), &mut value_ptr)?];
 
 		if !self.aliased_outputs.contains(&idx) {

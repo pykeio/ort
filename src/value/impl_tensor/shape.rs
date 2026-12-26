@@ -2,11 +2,13 @@
 
 use alloc::{string::String, vec::Vec};
 use core::{
-	fmt,
+	fmt::{self, Display},
 	ops::{Deref, DerefMut}
 };
 
 use smallvec::{SmallVec, smallvec};
+
+use crate::{Error, ErrorCode, Result};
 
 #[derive(Default, Clone, PartialEq, Eq, Hash)]
 pub struct Shape {
@@ -73,6 +75,24 @@ impl From<Vec<i64>> for Shape {
 	}
 }
 
+impl From<Vec<i32>> for Shape {
+	fn from(value: Vec<i32>) -> Self {
+		Shape::new(value.into_iter().map(i64::from))
+	}
+}
+
+impl From<&[i32]> for Shape {
+	fn from(value: &[i32]) -> Self {
+		Shape::new(value.iter().copied().map(i64::from))
+	}
+}
+
+impl<const N: usize> From<[i32; N]> for Shape {
+	fn from(value: [i32; N]) -> Self {
+		Shape::new(value.into_iter().map(i64::from))
+	}
+}
+
 impl From<&[usize]> for Shape {
 	fn from(value: &[usize]) -> Self {
 		Shape::new(value.iter().map(|x| *x as i64))
@@ -116,9 +136,77 @@ impl FromIterator<i64> for Shape {
 	note = "slices or `Vec`s of `usize` or `i64` are supported",
 	note = "you may have to explicitly define the type of integer literals (like 42_i64 instead of 42)"
 )]
-pub trait IntoShape: Into<Shape> {}
-#[diagnostic::do_not_recommend]
-impl<T: Into<Shape>> IntoShape for T {}
+pub trait ToShape {
+	#[doc(hidden)]
+	fn to_shape(&self) -> Result<Shape>;
+
+	private_trait!();
+}
+
+fn checked_shape<D: Copy + Display + TryInto<i64>>(dims: &[D]) -> Result<Shape> {
+	dims.iter()
+		.enumerate()
+		.map(|(i, dim)| match (*dim).try_into() {
+			Ok(dim) if dim >= 0 => Ok(dim),
+			_ => Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("Invalid dimension #{} ({dim}); all dimensions of a tensor must be >= 0", i + 1)))
+		})
+		.collect()
+}
+
+impl ToShape for () {
+	fn to_shape(&self) -> Result<Shape> {
+		Ok(Shape::scalar())
+	}
+
+	private_impl!();
+}
+
+impl ToShape for Shape {
+	fn to_shape(&self) -> Result<Shape> {
+		checked_shape(self)
+	}
+
+	private_impl!();
+}
+
+macro_rules! impl_to_shape {
+	($($t:ty),+) => {
+		$(
+			impl ToShape for Vec<$t> {
+				fn to_shape(&self) -> Result<Shape> {
+					checked_shape(self)
+				}
+
+				private_impl!();
+			}
+
+			impl ToShape for [$t] {
+				fn to_shape(&self) -> Result<Shape> {
+					checked_shape(self)
+				}
+
+				private_impl!();
+			}
+
+			impl<const N: usize> ToShape for [$t; N] {
+				fn to_shape(&self) -> Result<Shape> {
+					checked_shape(self)
+				}
+
+				private_impl!();
+			}
+		)+
+	};
+}
+impl_to_shape!(usize, i32, i64);
+
+impl<T: ToShape + ?Sized> ToShape for &T {
+	fn to_shape(&self) -> Result<Shape> {
+		(**self).to_shape()
+	}
+
+	private_impl!();
+}
 
 impl Deref for Shape {
 	type Target = [i64];
@@ -161,7 +249,24 @@ impl Deref for SymbolicDimensions {
 
 #[cfg(test)]
 mod tests {
-	use super::Shape;
+	use super::{Shape, ToShape};
+	use crate::ErrorCode;
+
+	#[test]
+	fn test_to_shape() -> crate::Result<()> {
+		let expected = Shape::new([2, 3]);
+		assert_eq!([2, 3].to_shape()?, expected);
+		assert_eq!([2_usize, 3].to_shape()?, expected);
+		assert_eq!([2_i64, 3].as_slice().to_shape()?, expected);
+		assert_eq!(vec![2, 3].to_shape()?, expected);
+		assert_eq!(expected.to_shape()?, expected);
+		assert_eq!(().to_shape()?, Shape::scalar());
+
+		assert_eq!([2, -1].to_shape().map_err(|e| e.code()), Err(ErrorCode::InvalidArgument));
+		assert_eq!([usize::MAX].to_shape().map_err(|e| e.code()), Err(ErrorCode::InvalidArgument));
+		assert_eq!(Shape::new([-1]).to_shape().map_err(|e| e.code()), Err(ErrorCode::InvalidArgument));
+		Ok(())
+	}
 
 	#[test]
 	fn test_shape_conversions() {
@@ -172,6 +277,9 @@ mod tests {
 		assert_eq!(Shape::from([2_i64, 3].as_slice()), expected);
 		assert_eq!(Shape::from([2_usize, 3]), expected);
 		assert_eq!(Shape::from([2_i64, 3]), expected);
+		assert_eq!(Shape::from([2, 3]), expected);
+		assert_eq!(Shape::from(vec![2, 3]), expected);
+		assert_eq!(Shape::from([2, 3].as_slice()), expected);
 		assert_eq!([2_usize, 3].into_iter().collect::<Shape>(), expected);
 		assert_eq!(expected.to_string(), "[2, 3]");
 		assert_eq!(format!("{expected:?}"), "[2, 3]");

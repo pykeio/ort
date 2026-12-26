@@ -119,7 +119,7 @@ fn negate_z_graph() -> Result<Graph> {
 #[test]
 fn test_edit_existing_model() -> Result<()> {
 	let model_bytes = fs::read("tests/data/mul_add.onnx").expect("failed to read model");
-	let weights = PrepackedWeights::new();
+	let weights = PrepackedWeights::new()?;
 	let mut builder = SessionBuilder::new()?;
 	builder.with_prepacked_weights(&weights)?;
 	drop(weights);

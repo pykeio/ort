@@ -515,13 +515,13 @@ pub struct PrepackedWeights {
 
 impl PrepackedWeights {
 	#[allow(clippy::new_without_default)]
-	pub fn new() -> Self {
+	pub fn new() -> Result<Self> {
 		let mut ptr: *mut ort_sys::OrtPrepackedWeightsContainer = ptr::null_mut();
-		ortsys![unsafe CreatePrepackedWeightsContainer(&mut ptr).expect("infallible")];
+		ortsys![unsafe CreatePrepackedWeightsContainer(&mut ptr)?];
 		crate::logging::create!(PrepackedWeights, ptr);
-		Self {
+		Ok(Self {
 			inner: Arc::new(PrepackedWeightsInner(ptr))
-		}
+		})
 	}
 }
 
@@ -580,7 +580,7 @@ mod tests {
 
 	#[test]
 	fn test_prepacked_weights() -> Result<()> {
-		let weights = PrepackedWeights::new();
+		let weights = PrepackedWeights::new()?;
 
 		let mut from_file = Session::builder()?
 			.with_prepacked_weights(&weights)?

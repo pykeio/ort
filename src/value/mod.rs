@@ -623,10 +623,9 @@ mod tests {
 		assert_eq!(map.upcast_mut().try_extract_key_values::<i64, f32>()?.len(), 2);
 
 		let dyn_map = map.upcast();
-		let err = dyn_map.try_extract_key_values::<i32, f32>().expect_err("keys are i64");
-		assert!(err.message().contains("Map<i32, f32>"), "{err}");
+		let err = dyn_map.try_extract_key_values::<String, f32>().expect_err("keys are i64");
+		assert!(err.message().contains("Map<String, f32>"), "{err}");
 		assert!(dyn_map.try_extract_key_values::<i64, f64>().is_err());
-		assert!(dyn_map.try_extract_key_values::<String, f32>().is_err());
 
 		let mut collected = dyn_map.into_dyn().downcast::<MapValueType<i64, f32>>()?.into_iter().collect::<Vec<_>>();
 		collected.sort_by_key(|(k, _)| *k);

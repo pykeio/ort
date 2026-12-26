@@ -1,24 +1,83 @@
-use alloc::{format, string::String, sync::Arc, vec, vec::Vec};
+use alloc::{format, string::String, sync::Arc, vec::Vec};
 use core::{
 	fmt::{self, Debug},
 	hash::Hash,
 	marker::PhantomData,
-	mem, ptr, slice
+	ptr
 };
 #[cfg(feature = "std")]
 use std::collections::HashMap;
 
 use super::{
 	DowncastableTarget, DynValue, Value, ValueInner, ValueRef, ValueRefMut, ValueType, ValueTypeMarker,
-	impl_tensor::{DynTensor, IntoTensorElementType, PrimitiveTensorElementType, Tensor, TensorElementType}
+	impl_tensor::{DynTensor, IntoTensorElementType, Tensor, TensorElementType}
 };
 use crate::{
 	AsPointer, ErrorCode,
 	error::{Error, Result},
 	memory::Allocator,
 	ortsys,
-	value::{ValueFlags, impl_tensor}
+	value::ValueFlags
 };
+
+/// A type that can be used as the value of a [`Map`]: `i64`, `f32`, `f64`, or `String`.
+#[diagnostic::on_unimplemented(
+	message = "`{Self}` is not a supported map value type",
+	note = "ONNX Runtime only supports maps with `i64`, `f32`, `f64`, or `String` values"
+)]
+pub trait MapValue: IntoTensorElementType + Debug + Clone + 'static {
+	#[doc(hidden)]
+	fn into_tensor(values: Vec<Self>) -> Result<Tensor<Self>>;
+	#[doc(hidden)]
+	fn extract_from(tensor: &DynTensor) -> Result<Vec<Self>>;
+
+	private_trait!();
+}
+
+/// A type that can be used as the key of a [`Map`]: `i64` or `String`.
+#[diagnostic::on_unimplemented(
+	message = "`{Self}` is not a supported map key type",
+	note = "ONNX Runtime only supports maps with `i64` or `String` keys"
+)]
+pub trait MapKey: MapValue + Hash + Eq {
+	private_trait!();
+}
+
+macro_rules! impl_primitive_map_value {
+	($($t:ty),+) => {
+		$(impl MapValue for $t {
+			fn into_tensor(values: Vec<Self>) -> Result<Tensor<Self>> {
+				Tensor::from_array(([values.len()], values))
+			}
+
+			fn extract_from(tensor: &DynTensor) -> Result<Vec<Self>> {
+				Ok(tensor.try_extract_tensor::<Self>()?.1.to_vec())
+			}
+
+			private_impl!();
+		})+
+	};
+}
+impl_primitive_map_value!(i64, f32, f64);
+
+impl MapValue for String {
+	fn into_tensor(values: Vec<Self>) -> Result<Tensor<Self>> {
+		Tensor::from_string_array(([values.len()], values.as_slice()))
+	}
+
+	fn extract_from(tensor: &DynTensor) -> Result<Vec<Self>> {
+		Ok(tensor.try_extract_strings()?.1)
+	}
+
+	private_impl!();
+}
+
+impl MapKey for i64 {
+	private_impl!();
+}
+impl MapKey for String {
+	private_impl!();
+}
 
 pub trait MapValueTypeMarker: ValueTypeMarker {
 	private_trait!();
@@ -46,8 +105,8 @@ impl DowncastableTarget for DynMapValueType {
 }
 
 #[derive(Debug)]
-pub struct MapValueType<K: IntoTensorElementType + Clone + Hash + Eq, V: IntoTensorElementType + Debug>(PhantomData<(K, V)>);
-impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq, V: IntoTensorElementType + Debug> ValueTypeMarker for MapValueType<K, V> {
+pub struct MapValueType<K: MapKey, V: MapValue>(PhantomData<(K, V)>);
+impl<K: MapKey, V: MapValue> ValueTypeMarker for MapValueType<K, V> {
 	fn fmt(f: &mut fmt::Formatter) -> fmt::Result {
 		f.write_str("Map<")?;
 		<TensorElementType as fmt::Display>::fmt(&K::ELEMENT_TYPE, f)?;
@@ -58,11 +117,11 @@ impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq, V: IntoTensorElementT
 
 	private_impl!();
 }
-impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq, V: IntoTensorElementType + Debug> MapValueTypeMarker for MapValueType<K, V> {
+impl<K: MapKey, V: MapValue> MapValueTypeMarker for MapValueType<K, V> {
 	private_impl!();
 }
 
-impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq, V: IntoTensorElementType + Debug> DowncastableTarget for MapValueType<K, V> {
+impl<K: MapKey, V: MapValue> DowncastableTarget for MapValueType<K, V> {
 	fn can_downcast(dtype: &ValueType) -> bool {
 		match dtype {
 			ValueType::Map { key, value } => *key == K::ELEMENT_TYPE && *value == V::ELEMENT_TYPE,
@@ -82,7 +141,7 @@ pub type MapRef<'v, K, V> = ValueRef<'v, MapValueType<K, V>>;
 pub type MapRefMut<'v, K, V> = ValueRefMut<'v, MapValueType<K, V>>;
 
 impl<Type: MapValueTypeMarker + ?Sized> Value<Type> {
-	pub fn try_extract_key_values<K: IntoTensorElementType + Clone + Hash + Eq, V: PrimitiveTensorElementType + Clone>(&self) -> Result<Vec<(K, V)>> {
+	pub fn try_extract_key_values<K: MapKey, V: MapValue>(&self) -> Result<Vec<(K, V)>> {
 		match self.dtype() {
 			ValueType::Map { key, value } => {
 				let want_key = K::ELEMENT_TYPE;
@@ -95,73 +154,17 @@ impl<Type: MapValueTypeMarker + ?Sized> Value<Type> {
 				}
 
 				let allocator = Allocator::default();
-
-				let mut key_tensor_ptr = ptr::null_mut();
-				ortsys![unsafe GetValue(self.ptr(), 0, allocator.ptr().cast_mut(), &mut key_tensor_ptr)?; nonNull(key_tensor_ptr)];
-				let key_value: DynTensor = unsafe { Value::from_ptr(key_tensor_ptr, Some(&allocator)) };
-				if K::ELEMENT_TYPE != TensorElementType::String {
-					let dtype = key_value.dtype();
-					let (key_tensor_shape, key_tensor) = match dtype {
-						ValueType::Tensor { ty, shape, .. } => {
-							let mem = key_value.memory_info();
-							if !mem.is_cpu_accessible() {
-								return Err(Error::new(format!(
-									"Cannot extract from value on device `{}`, which is not CPU accessible",
-									mem.allocation_device().as_str()
-								)));
-							}
-
-							if *ty == K::ELEMENT_TYPE {
-								let numel = impl_tensor::num_elements(shape)?;
-								let output_array_ptr = unsafe { impl_tensor::data_ptr::<K>(key_tensor_ptr.as_ptr(), numel) }?;
-
-								(shape, unsafe { slice::from_raw_parts(output_array_ptr, numel) })
-							} else {
-								return Err(Error::new_with_code(
-									ErrorCode::InvalidArgument,
-									format!("Cannot extract Map<{want_key}, {want_value}> from Map<{ty}, {value}>",)
-								));
-							}
-						}
-						_ => unreachable!()
-					};
-
-					let mut value_tensor_ptr = ptr::null_mut();
-					ortsys![unsafe GetValue(self.ptr(), 1, allocator.ptr().cast_mut(), &mut value_tensor_ptr)?; nonNull(value_tensor_ptr)];
-					let value_value: DynTensor = unsafe { Value::from_ptr(value_tensor_ptr, Some(&allocator)) };
-					let (value_tensor_shape, value_tensor) = value_value.try_extract_tensor::<V>()?;
-
-					assert_eq!(key_tensor_shape.len(), 1);
-					assert_eq!(value_tensor_shape.len(), 1);
-					assert_eq!(key_tensor_shape[0], value_tensor_shape[0]);
-
-					let mut vec = Vec::with_capacity(key_tensor_shape[0] as _);
-					for i in 0..key_tensor_shape[0] as usize {
-						vec.push((key_tensor[i].clone(), value_tensor[i].clone()));
-					}
-					Ok(vec)
-				} else {
-					let (key_tensor_shape, key_tensor) = key_value.try_extract_strings()?;
-					// SAFETY: `IntoTensorElementType` is a private trait, and we only map the `String` type to
-					// `TensorElementType::String`, so at this point, `K` is **always** the `String`
-					// type, and this transmute really does nothing but please the type checker.
-					let key_tensor: Vec<K> = unsafe { mem::transmute(key_tensor) };
-
-					let mut value_tensor_ptr = ptr::null_mut();
-					ortsys![unsafe GetValue(self.ptr(), 1, allocator.ptr().cast_mut(), &mut value_tensor_ptr)?; nonNull(value_tensor_ptr)];
-					let value_value: DynTensor = unsafe { Value::from_ptr(value_tensor_ptr, Some(&allocator)) };
-					let (value_tensor_shape, value_tensor) = value_value.try_extract_tensor::<V>()?;
-
-					assert_eq!(key_tensor_shape.len(), 1);
-					assert_eq!(value_tensor_shape.len(), 1);
-					assert_eq!(key_tensor_shape[0], value_tensor_shape[0]);
-
-					let mut vec = Vec::with_capacity(key_tensor_shape[0] as _);
-					for i in 0..key_tensor_shape[0] as usize {
-						vec.push((key_tensor[i].clone(), value_tensor[i].clone()));
-					}
-					Ok(vec.into_iter().collect())
+				let extract = |index| -> Result<DynTensor> {
+					let mut tensor_ptr = ptr::null_mut();
+					ortsys![unsafe GetValue(self.ptr(), index, allocator.ptr().cast_mut(), &mut tensor_ptr)?; nonNull(tensor_ptr)];
+					Ok(unsafe { Value::from_ptr(tensor_ptr, Some(&allocator)) })
+				};
+				let keys = K::extract_from(&extract(0)?)?;
+				let values = V::extract_from(&extract(1)?)?;
+				if keys.len() != values.len() {
+					return Err(Error::new(format!("map has {} keys but {} values", keys.len(), values.len())));
 				}
+				Ok(keys.into_iter().zip(values).collect())
 			}
 			t => Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("Cannot extract Map<{}, {}> from {t}", K::ELEMENT_TYPE, V::ELEMENT_TYPE)))
 		}
@@ -169,36 +172,12 @@ impl<Type: MapValueTypeMarker + ?Sized> Value<Type> {
 
 	#[cfg(feature = "std")]
 	#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
-	pub fn try_extract_map<K: IntoTensorElementType + Clone + Hash + Eq, V: PrimitiveTensorElementType + Clone>(&self) -> Result<HashMap<K, V>> {
+	pub fn try_extract_map<K: MapKey, V: MapValue>(&self) -> Result<HashMap<K, V>> {
 		self.try_extract_key_values().map(|c| c.into_iter().collect())
 	}
 }
 
-impl<K: PrimitiveTensorElementType + Debug + Clone + Hash + Eq + 'static, V: PrimitiveTensorElementType + Debug + Clone + 'static> Value<MapValueType<K, V>> {
-	/// Creates a [`Map`] from an iterable emitting `K` and `V`.
-	///
-	/// ```
-	/// # use std::collections::HashMap;
-	/// # use ort::value::Map;
-	/// # fn main() -> ort::Result<()> {
-	/// let mut map = HashMap::<i64, f32>::new();
-	/// map.insert(0, 1.0);
-	/// map.insert(1, 2.0);
-	/// map.insert(2, 3.0);
-	///
-	/// let value = Map::<i64, f32>::new(map)?;
-	///
-	/// assert_eq!(*value.extract_map().get(&0).unwrap(), 1.0);
-	/// # 	Ok(())
-	/// # }
-	/// ```
-	pub fn new(data: impl IntoIterator<Item = (K, V)>) -> Result<Self> {
-		let (keys, values): (Vec<K>, Vec<V>) = data.into_iter().unzip();
-		Self::new_kv(Tensor::from_array((vec![keys.len()], keys))?, Tensor::from_array((vec![values.len()], values))?)
-	}
-}
-
-impl<V: PrimitiveTensorElementType + Debug + Clone + 'static> Value<MapValueType<String, V>> {
+impl<K: MapKey, V: MapValue> Value<MapValueType<K, V>> {
 	/// Creates a [`Map`] from an iterable emitting `K` and `V`.
 	///
 	/// ```
@@ -216,13 +195,13 @@ impl<V: PrimitiveTensorElementType + Debug + Clone + 'static> Value<MapValueType
 	/// # 	Ok(())
 	/// # }
 	/// ```
-	pub fn new(data: impl IntoIterator<Item = (String, V)>) -> Result<Self> {
-		let (keys, values): (Vec<String>, Vec<V>) = data.into_iter().unzip();
-		Self::new_kv(Tensor::from_string_array((vec![keys.len()], keys.as_slice()))?, Tensor::from_array((vec![values.len()], values))?)
+	pub fn new(data: impl IntoIterator<Item = (K, V)>) -> Result<Self> {
+		let (keys, values): (Vec<K>, Vec<V>) = data.into_iter().unzip();
+		Self::new_kv(K::into_tensor(keys)?, V::into_tensor(values)?)
 	}
 }
 
-impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq + 'static, V: IntoTensorElementType + Debug + Clone + 'static> Value<MapValueType<K, V>> {
+impl<K: MapKey, V: MapValue> Value<MapValueType<K, V>> {
 	/// Creates a [`Map`] from two tensors of keys & values respectively.
 	///
 	/// ```
@@ -263,7 +242,7 @@ impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq + 'static, V: IntoTens
 	}
 }
 
-impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq, V: PrimitiveTensorElementType + Debug + Clone> Value<MapValueType<K, V>> {
+impl<K: MapKey, V: MapValue> Value<MapValueType<K, V>> {
 	pub fn extract_key_values(&self) -> Vec<(K, V)> {
 		self.try_extract_key_values().expect("Failed to extract map")
 	}
@@ -279,7 +258,7 @@ impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq, V: PrimitiveTensorEle
 	}
 }
 
-impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq, V: IntoTensorElementType + Debug + Clone> Value<MapValueType<K, V>> {
+impl<K: MapKey, V: MapValue> Value<MapValueType<K, V>> {
 	/// Converts from a strongly-typed [`Map<K, V>`] to a type-erased [`DynMap`].
 	#[inline]
 	pub fn upcast(self) -> DynMap {
@@ -305,7 +284,7 @@ impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq, V: IntoTensorElementT
 	}
 }
 
-impl<K: IntoTensorElementType + Debug + Clone + Hash + Eq, V: PrimitiveTensorElementType + Debug + Clone> IntoIterator for Value<MapValueType<K, V>> {
+impl<K: MapKey, V: MapValue> IntoIterator for Value<MapValueType<K, V>> {
 	type Item = (K, V);
 	type IntoIter = alloc::vec::IntoIter<(K, V)>;
 
@@ -326,10 +305,25 @@ mod tests {
 		let values = [1.0f32, -3.0, 102.0, 0.009, 52.38124];
 
 		let map = Map::<String, f32>::new(keys.iter().cloned().zip(values.iter().cloned()))?;
-		assert!(map.try_extract_map::<u64, f32>().is_err());
-		assert!(map.try_extract_map::<String, u32>().is_err());
+		assert!(map.try_extract_map::<i64, f32>().is_err());
+		assert!(map.try_extract_map::<String, f64>().is_err());
 		assert!(map.try_extract_map::<String, f32>().is_ok());
 
+		Ok(())
+	}
+
+	#[test]
+	fn test_map_string_values() -> crate::Result<()> {
+		let pairs = [(1, "one".to_string()), (2, String::new()), (3, "three".to_string())];
+
+		let map = Map::<i64, String>::new(pairs.clone())?;
+		let mut extracted = map.extract_key_values();
+		extracted.sort();
+		assert_eq!(extracted, pairs);
+		assert!(map.try_extract_map::<i64, i64>().is_err());
+
+		let map = Map::<String, String>::new(pairs.into_iter().map(|(k, v)| (k.to_string(), v)))?;
+		assert_eq!(map.extract_map()["3"], "three");
 		Ok(())
 	}
 

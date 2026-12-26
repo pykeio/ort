@@ -578,15 +578,15 @@ mod tests {
 		let typed = Tensor::from_array(([2_usize], vec![1_i32, 2]))?;
 
 		let err = typed
-			.clone()
+			.try_clone()?
 			.into_dyn()
 			.downcast::<TensorValueType<f32>>()
 			.expect_err("i know they look kind of similar but i32 is not f32");
 		assert_eq!(err.code(), ErrorCode::InvalidArgument);
 		assert!(err.message().contains("Tensor<f32>"), "{err}");
 
-		assert!(typed.clone().into_dyn().downcast::<DynMapValueType>().is_err());
-		assert!(typed.clone().into_dyn().downcast::<DynSequenceValueType>().is_err());
+		assert!(typed.try_clone()?.into_dyn().downcast::<DynMapValueType>().is_err());
+		assert!(typed.try_clone()?.into_dyn().downcast::<DynSequenceValueType>().is_err());
 		let tensor: DynValue = typed.into();
 		assert!(tensor.is_tensor());
 		assert!(tensor.view().downcast::<MapValueType<i64, f32>>().is_err());

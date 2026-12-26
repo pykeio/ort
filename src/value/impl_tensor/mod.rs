@@ -569,7 +569,7 @@ mod tests {
 	#[test]
 	fn test_tensor_into_dyn_value() -> Result<()> {
 		let tensor = Tensor::from_array(([2_usize], vec![1_u8, 2]))?;
-		let value: DynValue = tensor.clone().into();
+		let value: DynValue = tensor.try_clone()?.into();
 		assert_eq!(value.try_extract_tensor::<u8>()?.1, [1, 2]);
 		let value: DynValue = DynTensor::from(tensor.upcast()).into();
 		assert_eq!(value.try_extract_tensor::<u8>()?.1, [1, 2]);

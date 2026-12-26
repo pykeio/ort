@@ -261,11 +261,12 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 
 		Ok(())
 	}
-}
 
-#[cfg_attr(docsrs, doc(cfg(not(all(target_family = "wasm", target_os = "unknown")))))]
-impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Clone for Value<Type> {
 	/// Creates a copy of this tensor and its data on the same device it resides on.
+	///
+	/// This can fail if the tensor is on a device which `ort` does not support copying to; see [`Tensor::to`].
+	///
+	/// [`Tensor::to`]: crate::value::Tensor::to
 	///
 	/// ```
 	/// # use ort::{value::Tensor, AsPointer};
@@ -273,7 +274,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Clone for Value<Type> {
 	/// let array = vec![1_i64, 2, 3, 4, 5];
 	/// let tensor = Tensor::from_array(([array.len()], array.into_boxed_slice()))?;
 	///
-	/// let new_tensor = tensor.clone();
+	/// let new_tensor = tensor.try_clone()?;
 	///
 	/// // same data
 	/// assert_eq!(tensor.extract_tensor(), new_tensor.extract_tensor());
@@ -285,10 +286,9 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Clone for Value<Type> {
 	/// # }
 	/// ```
 	#[cfg_attr(docsrs, doc(cfg(not(all(target_family = "wasm", target_os = "unknown")))))]
-	fn clone(&self) -> Self {
+	pub fn try_clone(&self) -> Result<Self> {
 		let memory_info = self.memory_info();
 		self.to(memory_info.allocation_device(), memory_info.device_id())
-			.expect("Failed to clone tensor")
 	}
 }
 
@@ -391,7 +391,7 @@ mod tests {
 	#[test]
 	fn test_clone_tensor() -> Result<()> {
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
-		let clone = tensor.clone();
+		let clone = tensor.try_clone()?;
 		assert_eq!(tensor.extract_tensor(), clone.extract_tensor());
 		Ok(())
 	}
@@ -471,7 +471,7 @@ mod tests {
 		tensor.copy_into(target.view_mut())?;
 		assert_eq!(target.extract_tensor().1, [5.0, 6.0, 7.0, 8.0]);
 		let tensor = Tensor::<f32>::from_array(([2, 2], vec![9.0, 10.0, 11.0, 12.0]))?;
-		tensor.copy_into(target.clone())?;
+		tensor.copy_into(target.try_clone()?)?;
 
 		let mut target = Tensor::<f32>::new(&Allocator::default(), [2_usize, 2])?;
 		tensor.copy_into_async(&mut target)?;

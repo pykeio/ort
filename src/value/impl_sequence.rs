@@ -257,15 +257,16 @@ mod tests {
 		let tensor2 = Tensor::from_array((Shape::new([5]), vec![5i32, 4, 3, 2, 1]))?;
 		let tensor3 = Tensor::from_array((Shape::new([5]), vec![10i32, 2, 30, 4, 50]))?;
 		let tensors = [tensor1, tensor2, tensor3];
+		let sequence = || Sequence::new(tensors.iter().map(|t| t.try_clone()).collect::<crate::Result<Vec<_>>>()?);
 
-		let seq = Sequence::new(tensors.clone())?;
+		let seq = sequence()?;
 		assert_eq!(seq.len(), 3);
 		assert_eq!(seq.iter().len(), 3);
 
 		for (i, tensor) in seq.iter().enumerate() {
 			assert_eq!(tensors[i].extract_tensor(), tensor.extract_tensor());
 		}
-		let mut iter = Sequence::new(tensors.clone())?.into_iter();
+		let mut iter = sequence()?.into_iter();
 		assert_eq!(iter.len(), 3);
 		iter.next();
 		assert_eq!(iter.len(), 2);

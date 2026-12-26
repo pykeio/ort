@@ -601,7 +601,7 @@ mod tests {
 		assert!(err.message().contains("still in use"), "{err}");
 		assert_eq!(first_data, [-1.0, -1.0]);
 
-		let copy = first.downcast::<DynTensorValueType>()?.clone();
+		let copy = first.downcast::<DynTensorValueType>()?.try_clone()?;
 		let second = session.run_with_options(crate::inputs![input(2.0)?], &options)?.remove("y").expect("");
 		assert_eq!(second.try_extract_tensor::<f32>()?.1, [-2.0, -2.0]);
 		assert_eq!(copy.try_extract_tensor::<f32>()?.1, [-1.0, -1.0]);

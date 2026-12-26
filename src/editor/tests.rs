@@ -189,7 +189,7 @@ fn test_external_initializer() -> Result<()> {
 fn test_bad_initializers() -> Result<()> {
 	let mut graph = Graph::new()?;
 	let backed = Tensor::<f32>::from_array(([1_usize], vec![1.0]))?;
-	assert!(graph.add_initializer("backed", backed.clone()).is_ok());
+	assert!(graph.add_initializer("backed", backed.try_clone()?).is_ok());
 	assert!(graph.add_initializer("backed2", backed).is_ok());
 	assert!(
 		graph

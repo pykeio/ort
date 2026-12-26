@@ -11,7 +11,7 @@ fn run_async_rejects_extra_inputs() -> ort::Result<()> {
 	let input = Tensor::<f32>::new(&Allocator::default(), [1i64, 64, 64, 3])?;
 	let options = RunOptions::new()?;
 
-	let result = session.run_async(ort::inputs![input.clone(), input.clone(), input.clone()], &options);
+	let result = session.run_async(ort::inputs![input.try_clone()?, input.try_clone()?, input.try_clone()?], &options);
 	let err = result.err().expect("run_async should reject more inputs than the model accepts");
 	assert_eq!(err.code(), ErrorCode::InvalidArgument);
 	Ok(())
@@ -24,12 +24,12 @@ fn run_async_error_and_success() -> ort::Result<()> {
 
 	// ONNX Runtime refuses to run async with a single intra-op thread, which fails before the callback is set up.
 	let session = Session::builder()?.with_intra_threads(1)?.commit_from_file("tests/data/upsample.onnx")?;
-	assert!(session.run_async(ort::inputs![input.clone()], &options).is_err());
+	assert!(session.run_async(ort::inputs![input.try_clone()?], &options).is_err());
 
 	let session = Session::builder()?.with_intra_threads(2)?.commit_from_file("tests/data/upsample.onnx")?;
 	let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
 	for _ in 0..3 {
-		let outputs = rt.block_on(session.run_async(ort::inputs![input.clone()], &options)?)?;
+		let outputs = rt.block_on(session.run_async(ort::inputs![input.try_clone()?], &options)?)?;
 		assert_eq!(&**outputs[0].shape(), &[1, 128, 128, 3]);
 	}
 	Ok(())
@@ -48,7 +48,7 @@ fn run_async_preallocated_output() -> ort::Result<()> {
 
 	let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
 	for _ in 0..3 {
-		let outputs = rt.block_on(session.run_async(ort::inputs![input.clone()], &options)?)?;
+		let outputs = rt.block_on(session.run_async(ort::inputs![input.try_clone()?], &options)?)?;
 		assert_eq!(&**outputs[0].shape(), &[1, 128, 128, 3]);
 	}
 	drop(options);

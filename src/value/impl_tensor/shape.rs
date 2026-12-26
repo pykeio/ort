@@ -221,7 +221,7 @@ impl DerefMut for Shape {
 	}
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SymbolicDimensions(SmallVec<[String; 4]>);
 
 impl SymbolicDimensions {

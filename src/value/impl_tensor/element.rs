@@ -2,7 +2,7 @@ use alloc::{borrow::Cow, string::String, sync::Arc};
 use core::fmt;
 
 /// Enum mapping ONNX Runtime's supported tensor data types.
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash)]
 #[non_exhaustive]
 pub enum TensorElementType {
 	/// 32-bit floating point number, equivalent to Rust's `f32`.

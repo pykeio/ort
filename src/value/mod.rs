@@ -40,9 +40,9 @@ pub use self::{
 		DynSequence, DynSequenceRef, DynSequenceRefMut, DynSequenceValueType, Sequence, SequenceRef, SequenceRefMut, SequenceValueType, SequenceValueTypeMarker
 	},
 	impl_tensor::{
-		DefiniteTensorValueTypeMarker, DynTensor, DynTensorRef, DynTensorRefMut, DynTensorValueType, ToShape, IntoTensorElementType, OwnedTensorArrayData,
+		DefiniteTensorValueTypeMarker, DynTensor, DynTensorRef, DynTensorRefMut, DynTensorValueType, IntoTensorElementType, OwnedTensorArrayData,
 		PrimitiveTensorElementType, Shape, SymbolicDimensions, Tensor, TensorArrayData, TensorArrayDataMut, TensorArrayDataParts, TensorElementType, TensorRef,
-		TensorRefMut, TensorValueType, TensorValueTypeMarker, Utf8Data
+		TensorRefMut, TensorValueType, TensorValueTypeMarker, ToShape, Utf8Data
 	},
 	r#ref::{DynValueRef, ValueRef},
 	ref_mut::{AsValueMut, DynValueRefMut, ValueRefMut},
@@ -222,6 +222,7 @@ impl Drop for ValueInner {
 ///
 /// [`Session`]: crate::session::Session
 #[derive(Debug)]
+#[repr(transparent)]
 pub struct Value<Type: ValueTypeMarker + ?Sized = DynValueTypeMarker> {
 	pub(crate) inner: Arc<ValueInner>,
 	pub(crate) _markers: PhantomData<Type>

@@ -6,6 +6,7 @@ use crate::error::{Error, ErrorCode, Result};
 
 /// A mutable temporary version of a [`Value`] with a lifetime specifier.
 #[derive(Debug)]
+#[repr(transparent)]
 pub struct ValueRefMut<'v, Type: ValueTypeMarker + ?Sized = DynValueTypeMarker> {
 	pub(crate) inner: Value<Type>,
 	lifetime: PhantomData<&'v ()>

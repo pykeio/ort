@@ -27,7 +27,7 @@ use crate::{
 	memory::{Allocator, MemoryInfo, MemoryType},
 	ortsys,
 	util::{catch_unwind, with_cstr},
-	value::{DowncastableTarget, DynValue, ToShape, Outlet, Value, ValueInner, ValueRef, ValueRefMut, ValueType}
+	value::{DowncastableTarget, DynValue, Outlet, ToShape, Value, ValueInner, ValueRef, ValueRefMut, ValueType}
 };
 
 pub trait Kernel: Send + Sync + 'static {

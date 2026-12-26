@@ -157,7 +157,7 @@ impl<Type: MapValueTypeMarker + ?Sized> Value<Type> {
 				let extract = |index| -> Result<DynTensor> {
 					let mut tensor_ptr = ptr::null_mut();
 					ortsys![unsafe GetValue(self.ptr(), index, allocator.ptr().cast_mut(), &mut tensor_ptr)?; nonNull(tensor_ptr)];
-					Ok(unsafe { Value::from_ptr(tensor_ptr, Some(&allocator)) })
+					unsafe { DynValue::from_ptr(tensor_ptr, Some(&allocator)) }.downcast()
 				};
 				let keys = K::extract_from(&extract(0)?)?;
 				let values = V::extract_from(&extract(1)?)?;

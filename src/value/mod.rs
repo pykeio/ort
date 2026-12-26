@@ -303,37 +303,6 @@ impl<Type: ValueTypeMarker + ?Sized> Value<Type> {
 		&self.inner.dtype
 	}
 
-	/// Construct a [`Value`] from a C++ [`ort_sys::OrtValue`] pointer. Takes ownership of `ptr`.
-	///
-	/// If the value is a *tensor*, you must provide the allocator it was created with. Failure to do so will result in
-	/// a panic.
-	///
-	/// # Safety
-	///
-	/// - `ptr` must be a valid pointer to an [`ort_sys::OrtValue`].
-	/// - `session` must be `Some` for values returned from a session.
-	#[must_use]
-	pub unsafe fn from_ptr(ptr: NonNull<ort_sys::OrtValue>, allocator: Option<&Allocator>) -> Value<Type> {
-		let mut is_tensor = 0;
-		ortsys![unsafe IsTensor(ptr.as_ptr(), &mut is_tensor).expect("infallible")];
-		if is_tensor != 0 && allocator.is_none() {
-			panic!("tensor values require the allocator it was created with to be passed to `Value::from_ptr`");
-		}
-
-		let (memory_info, dtype) = if is_tensor != 0 {
-			unsafe { (Some(MemoryInfo::from_tensor_value(ptr)), ValueType::from_tensor_value(ptr)) }
-		} else {
-			let mut typeinfo_ptr = ptr::null_mut();
-			ortsys![unsafe GetTypeInfo(ptr.as_ptr(), &mut typeinfo_ptr).expect("infallible"); nonNull(typeinfo_ptr)];
-			(None, unsafe { ValueType::from_type_info(typeinfo_ptr) })
-		};
-
-		Value {
-			inner: ValueInner::new(ptr, dtype, memory_info, allocator.map(|a| a.handle.clone() as Arc<_>), ValueFlags::DROP | ValueFlags::UPGRADABLE, None),
-			_markers: PhantomData
-		}
-	}
-
 	#[must_use]
 	#[inline]
 	pub(crate) unsafe fn from_session_output_ptr(ptr: NonNull<ort_sys::OrtValue>, session_inner: &Arc<SharedSessionInner>) -> Value<Type> {
@@ -373,7 +342,7 @@ impl<Type: ValueTypeMarker + ?Sized> Value<Type> {
 		}
 	}
 
-	/// A variant of [`Value::from_ptr`] that does not release the value upon dropping. Used in operator kernel
+	/// A variant of [`DynValue::from_ptr`] that does not release the value upon dropping. Used in operator kernel
 	/// contexts.
 	#[must_use]
 	pub(crate) unsafe fn from_ptr_nodrop(ptr: NonNull<ort_sys::OrtValue>, allocator: Option<&Allocator>) -> Value<Type> {
@@ -467,6 +436,39 @@ impl<Type: ValueTypeMarker + ?Sized> Value<Type> {
 }
 
 impl Value<DynValueTypeMarker> {
+	/// Construct a [`Value`] from a C++ [`ort_sys::OrtValue`] pointer. Takes ownership of `ptr`.
+	///
+	/// Use [`DynValue::downcast`] to convert the value to a more strongly typed variant.
+	///
+	/// If the value is a *tensor*, you must provide the allocator it was created with. Failure to do so will result in
+	/// a panic.
+	///
+	/// # Safety
+	///
+	/// - `ptr` must be a valid pointer to an [`ort_sys::OrtValue`].
+	/// - `session` must be `Some` for values returned from a session.
+	#[must_use]
+	pub unsafe fn from_ptr(ptr: NonNull<ort_sys::OrtValue>, allocator: Option<&Allocator>) -> DynValue {
+		let mut is_tensor = 0;
+		ortsys![unsafe IsTensor(ptr.as_ptr(), &mut is_tensor).expect("infallible")];
+		if is_tensor != 0 && allocator.is_none() {
+			panic!("tensor values require the allocator it was created with to be passed to `DynValue::from_ptr`");
+		}
+
+		let (memory_info, dtype) = if is_tensor != 0 {
+			unsafe { (Some(MemoryInfo::from_tensor_value(ptr)), ValueType::from_tensor_value(ptr)) }
+		} else {
+			let mut typeinfo_ptr = ptr::null_mut();
+			ortsys![unsafe GetTypeInfo(ptr.as_ptr(), &mut typeinfo_ptr).expect("infallible"); nonNull(typeinfo_ptr)];
+			(None, unsafe { ValueType::from_type_info(typeinfo_ptr) })
+		};
+
+		Value {
+			inner: ValueInner::new(ptr, dtype, memory_info, allocator.map(|a| a.handle.clone() as Arc<_>), ValueFlags::DROP | ValueFlags::UPGRADABLE, None),
+			_markers: PhantomData
+		}
+	}
+
 	/// Attempts to downcast a dynamic value (like [`DynValue`] or [`DynTensor`]) to a more strongly typed variant,
 	/// like [`Tensor<T>`].
 	#[inline]

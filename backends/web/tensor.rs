@@ -1,8 +1,12 @@
-use alloc::{boxed::Box, ffi::CString, vec::Vec};
-use core::{ffi::c_void, ptr::NonNull, slice};
+use alloc::{boxed::Box, ffi::CString, string::ToString, vec::Vec};
+use core::{ffi::c_void, fmt::Debug, ptr::NonNull, slice};
 
 use js_sys::{Array, Uint8Array};
-use ort::{AsPointer, value::ValueTypeMarker};
+use ort::{
+	AsPointer,
+	memory::Allocator,
+	value::{DynValue, IntoTensorElementType, ValueTypeMarker}
+};
 use ort_sys::{OrtErrorCode, stub::Error as SysError};
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{HtmlImageElement, ImageBitmap, ImageData};
@@ -473,6 +477,13 @@ pub struct TensorFromUrlOptions {
 	pub tensor_layout: Option<ImageTensorLayout>
 }
 
+fn into_typed_tensor<T: IntoTensorElementType + Debug>(tensor: Tensor) -> crate::Result<ort::value::Tensor<T>> {
+	let ptr = NonNull::from_mut(Box::leak(Box::new(tensor)));
+	unsafe { DynValue::from_ptr(ptr.cast(), Some(&Allocator::default())) }
+		.downcast()
+		.map_err(|e| Error::new(e.to_string()))
+}
+
 #[allow(async_fn_in_trait)]
 pub trait TensorFromImage: Sized {
 	private_trait!();
@@ -501,7 +512,7 @@ impl TensorFromImage for ort::value::Tensor<f32> {
 			)
 			.await?
 		);
-		Ok(unsafe { ort::value::Tensor::from_ptr(NonNull::from_mut(Box::leak(Box::new(tensor))).cast(), None) })
+		into_typed_tensor(tensor)
 	}
 
 	async fn from_image_element(image: &HtmlImageElement, options: TensorFromImageOptions) -> crate::Result<Self> {
@@ -519,7 +530,7 @@ impl TensorFromImage for ort::value::Tensor<f32> {
 			)
 			.await?
 		);
-		Ok(unsafe { ort::value::Tensor::from_ptr(NonNull::from_mut(Box::leak(Box::new(tensor))).cast(), None) })
+		into_typed_tensor(tensor)
 	}
 
 	async fn from_image_bitmap(image: &ImageBitmap, options: TensorFromImageOptions) -> crate::Result<Self> {
@@ -537,7 +548,7 @@ impl TensorFromImage for ort::value::Tensor<f32> {
 			)
 			.await?
 		);
-		Ok(unsafe { ort::value::Tensor::from_ptr(NonNull::from_mut(Box::leak(Box::new(tensor))).cast(), None) })
+		into_typed_tensor(tensor)
 	}
 
 	async fn from_image_url(url: &str, options: TensorFromImageOptions, original_dimensions: Option<(u32, u32)>) -> crate::Result<Self> {
@@ -559,7 +570,7 @@ impl TensorFromImage for ort::value::Tensor<f32> {
 			)
 			.await?
 		);
-		Ok(unsafe { ort::value::Tensor::from_ptr(NonNull::from_mut(Box::leak(Box::new(tensor))).cast(), None) })
+		into_typed_tensor(tensor)
 	}
 }
 
@@ -581,7 +592,7 @@ impl TensorFromImage for ort::value::Tensor<u8> {
 			)
 			.await?
 		);
-		Ok(unsafe { ort::value::Tensor::from_ptr(NonNull::from_mut(Box::leak(Box::new(tensor))).cast(), None) })
+		into_typed_tensor(tensor)
 	}
 
 	async fn from_image_element(image: &HtmlImageElement, options: TensorFromImageOptions) -> crate::Result<Self> {
@@ -599,7 +610,7 @@ impl TensorFromImage for ort::value::Tensor<u8> {
 			)
 			.await?
 		);
-		Ok(unsafe { ort::value::Tensor::from_ptr(NonNull::from_mut(Box::leak(Box::new(tensor))).cast(), None) })
+		into_typed_tensor(tensor)
 	}
 
 	async fn from_image_bitmap(image: &ImageBitmap, options: TensorFromImageOptions) -> crate::Result<Self> {
@@ -617,7 +628,7 @@ impl TensorFromImage for ort::value::Tensor<u8> {
 			)
 			.await?
 		);
-		Ok(unsafe { ort::value::Tensor::from_ptr(NonNull::from_mut(Box::leak(Box::new(tensor))).cast(), None) })
+		into_typed_tensor(tensor)
 	}
 
 	async fn from_image_url(url: &str, options: TensorFromImageOptions, original_dimensions: Option<(u32, u32)>) -> crate::Result<Self> {
@@ -639,6 +650,6 @@ impl TensorFromImage for ort::value::Tensor<u8> {
 			)
 			.await?
 		);
-		Ok(unsafe { ort::value::Tensor::from_ptr(NonNull::from_mut(Box::leak(Box::new(tensor))).cast(), None) })
+		into_typed_tensor(tensor)
 	}
 }

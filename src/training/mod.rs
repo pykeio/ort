@@ -13,7 +13,7 @@ use crate::{
 	memory::Allocator,
 	ortsys,
 	util::{c_enum, run_on_drop, with_cstr},
-	value::{DynTensor, Value, ValueType, ValueTypeMarker, r#type::extract_data_type_from_tensor_info}
+	value::{DynTensor, DynValue, Value, ValueType, ValueTypeMarker, r#type::extract_data_type_from_tensor_info}
 };
 
 mod simple;
@@ -138,8 +138,7 @@ impl Checkpoint {
 			ortsys![@training: unsafe GetParameter(self.ptr.as_ptr(), name.as_ptr(), allocator.ptr().cast_mut(), &mut value_ptr)?; nonNull(value_ptr)];
 			Ok(value_ptr)
 		})?;
-		let tensor = unsafe { DynTensor::from_ptr(value_ptr, Some(allocator)) };
-		Ok(tensor)
+		unsafe { DynValue::from_ptr(value_ptr, Some(allocator)) }.downcast()
 	}
 
 	pub fn update_parameter<T: ValueTypeMarker>(&mut self, name: impl AsRef<str>, value: &Value<T>) -> Result<()> {

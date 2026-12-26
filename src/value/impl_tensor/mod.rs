@@ -703,7 +703,7 @@ mod tests {
 		assert_eq!(scalar.shape().len(), 0);
 		assert!(Tensor::from_array(((), vec![1_i32, 2])).is_err());
 
-		assert_eq!(TensorRef::from_array_view(([2], &v))?.extract_tensor().1, v);
+		assert_eq!(TensorRef::from_array_view(([4], &v))?.extract_tensor().1, v);
 		assert_eq!(TensorRef::from_array_view(([1, 2], &[3_i64, 4]))?.extract_tensor().1, [3, 4]);
 
 		Ok(())

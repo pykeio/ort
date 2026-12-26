@@ -209,7 +209,7 @@ impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized> Value<SequenceValu
 fn extract_from_sequence(ptr: *const ort_sys::OrtValue, i: i32, allocator: &Allocator) -> Result<DynValue> {
 	let mut value_ptr = ptr::null_mut();
 	ortsys![unsafe GetValue(ptr, i, allocator.ptr().cast_mut(), &mut value_ptr)?; nonNull(value_ptr)];
-	Ok(unsafe { Value::from_ptr(value_ptr, Some(allocator)) })
+	Ok(unsafe { DynValue::from_ptr(value_ptr, Some(allocator)) })
 }
 
 pub struct IntoIter<T: ValueTypeMarker + DowncastableTarget + Debug + Sized> {

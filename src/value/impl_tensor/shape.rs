@@ -1,6 +1,6 @@
 //! Traits and types related to [`Tensor`](crate::value::Tensor)s.
 
-use alloc::{string::String, vec::Vec};
+use alloc::{format, string::String, vec::Vec};
 use core::{
 	fmt::{self, Display},
 	ops::{Deref, DerefMut}

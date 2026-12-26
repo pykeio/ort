@@ -279,23 +279,13 @@ impl<'a> AsPointer for OperatorLogger<'a> {
 /// See [`LogLevel`] for supported log levels.
 #[macro_export]
 macro_rules! log {
-	($logger:expr, $level:ident @ $fmt:expr) => {{
+	($logger:expr, $level:ident @ $($arg:tt)+) => {{
 		$crate::logging::Logger::log(&$logger, &$crate::logging::LogRecord {
 			level: $crate::logging::LogLevel::$level,
 			file: Some($crate::__private::core::file!()),
 			line: $crate::__private::core::line!(),
 			function: Some($crate::__private::core::module_path!()),
-			message: &$crate::__private::alloc::format!($fmt),
-			..$crate::__private::core::default::Default::default()
-		});
-	}};
-	($logger:expr, $level:ident @ $fmt:expr, $($arg:tt),+) => {{
-		$crate::logging::Logger::log(&$logger, &$crate::logging::LogRecord {
-			level: $crate::logging::LogLevel::$level,
-			file: Some($crate::__private::core::file!()),
-			line: $crate::__private::core::line!(),
-			function: Some($crate::__private::core::module_path!()),
-			message: &$crate::__private::alloc::format!($fmt, $($arg),+),
+			message: &$crate::__private::alloc::format!($($arg)+),
 			..$crate::__private::core::default::Default::default()
 		})
 	}};

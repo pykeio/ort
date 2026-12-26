@@ -143,7 +143,7 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 	pub fn try_extract_string_array<D: ndarray::Dimension>(&self) -> Result<ndarray::Array<String, D>> {
 		extract_tensor(self, TensorElementType::String).and_then(|(ptr, shape)| {
 			let strings = extract_strings(ptr, shape)?;
-			Ok(ndarray::Array::from_shape_vec(shape.to_ixdyn(), strings)
+			Ok(ndarray::Array::from_shape_vec(array_dim::<String>(shape)?, strings)
 				.expect("Shape extracted from tensor didn't match tensor contents")
 				.into_dimensionality()?)
 		})
@@ -313,9 +313,10 @@ fn array_dim<T>(shape: &Shape) -> Result<ndarray::IxDyn> {
 		.filter(|dim| **dim != 0)
 		.try_fold(size_of::<T>().max(1), |size, dim| size.checked_mul(usize::try_from(*dim).ok()?));
 	match size {
-		Some(size) if isize::try_from(size).is_ok() => Ok(shape.to_ixdyn()),
-		_ => Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("Shape {shape:?} is too large")))
+		Some(size) if isize::try_from(size).is_ok() => shape.to_ixdyn(),
+		_ => None
 	}
+	.ok_or_else(|| Error::new_with_code(ErrorCode::InvalidArgument, format!("Shape {shape:?} is too large")))
 }
 
 pub(crate) unsafe fn data_ptr<T: IntoTensorElementType>(ptr: *mut ort_sys::OrtValue, numel: usize) -> Result<*mut T> {

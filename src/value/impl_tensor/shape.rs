@@ -45,9 +45,10 @@ impl Shape {
 
 	#[cfg(feature = "ndarray")]
 	#[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
-	pub fn to_ixdyn(&self) -> ::ndarray::IxDyn {
+	pub fn to_ixdyn(&self) -> Option<::ndarray::IxDyn> {
 		use ::ndarray::IntoDimension;
-		self.inner.iter().map(|d| *d as usize).collect::<Vec<usize>>().into_dimension()
+		let dims = self.inner.iter().map(|d| usize::try_from(*d).ok()).collect::<Option<Vec<usize>>>()?;
+		Some(dims.into_dimension())
 	}
 }
 

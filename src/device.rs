@@ -11,7 +11,7 @@ use crate::{
 	util::c_enum
 };
 #[cfg(feature = "api-24")]
-use crate::{ep::ExecutionProvider, memory::Allocator, util::with_cstr};
+use crate::{memory::Allocator, util::with_cstr};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Device<'e> {
@@ -81,7 +81,7 @@ impl<'e> Device<'e> {
 
 	#[cfg(feature = "api-24")]
 	#[cfg_attr(docsrs, doc(cfg(feature = "api-24")))]
-	pub fn compatibility<E: ExecutionProvider>(&self, compatibility_info: &CompatibilityInfo<E>) -> Result<DeviceCompatibility> {
+	pub fn compatibility(&self, compatibility_info: &CompatibilityInfo) -> Result<DeviceCompatibility> {
 		// API expects an array of devices
 		let devices = [self.ptr.as_ptr().cast_const()];
 		let mut out = c_enum::Out::new(ort_sys::OrtCompiledModelCompatibility::EP_NOT_APPLICABLE);
@@ -168,44 +168,40 @@ impl AsPointer for HardwareDevice<'_> {
 
 #[cfg(feature = "api-24")]
 #[cfg_attr(docsrs, doc(cfg(feature = "api-24")))]
-pub struct CompatibilityInfo<E> {
+pub struct CompatibilityInfo {
 	str: NonNull<c_char>,
-	allocator: Allocator,
-	_p: PhantomData<E>
+	allocator: Allocator
 }
 
 #[cfg(feature = "api-24")]
-impl<E: ExecutionProvider> CompatibilityInfo<E> {
+impl CompatibilityInfo {
 	#[cfg(feature = "std")]
 	#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
-	pub fn from_compiled_model_file(path: impl AsRef<Path>) -> Result<Option<Self>> {
+	pub fn from_compiled_model_file(path: impl AsRef<Path>, ep: &str) -> Result<Option<Self>> {
 		let path = crate::util::path_to_os_char(path);
 		let allocator = Allocator::default();
-		// In typical ONNX Runtime fashion there is zero information about what the hell `ep_type` is or what it comes
-		// from. I also can't get any EP to produce a compiled model that even has the compatibility info field
-		// to check. So I'll assume it's the EP name but of course that'll turn out to be wrong.
-		let str = with_cstr(E::NAME.as_bytes(), &|ep_type| {
+		let str = with_cstr(ep.as_bytes(), &|ep_type| {
 			let mut str = ptr::null_mut();
 			ortsys![unsafe GetCompatibilityInfoFromModel(path.as_ptr(), ep_type.as_ptr(), allocator.ptr().cast_mut(), &mut str)?];
 			Ok(str)
 		})?;
-		Ok(NonNull::new(str).map(|str| Self { str, allocator, _p: PhantomData }))
+		Ok(NonNull::new(str).map(|str| Self { str, allocator }))
 	}
 
-	pub fn from_compiled_model_bytes(bytes: impl AsRef<[u8]>) -> Result<Option<Self>> {
+	pub fn from_compiled_model_bytes(bytes: impl AsRef<[u8]>, ep: &str) -> Result<Option<Self>> {
 		let bytes = bytes.as_ref();
 		let allocator = Allocator::default();
-		let str = with_cstr(E::NAME.as_bytes(), &|ep_type| {
+		let str = with_cstr(ep.as_bytes(), &|ep_type| {
 			let mut str = ptr::null_mut();
 			ortsys![unsafe GetCompatibilityInfoFromModelBytes(bytes.as_ptr().cast(), bytes.len(), ep_type.as_ptr(), allocator.ptr().cast_mut(), &mut str)?];
 			Ok(str)
 		})?;
-		Ok(NonNull::new(str).map(|str| Self { str, allocator, _p: PhantomData }))
+		Ok(NonNull::new(str).map(|str| Self { str, allocator }))
 	}
 }
 
 #[cfg(feature = "api-24")]
-impl<E> Drop for CompatibilityInfo<E> {
+impl Drop for CompatibilityInfo {
 	fn drop(&mut self) {
 		unsafe { self.allocator.free(self.str.as_ptr()) };
 	}
@@ -278,12 +274,12 @@ mod tests {
 	#[cfg(feature = "api-24")]
 	fn test_compatibility_info_missing() -> Result<()> {
 		use super::CompatibilityInfo;
-		use crate::ep;
+		use crate::ep::{self, ExecutionProvider};
 
-		assert!(CompatibilityInfo::<ep::CPU>::from_compiled_model_file("tests/data/upsample.onnx")?.is_none());
+		assert!(CompatibilityInfo::from_compiled_model_file("tests/data/upsample.onnx", ep::CPU::NAME)?.is_none());
 		let model = std::fs::read("tests/data/upsample.onnx").expect("failed to read model");
-		assert!(CompatibilityInfo::<ep::CPU>::from_compiled_model_bytes(&model)?.is_none());
-		assert!(CompatibilityInfo::<ep::CPU>::from_compiled_model_bytes(b"not a model").is_err());
+		assert!(CompatibilityInfo::from_compiled_model_bytes(&model, ep::CPU::NAME)?.is_none());
+		assert!(CompatibilityInfo::from_compiled_model_bytes(b"not a model", ep::CPU::NAME).is_err());
 		Ok(())
 	}
 

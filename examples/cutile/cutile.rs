@@ -37,10 +37,7 @@ fn main() -> anyhow::Result<()> {
 	#[rustfmt::skip]
 	let _ = ort::init()
 		.with_execution_providers([
-			ep::CUDA::default()
-				.build()
-				// exit the program with an error if the CUDA EP fails to register
-				.error_on_failure()
+			ep::CUDA::default().build()
 		])
 		.commit();
 

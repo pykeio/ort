@@ -39,4 +39,6 @@ impl ExecutionProvider for OneDNN {
 			false // TODO: assumption!
 		)
 	}
+
+	private_impl!();
 }

@@ -43,4 +43,6 @@ impl ExecutionProvider for ACL {
 		session_builder.record_execution_provider(Self::NAME, true); // TODO: assumption!
 		Ok(())
 	}
+
+	private_impl!();
 }

@@ -182,4 +182,6 @@ impl ExecutionProvider for CANN {
 			false // TODO: assumption!
 		)
 	}
+
+	private_impl!();
 }

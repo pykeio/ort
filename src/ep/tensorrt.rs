@@ -116,4 +116,6 @@ impl ExecutionProvider for TensorRT {
 			false
 		)
 	}
+
+	private_impl!();
 }

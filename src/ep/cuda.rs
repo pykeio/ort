@@ -354,6 +354,8 @@ impl ExecutionProvider for CUDA {
 			self.supports_concurrent_run()
 		)
 	}
+
+	private_impl!();
 }
 
 // Take care in how these are ordered, since some of them depend on each other. Dependencies need to be loaded before

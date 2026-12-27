@@ -19,4 +19,6 @@ impl ExecutionProvider for RKNPU {
 		session_builder.record_execution_provider(Self::NAME, false); // TODO: assumption!
 		Ok(())
 	}
+
+	private_impl!();
 }

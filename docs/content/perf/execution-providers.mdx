@@ -45,7 +45,7 @@ fn main() -> anyhow::Result<()> {
 }
 ```
 
-You can, of course, specify multiple execution providers. <Ort/> will register all EPs specified, in order. If an EP does not support a certain operator in a graph, it will fall back to the next successfully registered EP, or to the CPU if all else fails.
+You can, of course, specify multiple execution providers. <Ort/> will register all EPs specified, in order. If an EP does not support a certain operator in a graph, it will fall back to the next registered EP, or to the CPU if all else fails. By default, failing to register an EP is an error; mark EPs as optional with [`.fail_silently()`](#fallback-behavior) if they might not be available.
 
 ```rust filename="main.rs"
 use ort::{ep, session::Session};
@@ -55,15 +55,15 @@ fn main() -> anyhow::Result<()> {
         .with_execution_providers([
             // Prefer TensorRT over CUDA.
             #[cfg(feature = "tensorrt")]
-            ep::TensorRT::default().build(),
+            ep::TensorRT::default().build().fail_silently(),
             #[cfg(feature = "cuda")]
-            ep::CUDA::default().build(),
+            ep::CUDA::default().build().fail_silently(),
             // Use DirectML on Windows if NVIDIA EPs are not available
             #[cfg(feature = "directml")]
-            ep::DirectML::default().build(),
+            ep::DirectML::default().build().fail_silently(),
             // Or use ANE on Apple platforms
             #[cfg(feature = "coreml")]
-            ep::CoreML::default().build()
+            ep::CoreML::default().build().fail_silently()
         ])?
         .commit_from_file("model.onnx")?;
 
@@ -94,9 +94,7 @@ fn main() -> anyhow::Result<()> {
 ```
 
 ## Fallback behavior
-<Ort/> will silently fail and fall back to executing on the CPU if all execution providers fail to register. In many cases, though, you'll want to show the user an error message when an EP fails to register, or outright abort the process.
-
-You can configure an EP to return an error on failure by adding [`.error_on_failure()`](https://docs.rs/ort/latest/ort/ep/struct.ExecutionProviderDispatch.html#method.error_on_failure) after you `.build()` it. In this example, if CUDA doesn't register successfully, the program will exit with an error at `with_execution_providers`:
+If an EP fails to register, `with_execution_providers` returns an error. (For [environment EPs](#global-eps), the error is returned when you create a session.) In this example, if CUDA doesn't register successfully, the program will exit with an error:
 ```rust filename="main.rs"
 use ort::{ep, session::Session};
 
@@ -104,9 +102,23 @@ fn main() -> anyhow::Result<()> {
     let session = Session::builder()?
         .with_execution_providers([
             #[cfg(feature = "cuda")]
-            ep::CUDA::default()
-                .build()
-                .error_on_failure()
+            ep::CUDA::default().build()
+        ])?
+        .commit_from_file("model.onnx")?;
+
+    Ok(())
+}
+```
+
+If your application can also work without an EP, make it optional by adding [`.fail_silently()`](https://docs.rs/ort/latest/ort/ep/struct.ExecutionProviderDispatch.html#method.fail_silently) after you `.build()` it. If it fails to register, <Ort/> will log a warning and fall back to the next EP, or to the CPU if there are none left:
+```rust filename="main.rs"
+use ort::{ep, session::Session};
+
+fn main() -> anyhow::Result<()> {
+    let session = Session::builder()?
+        .with_execution_providers([
+            #[cfg(feature = "cuda")]
+            ep::CUDA::default().build().fail_silently()
         ])?
         .commit_from_file("model.onnx")?;
 
@@ -123,12 +135,12 @@ use ort::{
 };
 
 fn main() -> anyhow::Result<()> {
-    let builder = Session::builder()?;
+    let mut builder = Session::builder()?;
 
     #[cfg(feature = "cuda")]
     {
         let cuda = ep::CUDA::default();
-        if cuda.register(&builder).is_err() {
+        if cuda.register(&mut builder).is_err() {
             eprintln!("Failed to register CUDA!");
             std::process::exit(1);
         }
@@ -149,16 +161,15 @@ use ort::{
 };
 
 fn main() -> anyhow::Result<()> {
-    let builder = Session::builder()?;
+    let mut builder = Session::builder()?;
 
-    let coreml = ep::CoreML::default();
-    if !coreml.is_available() {
+    if !ep::CoreML::is_available()? {
         eprintln!("Please compile ONNX Runtime with CoreML!");
         std::process::exit(1);
     }
 
     // Note that even though ONNX Runtime was compiled with CoreML, registration could still fail!
-    coreml.register(&builder)?;
+    ep::CoreML::default().register(&mut builder)?;
 
     let session = builder.commit_from_file("model.onnx")?;
 

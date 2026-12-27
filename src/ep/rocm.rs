@@ -57,4 +57,6 @@ impl ExecutionProvider for ROCm {
 			false
 		)
 	}
+
+	private_impl!();
 }

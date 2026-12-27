@@ -117,6 +117,8 @@ impl ExecutionProvider for DirectML {
 
 		Ok(())
 	}
+
+	private_impl!();
 }
 
 /// Returns the [`OrtDmlApi`](ort_sys::OrtDmlApi) if this build of ONNX Runtime supports DirectML.

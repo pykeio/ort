@@ -47,4 +47,6 @@ impl ExecutionProvider for ArmNN {
 		session_builder.record_execution_provider(Self::NAME, false); // TODO: assumption!
 		Ok(())
 	}
+
+	private_impl!();
 }

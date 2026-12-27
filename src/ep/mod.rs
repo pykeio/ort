@@ -32,7 +32,7 @@ use crate::{
 	util::{MiniMap, char_p_to_string, run_on_drop}
 };
 
-pub trait ExecutionProvider: Send + Sync {
+pub trait ExecutionProvider: Send + Sync + 'static {
 	/// The identifier of this execution provider used internally by ONNX Runtime.
 	///
 	/// This is the same as what's used in ONNX Runtime's Python API to register this execution provider, i.e.
@@ -56,6 +56,8 @@ pub trait ExecutionProvider: Send + Sync {
 
 	/// Attempts to register this execution provider on the given session.
 	fn register(&self, session_builder: &mut SessionBuilder) -> Result<()>;
+
+	private_trait!();
 }
 
 /// Trait used for execution providers that can have arbitrary configuration keys applied.
@@ -103,13 +105,22 @@ impl<E: SimpleExecutionProvider> ExecutionProvider for E {
 		session_builder.record_execution_provider(Self::NAME, false);
 		Ok(())
 	}
+
+	private_impl!();
 }
 
-struct ExecutionProviderVTable {
-	name: &'static str,
-	register: fn(*const (), session_builder: &mut SessionBuilder) -> Result<()>,
-	clone: fn(*const ()),
-	drop: fn(*mut ())
+pub(crate) trait DynExecutionProvider: Send + Sync {
+	fn name(&self) -> &str;
+	fn register(&self, session_builder: &mut SessionBuilder) -> Result<()>;
+}
+
+impl<E: ExecutionProvider> DynExecutionProvider for E {
+	fn name(&self) -> &str {
+		E::NAME
+	}
+	fn register(&self, session_builder: &mut SessionBuilder) -> Result<()> {
+		ExecutionProvider::register(self, session_builder)
+	}
 }
 
 /// Dynamic execution provider container, used to provide a list of multiple types of execution providers when
@@ -117,83 +128,50 @@ struct ExecutionProviderVTable {
 /// [`EnvironmentBuilder`](crate::environment::EnvironmentBuilder).
 ///
 /// See [`ExecutionProvider`] for more info on execution providers.
+#[derive(Clone)]
 pub struct ExecutionProviderDispatch {
-	ep: *mut (),
-	vtable: &'static ExecutionProviderVTable,
-	error_on_failure: bool
+	ep: Arc<dyn DynExecutionProvider>,
+	fail_silently: bool
 }
-
-impl Clone for ExecutionProviderDispatch {
-	fn clone(&self) -> Self {
-		(self.vtable.clone)(self.ep);
-
-		ExecutionProviderDispatch {
-			ep: self.ep,
-			vtable: self.vtable,
-			error_on_failure: self.error_on_failure
-		}
-	}
-}
-
-// SAFETY: `self.ep` is an erased `Arc<dyn ExecutionProvider>`, which is `Send + Sync` when `T` is (and
-// `ExecutionProvider` requires `Send` + `Sync`)
-unsafe impl Send for ExecutionProviderDispatch {}
-unsafe impl Sync for ExecutionProviderDispatch {}
 
 impl ExecutionProviderDispatch {
-	pub fn new<E: ExecutionProvider + 'static>(ep: E) -> ExecutionProviderDispatch {
-		fn register<E: ExecutionProvider>(ep: *const (), session_builder: &mut SessionBuilder) -> Result<()> {
-			let ep = unsafe { &*ep.cast::<E>() };
-			ep.register(session_builder)
-		}
-		fn clone<E: ExecutionProvider>(ep: *const ()) {
-			unsafe { Arc::increment_strong_count(ep.cast::<E>()) };
-		}
-		fn ep_drop<E: ExecutionProvider>(ep: *mut ()) {
-			let _ = unsafe { Arc::from_raw(ep.cast::<E>()) };
-		}
-
+	pub(crate) fn new(ep: impl DynExecutionProvider + 'static) -> ExecutionProviderDispatch {
 		ExecutionProviderDispatch {
-			ep: (Arc::into_raw(Arc::new(ep)) as *mut E).cast(),
-			vtable: &ExecutionProviderVTable {
-				name: E::NAME,
-				register: register::<E>,
-				clone: clone::<E>,
-				drop: ep_drop::<E>
-			},
-			error_on_failure: false
+			ep: Arc::new(ep),
+			fail_silently: false
 		}
 	}
 
 	/// Configures this execution provider to silently log an error if registration of the EP fails.
-	/// This is the default behavior; it can be overridden with [`ExecutionProviderDispatch::error_on_failure`].
 	pub fn fail_silently(mut self) -> Self {
-		self.error_on_failure = false;
+		self.fail_silently = true;
 		self
 	}
 
 	/// Configures this execution provider to return an error upon EP registration if registration of this EP fails.
-	/// The default behavior is to silently fail and fall back to the next execution provider, or the CPU provider if no
-	/// registrations succeed.
+	/// This is the default behavior; it can be overridden with [`ExecutionProviderDispatch::fail_silently`].
 	pub fn error_on_failure(mut self) -> Self {
-		self.error_on_failure = true;
+		self.fail_silently = false;
 		self
 	}
 
 	#[inline(always)]
-	pub fn name(&self) -> &'static str {
-		self.vtable.name
+	pub fn name(&self) -> &str {
+		self.ep.name()
 	}
 
 	#[inline(always)]
 	pub fn register(&self, session_builder: &mut SessionBuilder) -> Result<()> {
-		(self.vtable.register)(self.ep, session_builder)
+		self.ep.register(session_builder)
 	}
 }
 
-impl Drop for ExecutionProviderDispatch {
-	fn drop(&mut self) {
-		(self.vtable.drop)(self.ep);
+impl fmt::Debug for ExecutionProviderDispatch {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.debug_struct("ExecutionProviderDispatch")
+			.field("name", &self.name())
+			.field("fail_silently", &self.fail_silently)
+			.finish()
 	}
 }
 
@@ -368,14 +346,14 @@ pub(crate) fn apply_execution_providers(
 ) -> Result<()> {
 	fn register_inner(session_builder: &mut SessionBuilder, ep: &ExecutionProviderDispatch, #[allow(unused)] source: &'static str) -> Result<bool> {
 		if let Err(e) = ep.register(session_builder) {
-			if ep.error_on_failure {
+			if !ep.fail_silently {
 				return Err(e);
 			}
 
-			crate::error!(%source, "An error occurred when attempting to register `{}`: {e}", ep.vtable.name);
+			crate::warn!(%source, "Failed to register `{}`, continuing without it: {e}", ep.name());
 			Ok(false)
 		} else {
-			crate::info!(%source, "Successfully registered `{}`", ep.vtable.name);
+			crate::info!(%source, "Successfully registered `{}`", ep.name());
 			Ok(true)
 		}
 	}
@@ -587,6 +565,8 @@ mod tests {
 			session_builder.record_execution_provider(Self::NAME, true);
 			Ok(())
 		}
+
+		private_impl!();
 	}
 
 	#[test]
@@ -594,8 +574,8 @@ mod tests {
 		let (session_count, env_count, fail_count) = (Arc::default(), Arc::default(), Arc::default());
 		let session_ep = ExecutionProviderDispatch::new(TestEp::<false>(Arc::clone(&session_count)));
 		let env_eps = [
-			ExecutionProviderDispatch::new(TestEp::<false>(Arc::clone(&env_count))),
-			ExecutionProviderDispatch::new(TestEp::<true>(Arc::clone(&fail_count)))
+			ExecutionProviderDispatch::new(TestEp::<false>(Arc::clone(&env_count))).fail_silently(),
+			ExecutionProviderDispatch::new(TestEp::<true>(Arc::clone(&fail_count))).fail_silently()
 		];
 
 		let mut builder = SessionBuilder::new()?;
@@ -610,6 +590,19 @@ mod tests {
 		apply_environment_execution_providers(&mut builder, &env_eps)?;
 		assert_eq!(session_count.load(Ordering::Relaxed), 1);
 		assert_eq!(env_count.load(Ordering::Relaxed), 1);
+		Ok(())
+	}
+
+	#[test]
+	fn test_registration_failure() -> Result<()> {
+		let count = Arc::default();
+		let ep = ExecutionProviderDispatch::new(TestEp::<true>(Arc::clone(&count)));
+
+		assert!(SessionBuilder::new()?.with_execution_providers([ep.clone()]).is_err());
+		SessionBuilder::new()?.with_execution_providers([ep.clone().fail_silently()])?;
+		assert_eq!(count.load(Ordering::Relaxed), 2);
+
+		assert!(apply_environment_execution_providers(&mut SessionBuilder::new()?, &[ep]).is_err());
 		Ok(())
 	}
 }

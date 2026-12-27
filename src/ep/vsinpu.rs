@@ -19,4 +19,6 @@ impl ExecutionProvider for VSINPU {
 		session_builder.record_execution_provider(Self::NAME, false);
 		Ok(())
 	}
+
+	private_impl!();
 }

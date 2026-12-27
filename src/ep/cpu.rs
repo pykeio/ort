@@ -42,4 +42,6 @@ impl ExecutionProvider for CPU {
 		}
 		Ok(())
 	}
+
+	private_impl!();
 }

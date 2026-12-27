@@ -68,14 +68,14 @@ impl Trainer {
 		mut session_options: SessionBuilder,
 		ckpt: Checkpoint,
 		training_model_path: impl AsRef<Path>,
-		eval_model_path: impl AsRef<Path>,
-		optimizer_model_path: impl AsRef<Path>
+		eval_model_path: Option<&Path>,
+		optimizer_model_path: Option<&Path>
 	) -> Result<Self> {
 		session_options.pre_commit()?;
 
 		let training_model_path = crate::util::path_to_os_char(training_model_path);
-		let eval_model_path = crate::util::path_to_os_char(eval_model_path);
-		let optimizer_model_path = crate::util::path_to_os_char(optimizer_model_path);
+		let eval_model_path = eval_model_path.map(crate::util::path_to_os_char);
+		let optimizer_model_path = optimizer_model_path.map(crate::util::path_to_os_char);
 
 		let mut ptr: *mut ort_sys::OrtTrainingSession = ptr::null_mut();
 		let _guard = session_options.lock_operator_registration();
@@ -85,8 +85,8 @@ impl Trainer {
 				session_options.ptr(),
 				ckpt.ptr.as_ptr(),
 				training_model_path.as_ptr(),
-				eval_model_path.as_ptr(),
-				optimizer_model_path.as_ptr(),
+				eval_model_path.as_ref().map_or(ptr::null(), |path| path.as_ptr()),
+				optimizer_model_path.as_ref().map_or(ptr::null(), |path| path.as_ptr()),
 				&mut ptr
 			)?;
 			nonNull(ptr)
@@ -102,20 +102,27 @@ impl Trainer {
 		} else {
 			Checkpoint::load(base_dir.join("checkpoint"))?
 		};
-		Self::new(session_options, ckpt, base_dir.join("training_model.onnx"), base_dir.join("eval_model.onnx"), base_dir.join("optimizer_model.onnx"))
+		let optional_model = |name| Some(base_dir.join(name)).filter(|path| path.exists());
+		Self::new(
+			session_options,
+			ckpt,
+			base_dir.join("training_model.onnx"),
+			optional_model("eval_model.onnx").as_deref(),
+			optional_model("optimizer_model.onnx").as_deref()
+		)
 	}
 
 	pub fn new_from_memory(
 		mut session_options: SessionBuilder,
 		ckpt: Checkpoint,
 		training_model: &[u8],
-		eval_model: &[u8],
-		optimizer_model: &[u8]
+		eval_model: Option<&[u8]>,
+		optimizer_model: Option<&[u8]>
 	) -> Result<Self> {
 		session_options.pre_commit()?;
 		session_options.copy_model_bytes()?;
 
-		let eval_model: Box<[u8]> = eval_model.into();
+		let eval_model: Option<Box<[u8]>> = eval_model.map(Box::from);
 
 		let mut ptr: *mut ort_sys::OrtTrainingSession = ptr::null_mut();
 		let _guard = session_options.lock_operator_registration();
@@ -126,16 +133,16 @@ impl Trainer {
 				ckpt.ptr.as_ptr(),
 				training_model.as_ptr().cast(),
 				training_model.len(),
-				eval_model.as_ptr().cast(),
-				eval_model.len(),
-				optimizer_model.as_ptr().cast(),
-				optimizer_model.len(),
+				eval_model.as_ref().map_or(ptr::null(), |model| model.as_ptr().cast()),
+				eval_model.as_ref().map_or(0, |model| model.len()),
+				optimizer_model.map_or(ptr::null(), |model| model.as_ptr().cast()),
+				optimizer_model.map_or(0, |model| model.len()),
 				&mut ptr
 			)?;
 			nonNull(ptr)
 		];
 		drop(_guard);
-		Self::new_inner(ptr, session_options, ckpt, Some(eval_model))
+		Self::new_inner(ptr, session_options, ckpt, eval_model)
 	}
 
 	fn new_inner(

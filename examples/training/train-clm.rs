@@ -40,8 +40,8 @@ fn main() -> ort::Result<()> {
 		SessionBuilder::new()?,
 		Checkpoint::load("tools/train-data/mini-clm/checkpoint")?,
 		"tools/train-data/mini-clm/training_model.onnx",
-		"tools/train-data/mini-clm/eval_model.onnx",
-		"tools/train-data/mini-clm/optimizer_model.onnx"
+		Some(Path::new("tools/train-data/mini-clm/eval_model.onnx")),
+		Some(Path::new("tools/train-data/mini-clm/optimizer_model.onnx"))
 	)?;
 
 	let tokenizer = Tokenizer::from_file(

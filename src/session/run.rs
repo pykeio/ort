@@ -830,10 +830,10 @@ mod tests {
 
 	fn check_sequence_outputs(x: &DynValue, y: &DynValue) -> Result<()> {
 		let x = x.view().downcast::<SequenceValueType<TensorValueType<f32>>>()?;
-		let x: Vec<Vec<f32>> = x.iter().map(|t| t.extract_tensor().1.to_vec()).collect();
+		let x: Vec<Vec<f32>> = x.extract_sequence().iter().map(|t| t.extract_tensor().1.to_vec()).collect();
 		assert_eq!(x, [vec![1.0, 2.0], vec![3.0, 4.0, 5.0]]);
 		let y = y.view().downcast::<SequenceValueType<TensorValueType<f32>>>()?;
-		let y: Vec<Vec<f32>> = y.iter().map(|t| t.extract_tensor().1.to_vec()).collect();
+		let y: Vec<Vec<f32>> = y.extract_sequence().iter().map(|t| t.extract_tensor().1.to_vec()).collect();
 		assert_eq!(y, [vec![1.0, 2.0]]);
 		Ok(())
 	}
@@ -857,7 +857,7 @@ mod tests {
 		assert_eq!(
 			y.view()
 				.downcast::<SequenceValueType<TensorValueType<f32>>>()?
-				.get(0)
+				.get(0)?
 				.expect("")
 				.extract_tensor()
 				.1,

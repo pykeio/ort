@@ -218,6 +218,16 @@ impl<K: MapKey, V: MapValue> Value<MapValueType<K, V>> {
 	/// # }
 	/// ```
 	pub fn new_kv(keys: Tensor<K>, values: Tensor<V>) -> Result<Self> {
+		// ONNX Runtime reads the tensors on the host without checking where they are
+		for memory_info in [keys.memory_info(), values.memory_info()] {
+			if !memory_info.is_cpu_accessible() {
+				return Err(Error::new(format!(
+					"Cannot create a map from values on device `{}`, which is not CPU accessible",
+					memory_info.allocation_device().as_str()
+				)));
+			}
+		}
+
 		let mut value_ptr = ptr::null_mut();
 		let values: [DynValue; 2] = [keys.into_dyn(), values.into_dyn()];
 		let value_ptrs: Vec<*const ort_sys::OrtValue> = values.iter().map(|c| c.ptr()).collect();

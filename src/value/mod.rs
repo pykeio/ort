@@ -51,7 +51,7 @@ pub use self::{
 use crate::{
 	AsPointer,
 	error::{Error, ErrorCode, Result},
-	memory::{Allocator, AllocatorHandle, MemoryInfo},
+	memory::{AllocationDevice, Allocator, AllocatorHandle, MemoryInfo},
 	ortsys,
 	session::SharedSessionInner,
 	value::impl_sequence::SequenceBacking
@@ -144,6 +144,18 @@ impl ValueInner {
 
 	pub(crate) fn has_borrowed_elements(&self) -> bool {
 		matches!(self.dtype, ValueType::Sequence(_)) && self.is_backed()
+	}
+
+	/// if this is a sequence with an element known to be in memory which the CPU can't access, returns the element's
+	/// device
+	pub(crate) fn inaccessible_element_device(&self) -> Option<AllocationDevice<'_>> {
+		// session outputs aren't backed but are always copied to CPU
+		let SequenceBacking(values) = self._backing.as_deref()?.downcast_ref()?;
+		values
+			.iter()
+			.filter_map(|value| value.memory_info.as_ref())
+			.find(|memory_info| !memory_info.is_cpu_accessible())
+			.map(|memory_info| memory_info.allocation_device())
 	}
 
 	/// Recursively iterates through a sequence's elements' data ptrs.
@@ -652,8 +664,8 @@ mod tests {
 	fn test_sequence_extract() -> Result<()> {
 		let mut sequence = Sequence::new([Tensor::from_array(([1_usize], vec![1.0_f32]))?, Tensor::from_array(([2_usize], vec![2.0_f32, 3.0]))?])?;
 		assert_eq!(sequence.len(), 2);
-		assert!(sequence.get(2).is_none());
-		assert_eq!(sequence.get(1).expect("").extract_tensor().1, [2.0, 3.0]);
+		assert!(sequence.get(2)?.is_none());
+		assert_eq!(sequence.get(1)?.expect("").extract_tensor().1, [2.0, 3.0]);
 
 		assert_eq!(sequence.upcast_ref().try_extract_sequence::<TensorValueType<f32>>()?.len(), 2);
 		assert_eq!(sequence.upcast_mut().try_extract_sequence::<DynValueTypeMarker>()?.len(), 2);
@@ -666,7 +678,13 @@ mod tests {
 
 		let dyn_sequence = sequence.upcast();
 		let sequence = dyn_sequence.into_dyn().downcast::<SequenceValueType<TensorValueType<f32>>>()?;
-		assert_eq!(sequence.into_iter().map(|t| t.extract_tensor().1.len()).collect::<Vec<_>>(), [1, 2]);
+		assert_eq!(
+			sequence
+				.into_iter()
+				.map(|t| Ok(t?.extract_tensor().1.len()))
+				.collect::<Result<Vec<_>>>()?,
+			[1, 2]
+		);
 
 		let map = Map::<i64, f32>::new([(1, 1.0)])?.into_dyn();
 		let err = map.try_extract_sequence::<DynValueTypeMarker>().expect_err("not a sequence");

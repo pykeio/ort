@@ -79,6 +79,8 @@ impl<Type: SequenceValueTypeMarker + Sized> Value<Type> {
 	pub fn try_extract_sequence<OtherType: ValueTypeMarker + DowncastableTarget + Debug + Sized>(&self) -> Result<Vec<Value<OtherType>>> {
 		match self.dtype() {
 			ValueType::Sequence(_) => {
+				ensure_elements_accessible(&self.inner)?;
+
 				let allocator = Allocator::default();
 
 				let mut len = 0;
@@ -171,14 +173,18 @@ impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized> Value<SequenceValu
 		len == 0
 	}
 
-	pub fn get(&self, index: usize) -> Option<Value<T>> {
-		extract_from_sequence(self.ptr(), index.try_into().ok()?, &Allocator::default())
-			.ok()
-			.and_then(|x| x.downcast().ok())
+	pub fn get(&self, index: usize) -> Result<Option<Value<T>>> {
+		if index >= self.len() {
+			return Ok(None);
+		}
+		ensure_elements_accessible(&self.inner)?;
+		extract_from_sequence(self.ptr(), index.try_into().map_err(|_| Error::new("infallible"))?, &Allocator::default())?
+			.downcast()
+			.map(Some)
 	}
 
-	pub fn iter(&self) -> impl ExactSizeIterator<Item = Value<T>> {
-		(0..self.len()).map(|i| self.get(i).expect("infallible"))
+	pub fn iter(&self) -> impl ExactSizeIterator<Item = Result<Value<T>>> {
+		(0..self.len()).map(|i| self.get(i).map(|value| value.expect("infallible")))
 	}
 
 	/// Converts from a strongly-typed [`Sequence<T>`] to a type-erased [`DynSequence`].
@@ -206,6 +212,13 @@ impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized> Value<SequenceValu
 	}
 }
 
+fn ensure_elements_accessible(sequence: &ValueInner) -> Result<()> {
+	let Some(device) = sequence.inaccessible_element_device() else {
+		return Ok(());
+	};
+	Err(Error::new(format!("Cannot extract elements of a sequence on device `{}`, which is not CPU accessible", device.as_str())))
+}
+
 fn extract_from_sequence(ptr: *const ort_sys::OrtValue, i: i32, allocator: &Allocator) -> Result<DynValue> {
 	let mut value_ptr = ptr::null_mut();
 	ortsys![unsafe GetValue(ptr, i, allocator.ptr().cast_mut(), &mut value_ptr)?; nonNull(value_ptr)];
@@ -218,12 +231,12 @@ pub struct IntoIter<T: ValueTypeMarker + DowncastableTarget + Debug + Sized> {
 }
 
 impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized> Iterator for IntoIter<T> {
-	type Item = Value<T>;
+	type Item = Result<Value<T>>;
 
 	fn next(&mut self) -> Option<Self::Item> {
-		let val = self.value.get(self.i);
+		let val = self.value.get(self.i).transpose()?;
 		self.i += 1;
-		val
+		Some(val)
 	}
 
 	fn size_hint(&self) -> (usize, Option<usize>) {
@@ -239,7 +252,7 @@ impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized> ExactSizeIterator 
 }
 
 impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized> IntoIterator for Value<SequenceValueType<T>> {
-	type Item = Value<T>;
+	type Item = Result<Value<T>>;
 	type IntoIter = IntoIter<T>;
 
 	fn into_iter(self) -> Self::IntoIter {
@@ -249,7 +262,28 @@ impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized> IntoIterator for V
 
 #[cfg(test)]
 mod tests {
-	use crate::value::{Sequence, Shape, Tensor};
+	use crate::{
+		memory::{AllocationDevice, AllocatorType, MemoryInfo, MemoryType},
+		value::{Map, Sequence, Shape, Tensor, TensorRefMut}
+	};
+
+	#[test]
+	fn test_device_elements() -> crate::Result<()> {
+		let info = MemoryInfo::new(AllocationDevice::CUDA, 0, AllocatorType::Device, MemoryType::Default)?;
+		let mut data = [1_i64, 2, 3];
+		let mut tensor = || unsafe { TensorRefMut::from_raw(&info, data.as_mut_ptr(), [3]) }.map(|tensor| tensor.inner);
+
+		let sequence = Sequence::new([tensor()?])?;
+		assert_eq!(sequence.len(), 1);
+		let err = sequence.get(0).expect_err("not CPU accessible");
+		assert!(err.message().contains("not CPU accessible"), "{err}");
+		assert!(sequence.iter().all(|value| value.is_err()));
+		assert!(sequence.upcast().try_extract_sequence::<crate::value::DynTensorValueType>().is_err());
+
+		let err = Map::<i64, i64>::new_kv(tensor()?, Tensor::from_array(([3], vec![1_i64, 2, 3]))?).expect_err("not CPU accessible");
+		assert!(err.message().contains("not CPU accessible"), "{err}");
+		Ok(())
+	}
 
 	#[test]
 	fn test_sequence_basic() -> crate::Result<()> {
@@ -264,7 +298,7 @@ mod tests {
 		assert_eq!(seq.iter().len(), 3);
 
 		for (i, tensor) in seq.iter().enumerate() {
-			assert_eq!(tensors[i].extract_tensor(), tensor.extract_tensor());
+			assert_eq!(tensors[i].extract_tensor(), tensor?.extract_tensor());
 		}
 		let mut iter = sequence()?.into_iter();
 		assert_eq!(iter.len(), 3);
@@ -273,8 +307,12 @@ mod tests {
 		assert_eq!(iter.by_ref().count(), 2);
 		assert_eq!(iter.len(), 0);
 
+		assert!(!seq.is_empty());
+		assert!(seq.get(3)?.is_none());
+		assert!(seq.get(1 << 32)?.is_none());
+
 		for (i, tensor) in seq.into_iter().enumerate() {
-			assert_eq!(tensors[i].extract_tensor(), tensor.extract_tensor());
+			assert_eq!(tensors[i].extract_tensor(), tensor?.extract_tensor());
 		}
 
 		Ok(())

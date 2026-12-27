@@ -234,22 +234,24 @@ impl DeviceCompatibility {
 
 #[cfg(test)]
 mod tests {
-	use crate::{AsPointer, Result, environment::Environment, memory::DeviceType, session::Session};
+	use crate::{AsPointer, ErrorCode, Result, environment::Environment, memory::DeviceType, session::Session};
 
 	#[test]
 	fn test_session_devices() -> Result<()> {
 		let env = Environment::current()?;
 		let _session1 = Session::builder()?
-			.with_devices(env.devices().next(), None)?
+			.with_devices(env.devices().next(), [])?
 			.commit_from_file("tests/data/upsample.onnx")?;
 
-		let options = vec![
-			("CPUExecutionProvider.use_arena".to_string(), "1".to_string()),
-			("XnnpackExecutionProvider.num_threads".to_string(), "4".to_string()),
-		];
 		let _session2 = Session::builder()?
-			.with_devices(env.devices().next(), Some(&options))?
+			.with_devices(env.devices().next(), [("use_arena", "1")])?
 			.commit_from_file("tests/data/upsample.onnx")?;
+
+		let err = Session::builder()?
+			.with_devices(None, [])
+			.map(|_| ())
+			.expect_err("at least one device is required");
+		assert_eq!(err.code(), ErrorCode::InvalidArgument);
 
 		Ok(())
 	}

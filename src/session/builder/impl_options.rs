@@ -1,4 +1,4 @@
-use alloc::{string::String, sync::Arc, vec::Vec};
+use alloc::{sync::Arc, vec::Vec};
 use core::{
 	any::Any,
 	ffi::{c_int, c_void},
@@ -13,14 +13,14 @@ use super::SessionBuilder;
 #[cfg(feature = "std")]
 use crate::util::path_to_os_char;
 use crate::{
-	AsPointer, Error, Result,
+	AsPointer, Error, ErrorCode, Result,
 	device::Device,
 	environment::{self, ThreadManager},
 	ep::{ExecutionProviderDispatch, apply_execution_providers},
 	logging::{LogLevel, Logger},
 	operator::OperatorDomain,
 	ortsys,
-	util::{MiniMap, with_cstr, with_cstr_ptr_array},
+	util::{with_cstr, with_cstr_ptr_array},
 	value::DynValue
 };
 
@@ -314,86 +314,77 @@ impl SessionBuilder {
 		Ok(self)
 	}
 
-	/// Use a list of hardware devices automatically discovered by the environment via
+	/// Registers an execution provider for one or more of the hardware devices discovered by the environment via
 	/// [`Environment::devices`](crate::environment::Environment::devices).
 	///
-	/// `options` can be specified to add EP options. Each EP option must be prefixed with the name of the EP
-	/// (obtained by [`Device::ep`](crate::device::Device::ep)) followed by `.`.
+	/// All devices must belong to the same EP (see [`Device::ep`](crate::device::Device::ep)); to use multiple EPs, call
+	/// this method once for each of them. **Many EPs only support a single device**, and will return an error if given
+	/// more.
+	///
+	/// `options` configures the EP. The available options depend on the EP.
 	///
 	/// ```
 	/// # use ort::{environment::Environment, session::Session, memory::DeviceType};
 	/// # fn main() -> ort::Result<()> {
 	/// let env = Environment::current()?;
 	///
-	/// let options = vec![
-	/// 	("CPUExecutionProvider.use_arena".to_string(), "1".to_string()),
-	/// 	("XnnpackExecutionProvider.num_threads".to_string(), "4".to_string()),
-	/// ];
+	/// let cpu = env.devices().find(|dev| dev.hardware_device().ty() == DeviceType::CPU);
 	/// let session = Session::builder()?
-	/// 	.with_devices(env.devices().filter(|dev| dev.hardware_device().ty() == DeviceType::CPU), Some(&options))?
+	/// 	.with_devices(cpu, [("use_arena", "1")])?
 	/// 	.commit_from_file("tests/data/upsample.onnx")?;
 	/// # 	Ok(())
 	/// # }
 	/// ```
-	pub fn with_devices<'e>(&mut self, devices: impl IntoIterator<Item = Device<'e>>, options: Option<&[(String, String)]>) -> Result<&mut Self> {
-		#[derive(Default)]
-		struct DeviceGroup<'o> {
-			device_ptrs: SmallVec<[*const ort_sys::OrtEpDevice; 2]>,
-			option_keys: Vec<&'o str>,
-			option_values: Vec<&'o str>
-		}
-
-		let existing_devices: SmallVec<[_; 4]> = self.environment.devices().map(|x| x.ptr()).collect();
-		let mut device_groups = MiniMap::<&str, DeviceGroup<'_>>::new();
-
-		let mut group_prefix = [0u8; 128];
-		for device in devices {
-			let ptr = device.ptr();
-			if !existing_devices.contains(&ptr) {
-				return Err(Error::new("device comes from different environment"));
+	pub fn with_devices<'e, 'o>(
+		&mut self,
+		devices: impl IntoIterator<Item = Device<'e>>,
+		options: impl IntoIterator<Item = (&'o str, &'o str)>
+	) -> Result<&mut Self> {
+		let devices: SmallVec<[Device<'e>; 2]> = devices.into_iter().collect();
+		let Some(ep) = devices.first().map(|device| device.ep()).transpose()? else {
+			return Err(Error::new_with_code(ErrorCode::InvalidArgument, "no devices were given"));
+		};
+		let environment_devices: SmallVec<[_; 4]> = self.environment.devices().map(|device| device.ptr()).collect();
+		for device in &devices {
+			if !environment_devices.contains(&device.ptr()) {
+				return Err(Error::new_with_code(ErrorCode::InvalidArgument, "device comes from different environment"));
 			}
 
-			let group = device.ep().expect("invalid utf-8");
-			if group.len() >= group_prefix.len() {
-				return Err(Error::new("that EP name probably isn't right"));
-			}
-			group_prefix[..group.len()].copy_from_slice(group.as_bytes());
-			group_prefix[group.len()] = b'.';
-			let group_prefix = unsafe { core::str::from_utf8_unchecked(core::slice::from_raw_parts(group_prefix.as_ptr(), group.len() + 1)) };
-
-			let group = device_groups.get_or_insert_with(group, DeviceGroup::default);
-			group.device_ptrs.push(ptr);
-			if let Some(options) = options {
-				for (key, value) in options.iter() {
-					if let Some(real_key) = key.strip_prefix(group_prefix) {
-						group.option_keys.push(real_key);
-						group.option_values.push(value.as_str());
-					}
-				}
+			let other_ep = device.ep()?;
+			if other_ep != ep {
+				return Err(Error::new_with_code(
+					ErrorCode::InvalidArgument,
+					format!("all devices must belong to the same execution provider, but got devices for both `{ep}` and `{other_ep}`")
+				));
 			}
 		}
 
-		for (ep, group) in device_groups.iter() {
-			let ptr = self.ptr_mut();
-			let env_ptr = self.environment.ptr().cast_mut();
-			with_cstr_ptr_array(&group.option_keys, &mut |option_keys| {
-				with_cstr_ptr_array(&group.option_values, &mut |option_values| {
-					ortsys![unsafe SessionOptionsAppendExecutionProvider_V2(
+		let device_ptrs: SmallVec<[*const ort_sys::OrtEpDevice; 2]> = devices.iter().map(|device| device.ptr()).collect();
+		let mut option_keys = Vec::new();
+		let mut option_values = Vec::new();
+		for (key, value) in options {
+			option_keys.push(key);
+			option_values.push(value);
+		}
+		let ptr = self.ptr_mut();
+		let env_ptr = self.environment.ptr().cast_mut();
+		with_cstr_ptr_array(&option_keys, &mut |option_keys| {
+			with_cstr_ptr_array(&option_values, &mut |option_values| {
+				ortsys![unsafe SessionOptionsAppendExecutionProvider_V2(
 						ptr,
 						env_ptr,
-						group.device_ptrs.as_ptr(),
-						group.device_ptrs.len(),
+						device_ptrs.as_ptr(),
+						device_ptrs.len(),
 						option_keys.as_ptr(),
 						option_values.as_ptr(),
 						option_keys.len()
 					)?];
-					Ok(())
-				})
-			})?;
+				Ok(())
+			})
+		})?;
 
-			// TODO: expand this!
-			self.record_execution_provider(ep, *ep == "CPUExecutionProvider");
-		}
+		// TODO: expand this!
+		self.record_execution_provider(ep, ep == "CPUExecutionProvider");
 
 		Ok(self)
 	}

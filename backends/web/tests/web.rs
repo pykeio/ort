@@ -49,9 +49,8 @@ async fn test_input_output_info() -> ort::Result<()> {
 async fn test_run() -> ort::Result<()> {
 	let session = mul_add_session().await?;
 
-	let options = RunOptions::new()?;
 	let outputs = session
-		.run_async(inputs![Tensor::from_array(([2, 3], vec![1.0_f32, 2.0, 3.0, 4.0, 5.0, 6.0]))?], &options)
+		.run_async(inputs![Tensor::from_array(([2, 3], vec![1.0_f32, 2.0, 3.0, 4.0, 5.0, 6.0]))?])
 		.await?;
 
 	assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0, 8.0, 10.0, 12.0]);
@@ -64,10 +63,7 @@ async fn test_run() -> ort::Result<()> {
 async fn test_sync_outputs() -> ort::Result<()> {
 	let session = mul_add_session().await?;
 
-	let options = RunOptions::new()?;
-	let mut outputs = session
-		.run_async(inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &options)
-		.await?;
+	let mut outputs = session.run_async(inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?]).await?;
 
 	ort_web::sync_outputs(&mut outputs).await.unwrap();
 	assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
@@ -87,8 +83,7 @@ async fn test_memory_growth() -> ort::Result<()> {
 	let lotsa_data = vec![1u8; 64 * 1024 * 1024];
 	core::hint::black_box(&lotsa_data);
 
-	let options = RunOptions::new()?;
-	let outputs = session.run_async(inputs![input_tensor], &options).await?;
+	let outputs = session.run_async(inputs![input_tensor]).await?;
 	assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
 
 	Ok(())
@@ -101,8 +96,7 @@ async fn test_new_input() -> ort::Result<()> {
 	let mut input = Tensor::<f32>::new(&Allocator::default(), [1_usize, 3])?;
 	input.extract_tensor_mut().1.copy_from_slice(&[1.0, 2.0, 3.0]);
 
-	let options = RunOptions::new()?;
-	let outputs = session.run_async(inputs![input], &options).await?;
+	let outputs = session.run_async(inputs![input]).await?;
 	assert_eq!(outputs["z"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
 
 	Ok(())
@@ -112,9 +106,8 @@ async fn test_new_input() -> ort::Result<()> {
 async fn test_output_selector() -> ort::Result<()> {
 	let session = mul_add_session().await?;
 
-	let options = RunOptions::new()?.with_outputs(OutputSelector::no_default().with("z"));
 	let outputs = session
-		.run_async(inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &options)
+		.run_async_with(inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &RunOptions::new()?, &mut OutputSelector::no_default().with("z"))
 		.await?;
 	assert_eq!(outputs.len(), 1);
 	assert_eq!(outputs["z"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
@@ -126,25 +119,35 @@ async fn test_output_selector() -> ort::Result<()> {
 async fn test_preallocated_outputs() -> ort::Result<()> {
 	let session = mul_add_session().await?;
 
-	let options = RunOptions::new()?.with_outputs(OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [1_usize, 3])?));
+	let options = RunOptions::new()?;
 	let outputs = session
-		.run_async(inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &options)
+		.run_async_with(
+			inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?],
+			&options,
+			&mut OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [1_usize, 3])?)
+		)
 		.await?;
 	assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
 	assert_eq!(outputs["z"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
 	drop(outputs);
 
-	let options = RunOptions::new()?.with_outputs(OutputSelector::default().preallocate("y", Tensor::from_array(([1, 3], vec![0.0_f32; 3]))?));
 	for input in [[1.0_f32, 2.0, 3.0], [3.0, 2.0, 1.0]] {
 		let outputs = session
-			.run_async(inputs![Tensor::from_array(([1, 3], input.to_vec()))?], &options)
+			.run_async_with(
+				inputs![Tensor::from_array(([1, 3], input.to_vec()))?],
+				&options,
+				&mut OutputSelector::default().preallocate("y", Tensor::from_array(([1, 3], vec![0.0_f32; 3]))?)
+			)
 			.await?;
 		assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, input.map(|x| x * 2.0));
 	}
 
-	let options = RunOptions::new()?.with_outputs(OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [2_usize, 3])?));
 	let result = session
-		.run_async(inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &options)
+		.run_async_with(
+			inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?],
+			&options,
+			&mut OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [2_usize, 3])?)
+		)
 		.await;
 	assert!(result.is_err());
 
@@ -161,14 +164,14 @@ async fn test_run_options() -> ort::Result<()> {
 
 	options.terminate()?;
 	let result = session
-		.run_async(inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &options)
+		.run_async_with(inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &options, &mut OutputSelector::default())
 		.await;
 	assert!(result.is_err());
 	drop(result);
 
 	options.unterminate()?;
 	session
-		.run_async(inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &options)
+		.run_async_with(inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &options, &mut OutputSelector::default())
 		.await?;
 
 	Ok(())
@@ -185,7 +188,7 @@ async fn test_session_options() -> ort::Result<()> {
 
 	let options = RunOptions::new()?;
 	let outputs = session
-		.run_async(inputs![Tensor::from_array(([2, 3], vec![1.0_f32, 2.0, 3.0, 4.0, 5.0, 6.0]))?], &options)
+		.run_async(inputs![Tensor::from_array(([2, 3], vec![1.0_f32, 2.0, 3.0, 4.0, 5.0, 6.0]))?])
 		.await?;
 	assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0, 8.0, 10.0, 12.0]);
 
@@ -196,15 +199,11 @@ async fn test_session_options() -> ort::Result<()> {
 async fn test_exotic_dtypes() -> ort::Result<()> {
 	let session = Session::builder()?.commit_from_memory(MODEL_OVERRIDABLE_INITIALIZER).await?;
 
-	let options = RunOptions::new()?;
 	let outputs = session
-		.run_async(
-			inputs![
-				"Label" => Tensor::from_array(([1, 1], vec![true]))?,
-				"F2" => Tensor::from_string_array(([1, 1], &["foobar"][..]))?
-			],
-			&options
-		)
+		.run_async(inputs![
+			"Label" => Tensor::from_array(([1, 1], vec![true]))?,
+			"F2" => Tensor::from_string_array(([1, 1], &["foobar"][..]))?
+		])
 		.await?;
 	assert_eq!(outputs["Label0"].try_extract_tensor::<bool>()?.1, [true]);
 	assert_eq!(outputs["F20"].try_extract_strings()?.1, ["foobar"]);

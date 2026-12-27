@@ -1,10 +1,6 @@
 use std::slice;
 
-use ort::{
-	memory::Allocator,
-	session::{RunOptions, Session},
-	value::Tensor
-};
+use ort::{memory::Allocator, session::Session, value::Tensor};
 use wasm_bindgen::prelude::*;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
@@ -45,8 +41,7 @@ impl HandDetector {
 			nms: NonMaximumSuppression::new(max_hands, min_suppression_threshold),
 			candidates: Vec::new(),
 			min_confidence,
-			max_hands,
-			_run_options: RunOptions::new()?
+			max_hands
 		})
 	}
 
@@ -79,9 +74,7 @@ impl HandDetector {
 		});
 
 		// Run the model! Note that `ort-web` only supports `run_async`.
-		// `run_async` requires a `RunOptions`, but we don't use it. We keep a dummy one in the struct to avoid
-		// needlessly reallocating on every `predict` call.
-		let mut outputs = self.session.run_async(ort::inputs![resized_image], &self._run_options).await?;
+		let mut outputs = self.session.run_async(ort::inputs![resized_image]).await?;
 
 		let classificators: Tensor<f32> = outputs.remove("Identity_1").unwrap().downcast().unwrap();
 		let classificators = classificators.extract_tensor().1;

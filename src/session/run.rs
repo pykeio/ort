@@ -1,4 +1,6 @@
-use alloc::{ffi::CString, format};
+use alloc::ffi::CString;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+use alloc::{boxed::Box, sync::Arc};
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 use alloc::{sync::Arc, vec::Vec};
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
@@ -14,21 +16,21 @@ use smallvec::SmallVec;
 
 #[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
 use super::r#async::{self, AsyncInferenceContext, InferenceFut, InferenceFutInner};
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+use super::io_binding::{BoundOutput, IoBinding};
 use super::{
 	InputName, Session, SessionInputValue, SessionInputs, SessionOutputs,
-	run_options::{RunOptions, SelectedOutputMarker, UntypedRunOptions}
+	run_options::{OutputSelector, RunOptions, RunOptionsInner}
 };
-#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-use super::{
-	io_binding::{BoundOutput, IoBinding},
-	run_options::NoSelectedOutputs
-};
+#[cfg(any(feature = "std", all(target_family = "wasm", target_os = "unknown")))]
+use crate::session::OwnedSessionInputs;
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 use crate::value::{DynTensor, ValueInner, ValueType};
 use crate::{
 	AsPointer,
 	error::{Error, ErrorCode, Result},
 	ortsys,
+	session::input::check_input_count,
 	util::{STACK_SESSION_INPUTS, STACK_SESSION_OUTPUTS, with_cstr_ptr_array},
 	value::DynValue
 };
@@ -118,7 +120,7 @@ impl Session {
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 	pub fn run<'i, 'v: 'i, const N: usize>(&self, inputs: impl Into<SessionInputs<'i, 'v, N>>) -> Result<SessionOutputs> {
 		let inputs = inputs.into().0;
-		self.run_inner(inputs.names(&self.inputs), inputs.values(), None)
+		self.run_inner(inputs.names(&self.inputs), inputs.values(), None, None)
 	}
 
 	/// Run input data through the ONNX graph, performing inference, with a [`RunOptions`] struct. The most common usage
@@ -127,18 +129,18 @@ impl Session {
 	/// ```no_run
 	/// # // no_run because upsample.onnx is too simple of a model for the termination signal to be reliable enough
 	/// # use std::sync::Arc;
-	/// # use ort::{session::{Session, RunOptions}, value::{Value, ValueType, TensorRef, TensorElementType}};
+	/// # use ort::{session::{Session, RunOptions, OutputSelector}, value::{Value, ValueType, TensorRef, TensorElementType}};
 	/// # fn main() -> ort::Result<()> {
 	/// # 	let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// # 	let input = Value::from_array(ndarray::Array4::<f32>::zeros((1, 64, 64, 3)))?;
-	/// let run_options = Arc::new(RunOptions::new()?);
+	/// let options = Arc::new(RunOptions::new()?);
 	///
-	/// let run_options_ = Arc::clone(&run_options);
+	/// let options_ = Arc::clone(&options);
 	/// std::thread::spawn(move || {
-	/// 	let _ = run_options_.terminate();
+	/// 	let _ = options_.terminate();
 	/// });
 	///
-	/// let res = session.run_with_options(ort::inputs![&input], &*run_options);
+	/// let res = session.run_with(ort::inputs![&input], &*options, &mut OutputSelector::default());
 	/// // upon termination, the session will return an `Error::SessionRun` error.
 	/// assert_eq!(
 	/// 	&res.unwrap_err().to_string(),
@@ -148,27 +150,25 @@ impl Session {
 	/// # }
 	/// ```
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-	pub fn run_with_options<'r, 's: 'r, 'i, 'v: 'i, O: SelectedOutputMarker, const N: usize>(
-		&'s self,
+	pub fn run_with<'i, 'v: 'i, const N: usize>(
+		&self,
 		inputs: impl Into<SessionInputs<'i, 'v, N>>,
-		run_options: &'r RunOptions<O>
+		options: &RunOptions,
+		outputs: &mut OutputSelector
 	) -> Result<SessionOutputs> {
 		let inputs = inputs.into().0;
-		self.run_inner(inputs.names(&self.inputs), inputs.values(), Some(&run_options.inner))
+		self.run_inner(inputs.names(&self.inputs), inputs.values(), Some(&options.inner), Some(outputs))
 	}
 
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-	pub fn run_binding<'b, 's: 'b>(&'s self, binding: &'b IoBinding) -> Result<SessionOutputs> {
+	pub fn run_binding(&self, binding: &IoBinding) -> Result<SessionOutputs> {
 		self.run_binding_inner(binding, None, true)
 	}
 
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-	pub fn run_binding_with_options<'r, 'b, 's: 'b>(
-		&'s self,
-		binding: &'b IoBinding,
-		run_options: &'r RunOptions<NoSelectedOutputs>
-	) -> Result<SessionOutputs> {
-		self.run_binding_inner(binding, Some(run_options), true)
+	pub fn run_binding_with(&self, binding: &IoBinding, options: &RunOptions) -> Result<SessionOutputs> {
+		options.inner.ensure_no_adapters()?;
+		self.run_binding_inner(binding, Some(options), true)
 	}
 
 	/// Asynchronously run input data through the ONNX graph, performing inference.
@@ -186,8 +186,7 @@ impl Session {
 	/// # fn main() -> ort::Result<()> { tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
 	/// let session = Session::builder()?.with_intra_threads(2)?.commit_from_file("tests/data/upsample.onnx")?;
 	/// let input = ndarray::Array4::<f32>::zeros((1, 64, 64, 3));
-	/// let options = RunOptions::new()?;
-	/// let outputs = session.run_async(ort::inputs![Tensor::from_array(input)?], &options)?.await?;
+	/// let outputs = session.run_async(ort::inputs![Tensor::from_array(input)?]).await?;
 	/// # 	Ok(())
 	/// # }) }
 	/// ```
@@ -195,68 +194,41 @@ impl Session {
 	/// ## Cancellation safety
 	/// This function is *cancel-safe*, though note that ONNX Runtime will not terminate execution immediately (only
 	/// between kernel launches). It is for this reason that **only owned tensors** are accepted.
-	#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
+	#[cfg(any(feature = "std", all(target_family = "wasm", target_os = "unknown")))]
 	#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
-	pub fn run_async<'r, 's: 'r, 'i, O: SelectedOutputMarker, const N: usize>(
-		&'s self,
-		inputs: impl Into<SessionInputs<'i, 'static, N>>,
-		run_options: &'r RunOptions<O>
-	) -> Result<InferenceFut> {
-		let inputs = inputs.into().0;
-		self.run_inner_async(inputs.names(&self.inputs), inputs.values(), &run_options.inner)
+	pub fn run_async<const N: usize>(&self, inputs: impl Into<OwnedSessionInputs<N>>) -> InferenceFut {
+		InferenceFut::new(
+			RunOptions::new()
+				.and_then(|options| inputs.into().into_parts(&self.inputs).map(|(n, v)| (options, n, v)))
+				.and_then(|(options, n, v)| self.run_async_inner(n, v, Arc::clone(&options.inner), None))
+		)
 	}
 
-	/// Run input data through the ONNX graph, performing inference.
-	///
-	/// See [`crate::inputs!`] for a convenient macro which will help you create your session inputs from `ndarray`s or
-	/// other data. You can also provide a `Vec`, array, or `HashMap` of [`Value`](crate::value::Value)s if you create your inputs
-	/// dynamically.
-	///
-	/// ```
-	/// # use std::sync::Arc;
-	/// # use ort::{session::{Session, RunOptions}, value::{Value, ValueType, TensorRef, TensorElementType}};
-	/// # fn main() -> ort::Result<()> { tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
-	/// let session = Session::builder()?.with_intra_threads(2)?.commit_from_file("tests/data/upsample.onnx")?;
-	/// let input = ndarray::Array4::<f32>::zeros((1, 64, 64, 3));
-	/// let options = RunOptions::new()?;
-	/// let outputs = session.run_async(ort::inputs![TensorRef::from_array_view(&input)?], &options)?.await?;
-	/// # 	Ok(())
-	/// # }) }
-	/// ```
-	#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-	pub async fn run_async<'r, 's: 'r, 'i, O: SelectedOutputMarker, const N: usize>(
-		&'s self,
-		inputs: impl Into<SessionInputs<'i, 'static, N>>,
-		run_options: &'r RunOptions<O>
-	) -> Result<SessionOutputs> {
-		let inputs = inputs.into().0;
-		self.run_inner_async(inputs.names(&self.inputs), inputs.values(), &run_options.inner)
-			.await
+	#[cfg(any(feature = "std", all(target_family = "wasm", target_os = "unknown")))]
+	#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
+	pub fn run_async_with<const N: usize>(&self, inputs: impl Into<OwnedSessionInputs<N>>, options: &RunOptions, outputs: &mut OutputSelector) -> InferenceFut {
+		InferenceFut::new(
+			inputs
+				.into()
+				.into_parts(&self.inputs)
+				.and_then(|(n, v)| self.run_async_inner(n, v, Arc::clone(&options.inner), Some(outputs)))
+		)
 	}
 
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-	fn run_inner<'i, 'r, 's: 'r, 'v: 'i>(
-		&'s self,
+	fn run_inner<'i, 'v: 'i>(
+		&self,
 		input_names: SmallVec<[InputName<'i>; STACK_SESSION_INPUTS]>,
 		input_values: SmallVec<[&'i SessionInputValue<'v>; STACK_SESSION_INPUTS]>,
-		run_options: Option<&'r UntypedRunOptions>
+		options: Option<&RunOptionsInner>,
+		outputs: Option<&mut OutputSelector>
 	) -> Result<SessionOutputs> {
 		let _run_guard = self.inner.lock_for_runs();
 
-		if input_values.len() > input_names.len() {
-			// If we provide more inputs than the model expects with `ort::inputs![a, b, c]`, then we get an
-			// `input_names` shorter than `inputs`. ONNX Runtime will attempt to look up the name of all
-			// inputs before doing any checks, thus going out of bounds of `input_names` and triggering a
-			// segfault, so we check that condition here. This will never trip for `ValueMap` inputs since
-			// the number of names & values is always equal as it's a vec of tuples.
-			return Err(Error::new_with_code(
-				ErrorCode::InvalidArgument,
-				format!("{} inputs were provided, but the model only accepts {}.", input_values.len(), input_names.len())
-			));
-		}
+		check_input_count(input_values.len(), input_names.len())?;
 
-		let (output_names, mut output_tensors) = match run_options {
-			Some(r) => r.outputs.resolve_outputs(&self.outputs)?,
+		let (output_names, mut output_tensors) = match outputs {
+			Some(outputs) => outputs.resolve_outputs(&self.outputs)?,
 			None => (self.outputs.iter().map(|o| o.name().clone()).collect(), iter::repeat_with(|| None).take(self.outputs.len()).collect())
 		};
 		let mut output_value_ptrs: SmallVec<[*mut ort_sys::OrtValue; STACK_SESSION_OUTPUTS]> = output_tensors
@@ -277,7 +249,7 @@ impl Session {
 			alias_guard.add(value);
 		}
 
-		let run_options_ptr = if let Some(run_options) = &run_options { run_options.ptr.as_ptr() } else { ptr::null() };
+		let run_options_ptr = if let Some(run_options) = &options { run_options.ptr.as_ptr() } else { ptr::null() };
 
 		with_cstr_ptr_array(&input_names, &mut |input_name_ptrs| {
 			with_cstr_ptr_array(&output_names, &mut |output_name_ptrs| {
@@ -323,12 +295,7 @@ impl Session {
 	}
 
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-	pub(crate) fn run_binding_inner<'r, 'b, 's: 'b>(
-		&'s self, // `RunWithBinding` is also not thread safe.
-		binding: &'b IoBinding,
-		run_options: Option<&'r RunOptions<NoSelectedOutputs>>,
-		unalias_outputs: bool
-	) -> Result<SessionOutputs> {
+	pub(crate) fn run_binding_inner(&self, binding: &IoBinding, run_options: Option<&RunOptions>, unalias_outputs: bool) -> Result<SessionOutputs> {
 		use crate::{memory::Allocator, util::run_on_drop};
 
 		if !Arc::ptr_eq(&binding.session, &self.inner) {
@@ -388,21 +355,20 @@ impl Session {
 	}
 
 	#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
-	fn run_inner_async<'i, 'r, 's: 'r>(
-		&'s self,
-		input_names: SmallVec<[InputName<'i>; STACK_SESSION_INPUTS]>,
-		input_values: SmallVec<[&SessionInputValue<'static>; STACK_SESSION_INPUTS]>,
-		run_options: &'r Arc<UntypedRunOptions>
-	) -> Result<InferenceFut> {
-		if input_values.len() > input_names.len() {
-			return Err(Error::new_with_code(
-				ErrorCode::InvalidArgument,
-				format!("{} inputs were provided, but the model only accepts {}.", input_values.len(), input_names.len())
-			));
-		}
+	fn run_async_inner(
+		&self,
+		input_names: SmallVec<[InputName<'static>; STACK_SESSION_INPUTS]>,
+		input_values: SmallVec<[SessionInputValue<'static>; STACK_SESSION_INPUTS]>,
+		options: Arc<RunOptionsInner>,
+		outputs: Option<&mut OutputSelector>
+	) -> Result<Arc<InferenceFutInner>> {
+		options.ensure_no_adapters()?;
 
 		// This can fail, so do it before leaking anything.
-		let (output_names, mut output_tensors) = run_options.outputs.resolve_outputs(&self.outputs)?;
+		let (output_names, mut output_tensors) = match outputs {
+			Some(outputs) => outputs.resolve_outputs(&self.outputs)?,
+			None => (self.outputs.iter().map(|o| o.name().clone()).collect(), iter::repeat_with(|| None).take(self.outputs.len()).collect())
+		};
 
 		// Convert every name before leaking any of them, so an invalid name doesn't leak the ones before it.
 		let input_name_ptrs = input_names
@@ -413,16 +379,8 @@ impl Session {
 			.map(|s| s.into_raw().cast_const())
 			.collect::<SmallVec<[*const c_char; STACK_SESSION_INPUTS]>>();
 
-		let mut input_inner_holders = SmallVec::with_capacity(input_values.len());
-		let mut input_ort_values = SmallVec::with_capacity(input_values.len());
-		for input in input_values {
-			input_ort_values.push(input.ptr());
-			input_inner_holders.push(Arc::clone(match input {
-				SessionInputValue::ViewMut(v) => &(**v).inner,
-				SessionInputValue::View(v) => &(**v).inner,
-				SessionInputValue::Owned(v) => &v.inner
-			}));
-		}
+		let input_ort_values = input_values.iter().map(|input| input.ptr()).collect();
+		let input_inner_holders = input_values.into_iter().map(|input| input.into_inner()).collect();
 
 		let output_name_ptrs = output_names
 			.iter()
@@ -437,7 +395,7 @@ impl Session {
 			})
 			.collect();
 
-		let async_inner = Arc::new(InferenceFutInner::new(Arc::clone(run_options)));
+		let async_inner = Arc::new(InferenceFutInner::new(options));
 
 		// Avoid creating AsyncInferenceContext on the stack since it is a very large struct. Instead, create it on the
 		// heap and then fill it with values.
@@ -474,61 +432,88 @@ impl Session {
 			}
 		}
 
-		Ok(InferenceFut::new(async_inner))
+		Ok(async_inner)
 	}
 
 	#[cfg(all(target_family = "wasm", target_os = "unknown"))]
-	async fn run_inner_async<'i, 'r, 's: 'r>(
-		&'s self,
-		input_names: SmallVec<[InputName<'i>; STACK_SESSION_INPUTS]>,
-		input_values: SmallVec<[&SessionInputValue<'static>; STACK_SESSION_INPUTS]>,
-		run_options: &'r UntypedRunOptions
-	) -> Result<SessionOutputs> {
-		if input_values.len() > input_names.len() {
-			return Err(Error::new_with_code(
-				ErrorCode::InvalidArgument,
-				format!("{} inputs were provided, but the model only accepts {}.", input_values.len(), input_names.len())
-			));
-		}
+	fn run_async_inner(
+		&self,
+		input_names: SmallVec<[InputName<'static>; STACK_SESSION_INPUTS]>,
+		input_values: SmallVec<[SessionInputValue<'static>; STACK_SESSION_INPUTS]>,
+		options: Arc<RunOptionsInner>,
+		outputs: Option<&mut OutputSelector>
+	) -> Result<impl Future<Output = Result<SessionOutputs>> + 'static> {
+		options.ensure_no_adapters()?;
 
-		let (output_names, mut output_tensors) = run_options.outputs.resolve_outputs(&self.outputs)?;
-		let mut output_value_ptrs: SmallVec<[*mut ort_sys::OrtValue; STACK_SESSION_OUTPUTS]> = output_tensors
-			.iter_mut()
-			.map(|c| match c {
-				Some(v) => v.ptr_mut(),
-				None => ptr::null_mut()
-			})
-			.collect();
-		let input_value_ptrs: SmallVec<[*const ort_sys::OrtValue; STACK_SESSION_INPUTS]> = input_values.iter().map(|c| c.ptr()).collect();
+		// This can fail, so do it before leaking anything.
+		let (output_names, mut output_tensors) = match outputs {
+			Some(outputs) => outputs.resolve_outputs(&self.outputs)?,
+			None => (self.outputs.iter().map(|o| o.name().clone()).collect(), iter::repeat_with(|| None).take(self.outputs.len()).collect())
+		};
+		let session = Arc::clone(&self.inner);
 
-		let status = ortsys![
-			unsafe RunAsync(
-				self.inner.session_ptr.as_ptr(),
-				run_options.ptr.as_ptr(),
-				input_names.iter().map(|c| &**c).collect::<SmallVec<[_; STACK_SESSION_INPUTS]>>().as_slice(),
-				&input_value_ptrs,
-				output_names.iter().map(|c| &**c).collect::<SmallVec<[_; STACK_SESSION_OUTPUTS]>>().as_slice(),
-				&mut output_value_ptrs
-			)
-		]
-		.await;
-		unsafe { Error::result_from_status(status) }?;
+		Ok(async move {
+			let mut output_value_ptrs: SmallVec<[*mut ort_sys::OrtValue; STACK_SESSION_OUTPUTS]> = output_tensors
+				.iter_mut()
+				.map(|c| match c {
+					Some(v) => v.ptr_mut(),
+					None => ptr::null_mut()
+				})
+				.collect();
+			let input_value_ptrs: SmallVec<[*const ort_sys::OrtValue; STACK_SESSION_INPUTS]> = input_values.iter().map(|c| c.ptr()).collect();
 
-		let outputs = output_tensors
-			.into_iter()
-			.enumerate()
-			.map(|(i, v)| match v {
-				Some(value) => value,
-				None => unsafe {
-					DynValue::from_session_output_ptr(
-						NonNull::new(output_value_ptrs[i]).expect("OrtValue ptr returned from session Run should not be null"),
-						&self.inner
-					)
-				}
-			})
-			.collect();
+			let status = ortsys![
+				unsafe RunAsync(
+					session.session_ptr.as_ptr(),
+					options.ptr.as_ptr(),
+					input_names.iter().map(|c| &**c).collect::<SmallVec<[_; STACK_SESSION_INPUTS]>>().as_slice(),
+					&input_value_ptrs,
+					output_names.iter().map(|c| &**c).collect::<SmallVec<[_; STACK_SESSION_OUTPUTS]>>().as_slice(),
+					&mut output_value_ptrs
+				)
+			]
+			.await;
+			unsafe { Error::result_from_status(status) }?;
 
-		Ok(SessionOutputs::new(output_names, outputs))
+			let outputs = output_tensors
+				.into_iter()
+				.enumerate()
+				.map(|(i, v)| match v {
+					Some(value) => value,
+					None => unsafe {
+						DynValue::from_session_output_ptr(
+							NonNull::new(output_value_ptrs[i]).expect("OrtValue ptr returned from session Run should not be null"),
+							&session
+						)
+					}
+				})
+				.collect();
+
+			Ok(SessionOutputs::new(output_names, outputs))
+		})
+	}
+}
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+#[must_use = "the run will not start until the future is polled"]
+pub struct InferenceFut(core::pin::Pin<Box<dyn Future<Output = Result<SessionOutputs>>>>);
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+impl InferenceFut {
+	fn new(run: Result<impl Future<Output = Result<SessionOutputs>> + 'static>) -> Self {
+		Self(match run {
+			Ok(run) => Box::pin(run),
+			Err(e) => Box::pin(core::future::ready(Err(e)))
+		})
+	}
+}
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+impl core::future::Future for InferenceFut {
+	type Output = Result<SessionOutputs>;
+
+	fn poll(mut self: core::pin::Pin<&mut Self>, cx: &mut core::task::Context<'_>) -> core::task::Poll<Self::Output> {
+		self.0.as_mut().poll(cx)
 	}
 }
 
@@ -577,8 +562,11 @@ mod tests {
 		let session = Session::builder()?.commit_from_file(PASSTHROUGH_MODEL)?;
 
 		// y is already selected by default
-		let options = RunOptions::new()?.with_outputs(OutputSelector::default().without("x").with("y"));
-		let outputs = session.run_with_options(crate::inputs![Tensor::<f32>::from_array(([2_usize], vec![1.0, 2.0]))?], &options)?;
+		let outputs = session.run_with(
+			crate::inputs![Tensor::<f32>::from_array(([2_usize], vec![1.0, 2.0]))?],
+			&RunOptions::new()?,
+			&mut OutputSelector::default().without("x").with("y")
+		)?;
 		assert_eq!(outputs.len(), 1);
 		assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [-1.0, -2.0]);
 
@@ -590,30 +578,37 @@ mod tests {
 		let session = Session::builder()?.commit_from_file(PASSTHROUGH_MODEL)?;
 		let input = |value: f32| Tensor::<f32>::from_array(([2_usize], vec![value; 2]));
 
-		let options = RunOptions::new()?.with_outputs(OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [2_usize])?));
-		let first = session.run_with_options(crate::inputs![input(1.0)?], &options)?.remove("y").expect("");
+		let options = RunOptions::new()?;
+		let mut output_selector = OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [2_usize])?);
+		let first = session
+			.run_with(crate::inputs![input(1.0)?], &options, &mut output_selector)?
+			.remove("y")
+			.expect("");
 		let (_, first_data) = first.try_extract_tensor::<f32>()?;
 		assert_eq!(first_data, [-1.0, -1.0]);
 
 		let err = session
-			.run_with_options(crate::inputs![input(2.0)?], &options)
+			.run_with(crate::inputs![input(2.0)?], &options, &mut output_selector)
 			.expect_err("should fail while the preallocated output is still in use");
 		assert!(err.message().contains("still in use"), "{err}");
 		assert_eq!(first_data, [-1.0, -1.0]);
 
 		let copy = first.downcast::<DynTensorValueType>()?.try_clone()?;
-		let second = session.run_with_options(crate::inputs![input(2.0)?], &options)?.remove("y").expect("");
+		let second = session
+			.run_with(crate::inputs![input(2.0)?], &options, &mut output_selector)?
+			.remove("y")
+			.expect("");
 		assert_eq!(second.try_extract_tensor::<f32>()?.1, [-2.0, -2.0]);
 		assert_eq!(copy.try_extract_tensor::<f32>()?.1, [-1.0, -1.0]);
 
-		assert!(session.run_with_options(crate::inputs![input(3.0)?], &options).is_err());
+		assert!(session.run_with(crate::inputs![input(3.0)?], &options, &mut output_selector).is_err());
 		drop(second);
 		assert!(
 			session
-				.run_with_options(crate::inputs![Tensor::<i64>::from_array(([2_usize], vec![0; 2]))?], &options)
+				.run_with(crate::inputs![Tensor::<i64>::from_array(([2_usize], vec![0; 2]))?], &options, &mut output_selector)
 				.is_err()
 		);
-		session.run_with_options(crate::inputs![input(3.0)?], &options)?;
+		session.run_with(crate::inputs![input(3.0)?], &options, &mut output_selector)?;
 
 		Ok(())
 	}
@@ -627,11 +622,12 @@ mod tests {
 		let session = builder.commit_from_file(PASSTHROUGH_MODEL)?;
 		let input = |value: f32| Tensor::<f32>::from_array(([2_usize], vec![value; 2]));
 
-		let options = RunOptions::new()?.with_outputs(OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [2_usize])?));
+		let options = RunOptions::new()?;
+		let mut output_selector = OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [2_usize])?);
 		for _ in 0..16 {
-			drop(session.run_async(crate::inputs![input(1.0)?], &options)?);
+			drop(session.run_async_with(crate::inputs![input(1.0)?], &options, &mut output_selector));
 			options.unterminate()?;
-			let outputs = session.run_with_options(crate::inputs![input(2.0)?], &options)?;
+			let outputs = session.run_with(crate::inputs![input(2.0)?], &options, &mut output_selector)?;
 			assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [-2.0, -2.0]);
 		}
 
@@ -668,12 +664,11 @@ mod tests {
 		let input = Tensor::<f32>::from_array(([3_usize], vec![1.0, 2.0, 3.0]))?;
 		let input_ptr = input.extract_tensor().1.as_ptr();
 
-		let options = RunOptions::new()?;
 		let rt = tokio::runtime::Builder::new_current_thread()
 			.enable_all()
 			.build()
 			.expect("failed to build runtime");
-		let mut outputs = rt.block_on(session.run_async(crate::inputs![input], &options)?)?;
+		let mut outputs = rt.block_on(session.run_async(crate::inputs![input]))?;
 		let x = outputs.remove("x").expect("");
 		drop(outputs);
 
@@ -698,15 +693,15 @@ mod tests {
 
 		let slice: [SessionInputValue<'_>; 1] = [(&x).into()];
 		check_mul_add(&session.run(slice.as_slice())?)?;
-		check_mul_add(&session.run_with_options(slice.as_slice(), &options)?)?;
+		check_mul_add(&session.run_with(slice.as_slice(), &options, &mut OutputSelector::default())?)?;
 
 		check_mul_add(&session.run(vec![("x", SessionInputValue::from(&x))])?)?;
-		check_mul_add(&session.run_with_options(vec![("x", SessionInputValue::from(x.view()))], &options)?)?;
+		check_mul_add(&session.run_with(vec![("x", SessionInputValue::from(x.view()))], &options, &mut OutputSelector::default())?)?;
 
 		let map: HashMap<&str, SessionInputValue<'_>> = HashMap::from([("x", (&x).into())]);
 		check_mul_add(&session.run(map)?)?;
 
-		check_mul_add(&session.run_with_options(crate::inputs!["x" => &x], &options)?)?;
+		check_mul_add(&session.run_with(crate::inputs!["x" => &x], &options, &mut OutputSelector::default())?)?;
 		Ok(())
 	}
 
@@ -715,23 +710,23 @@ mod tests {
 	fn test_run_async_input_forms() -> Result<()> {
 		let session = Session::builder()?.with_intra_threads(2)?.commit_from_file(MUL_ADD_MODEL)?;
 		let x = || Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]));
-		let options = RunOptions::new()?;
 		let rt = tokio::runtime::Builder::new_current_thread()
 			.enable_all()
 			.build()
 			.expect("failed to build runtime");
 
-		let slice: [SessionInputValue<'static>; 1] = [x()?.into()];
-		check_mul_add(&rt.block_on(session.run_async(slice.as_slice(), &options)?)?)?;
-		check_mul_add(&rt.block_on(session.run_async(crate::inputs!["x" => x()?], &options)?)?)?;
-		check_mul_add(&rt.block_on(session.run_async(vec![("x", SessionInputValue::from(x()?))], &options)?)?)?;
+		check_mul_add(&rt.block_on(session.run_async([SessionInputValue::from(x()?)]))?)?;
+		check_mul_add(&rt.block_on(session.run_async(vec![SessionInputValue::from(x()?)]))?)?;
+		check_mul_add(&rt.block_on(session.run_async(HashMap::from([("x".to_string(), x()?)])))?)?;
+		check_mul_add(&rt.block_on(session.run_async(crate::inputs!["x" => x()?]))?)?;
+		check_mul_add(&rt.block_on(session.run_async(vec![("x", SessionInputValue::from(x()?))]))?)?;
 
 		let err = rt
-			.block_on(session.run_async(crate::inputs!["not_an_input" => x()?], &options)?)
+			.block_on(session.run_async(crate::inputs!["not_an_input" => x()?]))
 			.expect_err("unknown input should be rejected");
 		assert!(!err.message().is_empty());
 
-		assert!(session.run_async(crate::inputs!["x\0" => x()?], &options).is_err());
+		assert!(rt.block_on(session.run_async(crate::inputs!["x\0" => x()?])).is_err());
 
 		Ok(())
 	}
@@ -740,13 +735,8 @@ mod tests {
 	fn test_run_rejects_bad_inputs() -> Result<()> {
 		let session = Session::builder()?.commit_from_file(MUL_ADD_MODEL)?;
 		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
-		let options = RunOptions::new()?;
 
 		let err = session.run(crate::inputs![&x, &x]).expect_err("extra inputs should be rejected");
-		assert_eq!(err.code(), ErrorCode::InvalidArgument);
-		let err = session
-			.run_with_options(crate::inputs![&x, &x], &options)
-			.expect_err("extra inputs should be rejected");
 		assert_eq!(err.code(), ErrorCode::InvalidArgument);
 
 		assert!(session.run(crate::inputs!["not_an_input" => &x]).is_err());
@@ -771,21 +761,23 @@ mod tests {
 	fn test_run_with_selected_outputs() -> Result<()> {
 		let session = Session::builder()?.commit_from_file(MUL_ADD_MODEL)?;
 		let x = Tensor::<f32>::from_array(([1_usize, 3], vec![1.0, 2.0, 3.0]))?;
+		let options = RunOptions::new()?;
 
-		let options = RunOptions::new()?.with_outputs(OutputSelector::no_default().with("z"));
-		let outputs = session.run_with_options(crate::inputs![&x], &options)?;
+		let outputs = session.run_with(crate::inputs![&x], &options, &mut OutputSelector::no_default().with("z"))?;
 		assert_eq!(outputs.len(), 1);
 		assert!(!outputs.contains_key("y"));
 		assert_eq!(outputs["z"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
 		drop(outputs);
 
-		let options = RunOptions::new()?.with_outputs(OutputSelector::default().without("y"));
-		let outputs = session.run_with_options(crate::inputs![&x], &options)?;
+		let outputs = session.run_with(crate::inputs![&x], &options, &mut OutputSelector::default().without("y"))?;
 		assert_eq!(outputs.keys().collect::<Vec<_>>(), ["z"]);
 		drop(outputs);
 
-		let options = RunOptions::new()?.with_outputs(OutputSelector::no_default().with("does_not_exist"));
-		assert!(session.run_with_options(crate::inputs![&x], &options).is_err());
+		assert!(
+			session
+				.run_with(crate::inputs![&x], &options, &mut OutputSelector::no_default().with("does_not_exist"))
+				.is_err()
+		);
 
 		Ok(())
 	}
@@ -801,7 +793,7 @@ mod tests {
 
 		let mut options = RunOptions::new()?;
 		options.set_tag("bound run")?;
-		check_mul_add(&session.run_binding_with_options(&binding, &options)?)?;
+		check_mul_add(&session.run_binding_with(&binding, &options)?)?;
 
 		binding.clear_outputs();
 		assert!(session.run_binding(&binding).is_err());
@@ -876,13 +868,12 @@ mod tests {
 
 		let input = sequence_input()?;
 		let input_inner = Arc::downgrade(&input.inner);
-		let options = RunOptions::new()?;
 		let rt = tokio::runtime::Builder::new_current_thread()
 			.enable_all()
 			.build()
 			.expect("failed to build runtime");
 		let (x, y) = {
-			let mut outputs = rt.block_on(session.run_async(crate::inputs![input], &options)?)?;
+			let mut outputs = rt.block_on(session.run_async(crate::inputs![input]))?;
 			(outputs.remove("x").expect(""), outputs.remove("y").expect(""))
 		};
 
@@ -892,6 +883,20 @@ mod tests {
 		drop((x, y));
 		assert!(input_inner.upgrade().is_none());
 
+		Ok(())
+	}
+
+	#[test]
+	fn test_unsupported_options() -> Result<()> {
+		let session = Session::builder()?.with_intra_threads(2)?.commit_from_file(MUL_ADD_MODEL)?;
+		let binding = session.create_binding()?;
+
+		let mut options = RunOptions::new()?;
+		options.add_adapter(&crate::session::Adapter::from_file("tests/data/adapter.orl", None)?)?;
+		let err = session
+			.run_binding_with(&binding, &options)
+			.expect_err("adapters can't be used with a binding");
+		assert_eq!(err.code(), ErrorCode::NotImplemented);
 		Ok(())
 	}
 }

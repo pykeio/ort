@@ -55,16 +55,19 @@ impl Drop for AdapterInner {
 ///
 /// Then, in Rust:
 /// ```
-/// # use ort::{session::{Adapter, RunOptions, Session}, value::Tensor};
+/// # use ort::{session::{Adapter, RunOptions, OutputSelector, Session}, value::Tensor};
 /// # fn main() -> ort::Result<()> {
 /// let mut model = Session::builder()?.commit_from_file("tests/data/lora_model.onnx")?;
 /// let lora = Adapter::from_file("tests/data/adapter.orl", None)?;
 ///
-/// let mut run_options = RunOptions::new()?;
-/// run_options.add_adapter(&lora)?;
+/// let mut options = RunOptions::new()?;
+/// options.add_adapter(&lora)?;
 ///
-/// let outputs =
-/// 	model.run_with_options(ort::inputs![Tensor::<f32>::from_array(([4, 4], vec![1.0; 16]))?], &run_options)?;
+/// let outputs = model.run_with(
+/// 	ort::inputs![Tensor::<f32>::from_array(([4, 4], vec![1.0; 16]))?],
+/// 	&options,
+/// 	&mut OutputSelector::default()
+/// )?;
 /// # Ok(())
 /// # }
 /// ```
@@ -108,7 +111,7 @@ impl Adapter {
 	/// # use ort::{
 	/// # 	ep,
 	/// # 	memory::DeviceType,
-	/// # 	session::{Adapter, RunOptions, Session},
+	/// # 	session::{Adapter, RunOptions, OutputSelector, Session},
 	/// # 	value::Tensor
 	/// # };
 	/// # fn main() -> ort::Result<()> {
@@ -116,11 +119,14 @@ impl Adapter {
 	///
 	/// let lora = Adapter::from_file("tests/data/adapter.orl", None)?;
 	///
-	/// let mut run_options = RunOptions::new()?;
-	/// run_options.add_adapter(&lora)?;
+	/// let mut options = RunOptions::new()?;
+	/// options.add_adapter(&lora)?;
 	///
-	/// let outputs =
-	/// 	model.run_with_options(ort::inputs![Tensor::<f32>::from_array(([4, 4], vec![1.0; 16]))?], &run_options)?;
+	/// let outputs = model.run_with(
+	/// 	ort::inputs![Tensor::<f32>::from_array(([4, 4], vec![1.0; 16]))?],
+	/// 	&options,
+	/// 	&mut OutputSelector::default()
+	/// )?;
 	/// # Ok(())
 	/// # }
 	/// ```
@@ -150,7 +156,7 @@ impl Adapter {
 	/// # use ort::{
 	/// # 	ep,
 	/// # 	memory::DeviceType,
-	/// # 	session::{Adapter, RunOptions, Session},
+	/// # 	session::{Adapter, RunOptions, OutputSelector, Session},
 	/// # 	value::Tensor
 	/// # };
 	/// # fn main() -> ort::Result<()> {
@@ -159,11 +165,14 @@ impl Adapter {
 	/// let bytes = std::fs::read("tests/data/adapter.orl").unwrap();
 	/// let lora = Adapter::from_memory(&bytes, None)?;
 	///
-	/// let mut run_options = RunOptions::new()?;
-	/// run_options.add_adapter(&lora)?;
+	/// let mut options = RunOptions::new()?;
+	/// options.add_adapter(&lora)?;
 	///
-	/// let outputs =
-	/// 	model.run_with_options(ort::inputs![Tensor::<f32>::from_array(([4, 4], vec![1.0; 16]))?], &run_options)?;
+	/// let outputs = model.run_with(
+	/// 	ort::inputs![Tensor::<f32>::from_array(([4, 4], vec![1.0; 16]))?],
+	/// 	&options,
+	/// 	&mut OutputSelector::default()
+	/// )?;
 	/// # Ok(())
 	/// # }
 	/// ```
@@ -195,7 +204,7 @@ mod tests {
 	#[cfg(feature = "std")]
 	use crate::memory::Allocator;
 	use crate::{
-		session::{RunOptions, Session},
+		session::{OutputSelector, RunOptions, Session},
 		value::Tensor
 	};
 
@@ -206,11 +215,11 @@ mod tests {
 		let session = Session::builder()?.commit_from_memory(&model)?;
 		let lora = Adapter::from_file("tests/data/adapter.orl", None)?;
 
-		let mut run_options = RunOptions::new()?;
-		run_options.add_adapter(&lora)?;
+		let mut options = RunOptions::new()?;
+		options.add_adapter(&lora)?;
 
 		let output: Tensor<f32> = session
-			.run_with_options(crate::inputs![Tensor::<f32>::from_array(([4, 4], vec![1.0; 16]))?], &run_options)?
+			.run_with(crate::inputs![Tensor::<f32>::from_array(([4, 4], vec![1.0; 16]))?], &options, &mut OutputSelector::default())?
 			.remove("output")
 			.expect("")
 			.downcast()?;
@@ -232,11 +241,11 @@ mod tests {
 		let lora = Adapter::from_memory(&lora_bytes, None)?;
 		drop(lora_bytes);
 
-		let mut run_options = RunOptions::new()?;
-		run_options.add_adapter(&lora)?;
+		let mut options = RunOptions::new()?;
+		options.add_adapter(&lora)?;
 
 		let output: Tensor<f32> = session
-			.run_with_options(crate::inputs![Tensor::<f32>::from_array(([4, 4], vec![1.0; 16]))?], &run_options)?
+			.run_with(crate::inputs![Tensor::<f32>::from_array(([4, 4], vec![1.0; 16]))?], &options, &mut OutputSelector::default())?
 			.remove("output")
 			.expect("")
 			.downcast()?;

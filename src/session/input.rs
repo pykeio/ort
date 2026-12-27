@@ -1,12 +1,31 @@
 use alloc::{string::String, sync::Arc, vec::Vec};
 use core::ops::Deref;
 
-use crate::value::{DynValueTypeMarker, Outlet, Value, ValueRef, ValueRefMut, ValueTypeMarker};
+use smallvec::SmallVec;
+
+#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
+use crate::value::ValueInner;
+use crate::{
+	Error, ErrorCode, Result,
+	util::STACK_SESSION_INPUTS,
+	value::{DynValueTypeMarker, Outlet, Value, ValueRef, ValueRefMut, ValueTypeMarker}
+};
 
 pub enum SessionInputValue<'v> {
 	ViewMut(ValueRefMut<'v, DynValueTypeMarker>),
 	View(ValueRef<'v, DynValueTypeMarker>),
 	Owned(Value<DynValueTypeMarker>)
+}
+
+impl SessionInputValue<'_> {
+	#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
+	pub(crate) fn into_inner(self) -> Arc<ValueInner> {
+		match self {
+			SessionInputValue::ViewMut(v) => v.inner.inner,
+			SessionInputValue::View(v) => v.into_inner().inner,
+			SessionInputValue::Owned(v) => v.inner
+		}
+	}
 }
 
 impl Deref for SessionInputValue<'_> {
@@ -46,6 +65,15 @@ impl<'v, T: ValueTypeMarker + ?Sized> From<&'v Value<T>> for SessionInputValue<'
 pub enum InputName<'i> {
 	Borrowed(&'i str),
 	Arc(Arc<str>)
+}
+
+impl InputName<'_> {
+	pub(crate) fn into_owned(self) -> InputName<'static> {
+		InputName::Arc(match self {
+			Self::Arc(s) => s,
+			Self::Borrowed(s) => s.into()
+		})
+	}
 }
 
 impl AsRef<str> for InputName<'_> {
@@ -89,13 +117,16 @@ impl From<Arc<str>> for InputName<'_> {
 pub(crate) enum SessionInputsContainer<'i, 'v, const N: usize = 0> {
 	Map(Vec<(InputName<'i>, SessionInputValue<'v>)>),
 	Slice(&'i [SessionInputValue<'v>]),
+	Vec(Vec<SessionInputValue<'v>>),
 	Array([SessionInputValue<'v>; N])
 }
 
 impl<'i, 'v, const N: usize> SessionInputsContainer<'i, 'v, N> {
 	pub(crate) fn names<C: FromIterator<InputName<'i>>>(&self, inputs: &[Outlet]) -> C {
 		match self {
-			SessionInputsContainer::Slice(_) | SessionInputsContainer::Array(_) => inputs.iter().map(|i| i.name().into()).collect(),
+			SessionInputsContainer::Slice(_) | SessionInputsContainer::Array(_) | SessionInputsContainer::Vec(_) => {
+				inputs.iter().map(|i| i.name().into()).collect()
+			}
 			SessionInputsContainer::Map(v) => v.iter().map(|(k, _)| k.clone()).collect()
 		}
 	}
@@ -104,6 +135,7 @@ impl<'i, 'v, const N: usize> SessionInputsContainer<'i, 'v, N> {
 		match self {
 			SessionInputsContainer::Slice(v) => v.iter().collect(),
 			SessionInputsContainer::Array(v) => v.iter().collect(),
+			SessionInputsContainer::Vec(v) => v.iter().collect(),
 			SessionInputsContainer::Map(v) => v.iter().map(|(_, v)| v).collect()
 		}
 	}
@@ -137,6 +169,69 @@ impl<'i, 'v> From<&'i [SessionInputValue<'v>]> for SessionInputs<'i, 'v> {
 impl<'v, const N: usize> From<[SessionInputValue<'v>; N]> for SessionInputs<'_, 'v, N> {
 	fn from(val: [SessionInputValue<'v>; N]) -> Self {
 		SessionInputs(SessionInputsContainer::Array(val))
+	}
+}
+
+impl<'v> From<Vec<SessionInputValue<'v>>> for SessionInputs<'_, 'v> {
+	fn from(val: Vec<SessionInputValue<'v>>) -> Self {
+		SessionInputs(SessionInputsContainer::Vec(val))
+	}
+}
+
+pub(crate) enum OwnedSessionInputsContainer<const N: usize = 0> {
+	Map(Vec<(InputName<'static>, SessionInputValue<'static>)>),
+	Vec(Vec<SessionInputValue<'static>>),
+	Array([SessionInputValue<'static>; N])
+}
+
+pub struct OwnedSessionInputs<const N: usize = 0>(pub(crate) OwnedSessionInputsContainer<N>);
+
+impl<const N: usize> OwnedSessionInputs<N> {
+	#[allow(clippy::type_complexity)]
+	pub(crate) fn into_parts(
+		self,
+		inputs: &[Outlet]
+	) -> Result<(SmallVec<[InputName<'static>; STACK_SESSION_INPUTS]>, SmallVec<[SessionInputValue<'static>; STACK_SESSION_INPUTS]>)> {
+		let values: SmallVec<[_; STACK_SESSION_INPUTS]> = match self.0 {
+			OwnedSessionInputsContainer::Map(v) => return Ok(v.into_iter().unzip()),
+			OwnedSessionInputsContainer::Vec(v) => v.into_iter().collect(),
+			OwnedSessionInputsContainer::Array(v) => v.into_iter().collect()
+		};
+		check_input_count(values.len(), inputs.len())?;
+		Ok((inputs.iter().map(|i| i.name().into()).collect(), values))
+	}
+}
+
+pub(crate) fn check_input_count(num_values: usize, num_names: usize) -> Result<()> {
+	if num_values > num_names {
+		return Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("{num_values} inputs were provided, but the model only accepts {num_names}.")));
+	}
+	Ok(())
+}
+
+#[cfg(feature = "std")]
+#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
+impl<'i, K: Into<InputName<'i>>, V: Into<SessionInputValue<'static>>> From<std::collections::HashMap<K, V>> for OwnedSessionInputs {
+	fn from(val: std::collections::HashMap<K, V>) -> Self {
+		OwnedSessionInputs(OwnedSessionInputsContainer::Map(val.into_iter().map(|(k, v)| (k.into().into_owned(), v.into())).collect()))
+	}
+}
+
+impl<'i, K: Into<InputName<'i>>, V: Into<SessionInputValue<'static>>> From<Vec<(K, V)>> for OwnedSessionInputs {
+	fn from(val: Vec<(K, V)>) -> Self {
+		OwnedSessionInputs(OwnedSessionInputsContainer::Map(val.into_iter().map(|(k, v)| (k.into().into_owned(), v.into())).collect()))
+	}
+}
+
+impl From<Vec<SessionInputValue<'static>>> for OwnedSessionInputs {
+	fn from(val: Vec<SessionInputValue<'static>>) -> Self {
+		OwnedSessionInputs(OwnedSessionInputsContainer::Vec(val))
+	}
+}
+
+impl<const N: usize> From<[SessionInputValue<'static>; N]> for OwnedSessionInputs<N> {
+	fn from(val: [SessionInputValue<'static>; N]) -> Self {
+		OwnedSessionInputs(OwnedSessionInputsContainer::Array(val))
 	}
 }
 

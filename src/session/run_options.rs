@@ -6,9 +6,8 @@ use alloc::{
 };
 use core::{
 	ffi::{CStr, c_char, c_int},
-	marker::PhantomData,
-	mem,
-	ptr::{self, NonNull}
+	ptr::{self, NonNull},
+	sync::atomic::{Ordering, fence}
 };
 
 use smallvec::SmallVec;
@@ -36,17 +35,16 @@ use crate::{
 /// let input = Tensor::<f32>::new(&Allocator::default(), [1_usize, 64, 64, 3])?;
 ///
 /// let output0 = session.outputs()[0].name();
-/// let options = RunOptions::new()?.with_outputs(
-/// 	// Disable all outputs...
-/// 	OutputSelector::no_default()
-/// 		// except for the first one...
-/// 		.with(output0.clone())
-/// 		// and since this is a 2x upsampler model, pre-allocate the output to be twice as large.
-/// 		.preallocate(output0.clone(), Tensor::<f32>::new(&Allocator::default(), [1_usize, 128, 128, 3])?)
-/// );
+/// let options = RunOptions::new()?;
+/// // Disable all outputs...
+/// let mut output_selector = OutputSelector::no_default()
+/// 	// except for the first one...
+/// 	.with(output0.clone())
+/// 	// and since this is a 2x upsampler model, pre-allocate the output to be twice as large.
+/// 	.preallocate(output0.clone(), Tensor::<f32>::new(&Allocator::default(), [1_usize, 128, 128, 3])?);
 ///
 /// // `outputs[0]` will be the tensor we just pre-allocated.
-/// let outputs = session.run_with_options(ort::inputs![input], &options)?;
+/// let outputs = session.run_with(ort::inputs![input], &options, &mut output_selector)?;
 /// # 	Ok(())
 /// # }
 /// ```
@@ -72,6 +70,8 @@ impl Default for OutputSelector {
 		}
 	}
 }
+
+pub(crate) type ResolvedOutputs = (SmallVec<[Arc<str>; STACK_SESSION_OUTPUTS]>, SmallVec<[Option<DynValue>; STACK_SESSION_OUTPUTS]>);
 
 impl OutputSelector {
 	/// Creates an [`OutputSelector`] that does not enable any outputs. Use [`OutputSelector::with`] to enable a
@@ -119,12 +119,11 @@ impl OutputSelector {
 	/// let input = Tensor::<f32>::new(&Allocator::default(), [1_usize, 64, 64, 3])?;
 	///
 	/// let output0 = session.outputs()[0].name();
-	/// let options = RunOptions::new()?.with_outputs(
-	/// 	OutputSelector::default()
-	/// 		.preallocate(output0.clone(), Tensor::<f32>::new(&Allocator::default(), [1_usize, 128, 128, 3])?)
-	/// );
+	/// let options = RunOptions::new()?;
+	/// let mut output_selector = OutputSelector::default()
+	/// 	.preallocate(output0.clone(), Tensor::<f32>::new(&Allocator::default(), [1_usize, 128, 128, 3])?);
 	///
-	/// let outputs = session.run_with_options(ort::inputs![input], &options)?;
+	/// let outputs = session.run_with(ort::inputs![input], &options, &mut output_selector)?;
 	/// # 	Ok(())
 	/// # }
 	/// ```
@@ -133,11 +132,7 @@ impl OutputSelector {
 		self
 	}
 
-	#[allow(clippy::type_complexity)]
-	pub(crate) fn resolve_outputs<'a, 's: 'a>(
-		&'a self,
-		outputs: &'s [Outlet]
-	) -> Result<(SmallVec<[Arc<str>; STACK_SESSION_OUTPUTS]>, SmallVec<[Option<DynValue>; STACK_SESSION_OUTPUTS]>)> {
+	pub(crate) fn resolve_outputs(&self, outputs: &[Outlet]) -> Result<ResolvedOutputs> {
 		let mut names: SmallVec<[Arc<str>; STACK_SESSION_OUTPUTS]> = SmallVec::new();
 		let mut values: SmallVec<[Option<DynValue>; STACK_SESSION_OUTPUTS]> = SmallVec::new();
 		for name in if self.use_defaults { outputs.iter() } else { [].iter() }
@@ -162,6 +157,8 @@ impl OutputSelector {
 							)
 						));
 					}
+					// the last handle may have been dropped by another thread
+					fence(Ordering::Acquire);
 					Some(DynValue::clone_of(value))
 				}
 				None => None
@@ -173,33 +170,33 @@ impl OutputSelector {
 	}
 }
 
-/// Types that specify whether a [`RunOptions`] was configured with an [`OutputSelector`].
-pub trait SelectedOutputMarker {}
-/// Marks that a [`RunOptions`] was not configured with an [`OutputSelector`].
-pub struct NoSelectedOutputs;
-impl SelectedOutputMarker for NoSelectedOutputs {}
-/// Marks that a [`RunOptions`] was configured with an [`OutputSelector`].
-pub struct HasSelectedOutputs;
-impl SelectedOutputMarker for HasSelectedOutputs {}
-
 #[derive(Debug)]
-pub(crate) struct UntypedRunOptions {
+pub(crate) struct RunOptionsInner {
 	pub(crate) ptr: NonNull<ort_sys::OrtRunOptions>,
-	pub(crate) outputs: OutputSelector,
 	adapters: Vec<Arc<AdapterInner>>
 }
 
-impl UntypedRunOptions {
-	pub fn terminate(&self) -> Result<()> {
+impl RunOptionsInner {
+	pub(crate) fn terminate(&self) -> Result<()> {
 		ortsys![unsafe RunOptionsSetTerminate(self.ptr.as_ptr())?];
 		Ok(())
+	}
+
+	pub(crate) fn ensure_no_adapters(&self) -> Result<()> {
+		if self.adapters.is_empty() {
+			Ok(())
+		} else {
+			// otherwise it only logs a warning & runs without the adapter
+			Err(Error::new_with_code(ErrorCode::NotImplemented, "ONNX Runtime does not support adapters in asynchronous or I/O bound runs"))
+		}
 	}
 }
 
 // https://onnxruntime.ai/docs/api/c/struct_ort_api.html#ac2a08cac0a657604bd5899e0d1a13675
-unsafe impl Send for UntypedRunOptions {}
+unsafe impl Send for RunOptionsInner {}
+unsafe impl Sync for RunOptionsInner {}
 
-impl Drop for UntypedRunOptions {
+impl Drop for RunOptionsInner {
 	fn drop(&mut self) {
 		ortsys![unsafe ReleaseRunOptions(self.ptr.as_ptr())];
 		crate::logging::drop!(RunOptions, self.ptr);
@@ -208,91 +205,31 @@ impl Drop for UntypedRunOptions {
 
 /// Allows for finer control over session inference.
 ///
-/// [`RunOptions`] provides three main features:
-/// - **Run tagging**: Each individual session run can have a uniquely identifiable tag attached with
-///   [`RunOptions::set_tag`], which will show up in logs. This can be especially useful for debugging
-///   performance/errors in inference servers.
-/// - **Termination**: Allows for terminating an inference call from another thread; when [`RunOptions::terminate`] is
-///   called, any sessions currently running under that [`RunOptions`] instance will halt graph execution as soon as the
-///   termination signal is received. This allows for [`Session::run_async`]'s cancel-safety.
-/// - **Output specification**: Certain session outputs can be [disabled](`OutputSelector::without`) or
-///   [pre-allocated](`OutputSelector::preallocate`). Disabling an output might mean ONNX Runtime will not execute parts
-///   of the graph that are only used by that output. Pre-allocation can reduce expensive re-allocations by allowing you
-///   to use the same memory across runs.
-///
 /// [`RunOptions`] can be passed to most places where a session can be inferred, e.g.
-/// [`Session::run_with_options`], [`Session::run_async`],
-/// [`Session::run_binding_with_options`]. Some of these patterns (notably `IoBinding`) do not accept
-/// [`OutputSelector`], hence [`RunOptions`] contains an additional type parameter that marks whether or not outputs
-/// have been selected.
+/// [`Session::run_with`], [`Session::run_async_with`],
+/// [`Session::run_binding_with`].
 ///
-/// [`Session::run_async`]: crate::session::Session::run_async
-/// [`Session::run_with_options`]: crate::session::Session::run_with_options
-/// [`Session::run_binding_with_options`]: crate::session::Session::run_binding_with_options
+/// [`Session::run_async_with`]: crate::session::Session::run_async_with
+/// [`Session::run_with`]: crate::session::Session::run_with
+/// [`Session::run_binding_with`]: crate::session::Session::run_binding_with
 #[derive(Debug)]
-pub struct RunOptions<O: SelectedOutputMarker = NoSelectedOutputs> {
-	pub(crate) inner: Arc<UntypedRunOptions>,
-	_marker: PhantomData<O>
+pub struct RunOptions {
+	pub(crate) inner: Arc<RunOptionsInner>
 }
-
-unsafe impl<O: SelectedOutputMarker> Send for RunOptions<O> {}
-// Only allow `Sync` if we don't have (potentially pre-allocated) outputs selected.
-// Allowing `Sync` here would mean a single pre-allocated `Value` could be mutated simultaneously in different threads -
-// a brazen crime against crabkind.
-unsafe impl Sync for RunOptions<NoSelectedOutputs> {}
 
 impl RunOptions {
 	/// Creates a new [`RunOptions`] struct.
-	pub fn new() -> Result<RunOptions<NoSelectedOutputs>> {
+	pub fn new() -> Result<RunOptions> {
 		let mut ptr: *mut ort_sys::OrtRunOptions = ptr::null_mut();
 		ortsys![unsafe CreateRunOptions(&mut ptr)?; nonNull(ptr)];
 		crate::logging::create!(RunOptions, ptr);
 		Ok(RunOptions {
-			inner: Arc::new(UntypedRunOptions {
-				ptr,
-				outputs: OutputSelector::default(),
-				adapters: Vec::new()
-			}),
-			_marker: PhantomData
+			inner: Arc::new(RunOptionsInner { ptr, adapters: Vec::new() })
 		})
 	}
 }
 
-impl<O: SelectedOutputMarker> RunOptions<O> {
-	/// Select/deselect/preallocate outputs for this run.
-	///
-	/// See [`OutputSelector`] for more details.
-	///
-	/// ```
-	/// # use std::sync::Arc;
-	/// # use ort::{session::{Session, RunOptions, OutputSelector}, memory::Allocator, value::Tensor};
-	/// # fn main() -> ort::Result<()> {
-	/// let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
-	/// let input = Tensor::<f32>::new(&Allocator::default(), [1_usize, 64, 64, 3])?;
-	///
-	/// let output0 = session.outputs()[0].name();
-	/// let options = RunOptions::new()?.with_outputs(
-	/// 	// Disable all outputs...
-	/// 	OutputSelector::no_default()
-	/// 		// except for the first one...
-	/// 		.with(output0.clone())
-	/// 		// and since this is a 2x upsampler model, pre-allocate the output to be twice as large.
-	/// 		.preallocate(output0.clone(), Tensor::<f32>::new(&Allocator::default(), [1_usize, 128, 128, 3])?)
-	/// );
-	///
-	/// // `outputs[0]` will be the tensor we just pre-allocated.
-	/// let outputs = session.run_with_options(ort::inputs![input], &options)?;
-	/// # 	Ok(())
-	/// # }
-	/// ```
-	pub fn with_outputs(mut self, outputs: OutputSelector) -> RunOptions<HasSelectedOutputs> {
-		let Some(inner) = Arc::get_mut(&mut self.inner) else {
-			panic!("Expected RunOptions to have exclusive access");
-		};
-		inner.outputs = outputs;
-		unsafe { mem::transmute(self) }
-	}
-
+impl RunOptions {
 	/// Sets a tag to identify this run in logs.
 	pub fn with_tag(mut self, tag: impl AsRef<str>) -> Result<Self> {
 		self.set_tag(tag).map(|_| self)
@@ -324,14 +261,14 @@ impl<O: SelectedOutputMarker> RunOptions<O> {
 	/// # fn main() -> ort::Result<()> {
 	/// # 	let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// # 	let input = Value::from_array(ndarray::Array4::<f32>::zeros((1, 64, 64, 3)))?;
-	/// let run_options = Arc::new(RunOptions::new()?);
+	/// let options = Arc::new(RunOptions::new()?);
 	///
-	/// let run_options_ = Arc::clone(&run_options);
+	/// let options_ = Arc::clone(&options);
 	/// std::thread::spawn(move || {
-	/// 	let _ = run_options_.terminate();
+	/// 	let _ = options_.terminate();
 	/// });
 	///
-	/// let res = session.run_with_options(ort::inputs![input], &*run_options);
+	/// let res = session.run_with(ort::inputs![input], &*options, &mut OutputSelector::default());
 	/// // upon termination, the session will return an `Error::SessionRun` error.
 	/// assert_eq!(
 	/// 	&res.unwrap_err().to_string(),
@@ -352,16 +289,16 @@ impl<O: SelectedOutputMarker> RunOptions<O> {
 	/// # fn main() -> ort::Result<()> {
 	/// # 	let session = Session::builder()?.commit_from_file("tests/data/upsample.onnx")?;
 	/// # 	let input = Value::from_array(ndarray::Array4::<f32>::zeros((1, 64, 64, 3)))?;
-	/// let run_options = Arc::new(RunOptions::new()?);
+	/// let options = Arc::new(RunOptions::new()?);
 	///
-	/// let run_options_ = Arc::clone(&run_options);
+	/// let options_ = Arc::clone(&options);
 	/// std::thread::spawn(move || {
-	/// 	let _ = run_options_.terminate();
+	/// 	let _ = options_.terminate();
 	/// 	// ...oops, didn't mean to do that
-	/// 	let _ = run_options_.unterminate();
+	/// 	let _ = options_.unterminate();
 	/// });
 	///
-	/// let res = session.run_with_options(ort::inputs![input], &*run_options);
+	/// let res = session.run_with(ort::inputs![input], &*options, &mut OutputSelector::default());
 	/// assert!(res.is_ok());
 	/// # 	Ok(())
 	/// # }
@@ -471,7 +408,7 @@ impl<O: SelectedOutputMarker> RunOptions<O> {
 	}
 }
 
-impl<O: SelectedOutputMarker> AsPointer for RunOptions<O> {
+impl AsPointer for RunOptions {
 	type Sys = ort_sys::OrtRunOptions;
 	fn ptr(&self) -> *const Self::Sys {
 		self.inner.ptr.as_ptr()
@@ -482,7 +419,12 @@ impl<O: SelectedOutputMarker> AsPointer for RunOptions<O> {
 #[cfg(test)]
 mod tests {
 	use super::RunOptions;
-	use crate::{Result, logging::LogLevel, session::Session, value::Tensor};
+	use crate::{
+		Result,
+		logging::LogLevel,
+		session::{OutputSelector, Session},
+		value::Tensor
+	};
 
 	#[test]
 	fn test_log_level() -> Result<()> {
@@ -546,10 +488,10 @@ mod tests {
 
 		let options = RunOptions::new()?;
 		options.terminate()?;
-		assert!(session.run_with_options(crate::inputs![&x], &options).is_err());
+		assert!(session.run_with(crate::inputs![&x], &options, &mut OutputSelector::default()).is_err());
 
 		options.unterminate()?;
-		assert!(session.run_with_options(crate::inputs![&x], &options).is_ok());
+		assert!(session.run_with(crate::inputs![&x], &options, &mut OutputSelector::default()).is_ok());
 
 		Ok(())
 	}
@@ -567,9 +509,9 @@ mod tests {
 
 		let mut options = RunOptions::new()?;
 		options.enable_profiling(dir.join("run"))?;
-		session.run_with_options(crate::inputs![&x], &options)?;
+		session.run_with(crate::inputs![&x], &options, &mut OutputSelector::default())?;
 		options.disable_profiling()?;
-		session.run_with_options(crate::inputs![&x], &options)?;
+		session.run_with(crate::inputs![&x], &options, &mut OutputSelector::default())?;
 
 		let profiles = fs::read_dir(&dir).expect("failed to read profiling dir").count();
 		let _ = fs::remove_dir_all(&dir);

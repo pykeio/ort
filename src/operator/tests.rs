@@ -445,8 +445,7 @@ fn test_preallocated_output() -> Result<()> {
 	let output_name = session.outputs()[0].name().to_string();
 	let preallocated = Tensor::<i32>::new(&Allocator::default(), [3_usize, 5])?;
 	let preallocated_ptr = preallocated.data_ptr();
-	let options = RunOptions::new()?.with_outputs(OutputSelector::default().preallocate(output_name, preallocated));
-	let outputs = session.run_with_options(crate::inputs![&x, &y], &options)?;
+	let outputs = session.run_with(crate::inputs![&x, &y], &RunOptions::new()?, &mut OutputSelector::default().preallocate(output_name, preallocated))?;
 	assert_eq!(outputs[0].try_extract_tensor::<i32>()?.1, expected);
 	assert_eq!(outputs[0].view().downcast::<crate::value::DynTensorValueType>()?.data_ptr(), preallocated_ptr);
 

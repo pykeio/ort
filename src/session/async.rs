@@ -2,6 +2,7 @@ use alloc::{ffi::CString, sync::Arc};
 use core::{
 	ffi::{c_char, c_void},
 	future::Future,
+	mem,
 	panic::AssertUnwindSafe,
 	pin::Pin,
 	ptr::NonNull,
@@ -16,7 +17,7 @@ use crate::{
 	AsPointer, Error, ErrorCode,
 	error::Result,
 	ortsys,
-	session::{SessionOutputs, SharedSessionInner, UntypedRunOptions, run::OutputAliasGuard, run_queue::DeferredStart},
+	session::{RunOptionsInner, SessionOutputs, SharedSessionInner, run::OutputAliasGuard, run_queue::DeferredStart},
 	util::{STACK_SESSION_INPUTS, STACK_SESSION_OUTPUTS, catch_unwind, run_on_drop},
 	value::{DynValue, ValueInner}
 };
@@ -52,7 +53,7 @@ impl AsyncRunTracker {
 	}
 }
 
-struct InferenceFutState {
+struct RunState {
 	value: Option<Result<SessionOutputs>>,
 	waker: Option<Waker>
 }
@@ -60,16 +61,16 @@ struct InferenceFutState {
 pub(crate) struct InferenceFutInner {
 	// The value and waker share one lock so the callback can't complete between `poll` checking the value and storing
 	// its waker.
-	state: Mutex<InferenceFutState>,
-	run_options: Arc<UntypedRunOptions>,
+	state: Mutex<RunState>,
+	options: Arc<RunOptionsInner>,
 	status: AtomicU8
 }
 
 impl InferenceFutInner {
-	pub(crate) fn new(run_options: Arc<UntypedRunOptions>) -> Self {
+	pub(crate) fn new(options: Arc<RunOptionsInner>) -> Self {
 		InferenceFutInner {
-			state: Mutex::new(InferenceFutState { value: None, waker: None }),
-			run_options,
+			state: Mutex::new(RunState { value: None, waker: None }),
+			options,
 			status: AtomicU8::new(RUN_QUEUED)
 		}
 	}
@@ -108,16 +109,22 @@ impl InferenceFutInner {
 unsafe impl Send for InferenceFutInner {}
 unsafe impl Sync for InferenceFutInner {}
 
-pub struct InferenceFut {
-	inner: Arc<InferenceFutInner>,
-	did_receive: bool
+#[must_use = "dropping the future cancels the run"]
+pub struct InferenceFut(InferenceFutState);
+
+enum InferenceFutState {
+	Started(Arc<InferenceFutInner>),
+	/// The run could not be started.
+	Failed(Error),
+	Finished
 }
 
-unsafe impl Send for InferenceFut {}
-
 impl InferenceFut {
-	pub(crate) fn new(inner: Arc<InferenceFutInner>) -> Self {
-		Self { inner, did_receive: false }
+	pub(crate) fn new(run: Result<Arc<InferenceFutInner>>) -> Self {
+		Self(match run {
+			Ok(inner) => InferenceFutState::Started(inner),
+			Err(e) => InferenceFutState::Failed(e)
+		})
 	}
 }
 
@@ -127,25 +134,32 @@ impl Future for InferenceFut {
 	fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
 		let this = Pin::into_inner(self);
 
-		let mut state = this.inner.state.lock().unwrap_or_else(|e| e.into_inner());
-		if let Some(v) = state.value.take() {
-			this.did_receive = true;
-			return Poll::Ready(v);
+		if let InferenceFutState::Started(inner) = &this.0 {
+			let mut state = inner.state.lock().unwrap_or_else(|e| e.into_inner());
+			let Some(value) = state.value.take() else {
+				state.waker = Some(cx.waker().clone());
+				return Poll::Pending;
+			};
+			drop(state);
+			this.0 = InferenceFutState::Finished;
+			return Poll::Ready(value);
 		}
 
-		state.waker = Some(cx.waker().clone());
-		Poll::Pending
+		match mem::replace(&mut this.0, InferenceFutState::Finished) {
+			InferenceFutState::Failed(e) => Poll::Ready(Err(e)),
+			_ => panic!("`InferenceFut` polled after completion")
+		}
 	}
 }
 
 impl Drop for InferenceFut {
 	fn drop(&mut self) {
-		if !self.did_receive {
-			if !self.inner.cancel_if_queued() {
-				let _ = self.inner.run_options.terminate();
+		if let InferenceFutState::Started(inner) = &self.0 {
+			if !inner.cancel_if_queued() {
+				let _ = inner.options.terminate();
 			}
 
-			self.inner.state.lock().unwrap_or_else(|e| e.into_inner()).waker = None;
+			inner.state.lock().unwrap_or_else(|e| e.into_inner()).waker = None;
 		}
 	}
 }
@@ -189,7 +203,7 @@ pub(crate) unsafe fn launch(ctx: NonNull<AsyncInferenceContext>) -> Result<()> {
 		ortsys![@ort:
 			unsafe RunAsync(
 				ctx.session_inner.ptr().cast_mut(),
-				ctx.inner.run_options.ptr.as_ptr(),
+				ctx.inner.options.ptr.as_ptr(),
 				ctx.input_name_ptrs.as_ptr(),
 				ctx.input_ort_values.as_ptr(),
 				ctx.input_ort_values.len(),
@@ -320,7 +334,7 @@ mod tests {
 		Error, Result,
 		memory::Allocator,
 		operator::{BoxedKernel, ComputeContext, KernelContext, Operator, OperatorDomain, OperatorInput, OperatorOutput},
-		session::{RunOptions, Session, WorkloadType},
+		session::{Session, WorkloadType},
 		value::{Tensor, TensorElementType}
 	};
 
@@ -405,8 +419,7 @@ mod tests {
 		let session = slow_session(&activity, true)?;
 
 		for forget in [false, true] {
-			let options = RunOptions::new()?;
-			let fut = session.run_async(crate::inputs![input()?, input()?], &options)?;
+			let fut = session.run_async(crate::inputs![input()?, input()?]);
 			thread::sleep(Duration::from_millis(20));
 			if forget {
 				mem::forget(fut);
@@ -427,13 +440,11 @@ mod tests {
 		let session = slow_session(&activity, true)?;
 		let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("");
 
-		let options = RunOptions::new()?;
-		forget(session.run_async(crate::inputs![input()?, input()?], &options)?);
+		forget(session.run_async(crate::inputs![input()?, input()?]));
 		thread::sleep(Duration::from_millis(20));
 
-		let options = RunOptions::new()?;
 		let start = Instant::now();
-		let fut = session.run_async(crate::inputs![input()?, input()?], &options)?;
+		let fut = session.run_async(crate::inputs![input()?, input()?]);
 		assert!(start.elapsed() < Duration::from_millis(100), "run_async blocked for {:?}", start.elapsed());
 
 		let outputs = rt.block_on(fut)?;
@@ -449,18 +460,16 @@ mod tests {
 		let activity = Arc::new(Activity::default());
 		let session = slow_session(&activity, true)?;
 
-		let options = RunOptions::new()?;
-		forget(session.run_async(crate::inputs![input()?, input()?], &options)?);
+		forget(session.run_async(crate::inputs![input()?, input()?]));
 		thread::sleep(Duration::from_millis(20));
 
-		let queued_options = RunOptions::new()?;
-		drop(session.run_async(crate::inputs![input()?, input()?], &queued_options)?);
+		drop(session.run_async(crate::inputs![input()?, input()?]));
 
 		session.run(crate::inputs![input()?, input()?])?;
 		assert_eq!(activity.calls.load(Ordering::SeqCst), 4, "run shouldnt have started");
 		assert_eq!(activity.max_active.load(Ordering::SeqCst), 1);
 
-		session.run_with_options(crate::inputs![input()?, input()?], &queued_options)?;
+		session.run(crate::inputs![input()?, input()?])?;
 		assert_eq!(activity.calls.load(Ordering::SeqCst), 6);
 
 		Ok(())
@@ -498,8 +507,7 @@ mod tests {
 	fn test_mut_methods_wait() -> Result<()> {
 		let activity = Arc::new(Activity::default());
 		let mut session = slow_session(&activity, false)?;
-		let options = RunOptions::new()?;
-		mem::forget(session.run_async(crate::inputs![input()?, input()?], &options)?);
+		mem::forget(session.run_async(crate::inputs![input()?, input()?]));
 		thread::sleep(Duration::from_millis(20));
 		session.set_workload_type(WorkloadType::Efficient)?;
 		assert_eq!(activity.calls.load(Ordering::SeqCst), 2);

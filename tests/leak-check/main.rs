@@ -3,7 +3,7 @@ use ort::{
 	ep,
 	memory::{AllocationDevice, Allocator, AllocatorType, MemoryInfo, MemoryType},
 	operator::{BoxedKernel, ComputeContext, KernelContext, Operator, OperatorDomain, OperatorInput, OperatorOutput},
-	session::{Adapter, RunOptions, Session},
+	session::{Adapter, OutputSelector, RunOptions, Session},
 	value::{Tensor, TensorElementType}
 };
 
@@ -130,11 +130,12 @@ fn main() -> ort::Result<()> {
 
 		drop(adapter);
 
-		let _ = session.run_with_options(
+		let _ = session.run_with(
 			ort::inputs![
 				"phony" => &value1
 			],
-			&options
+			&options,
+			&mut OutputSelector::default()
 		);
 	}
 

@@ -10,7 +10,7 @@ use core::ops::{Deref, DerefMut};
 use crate::{
 	Error, OnceLock, Result, ep,
 	memory::{AllocationDevice, AllocatorType, MemoryInfo, MemoryType},
-	session::{IoBinding, NoSelectedOutputs, RunOptions, Session, builder::GraphOptimizationLevel},
+	session::{IoBinding, RunOptions, Session, builder::GraphOptimizationLevel},
 	util::{MiniMap, Mutex, MutexGuard},
 	value::{AsValueMut, DefiniteTensorValueTypeMarker, DynTensorRef, TensorElementType, Value}
 };
@@ -33,7 +33,7 @@ struct IdentitySession {
 static IDENTITY_MODEL: &[u8] = include_bytes!("./identity.ort");
 static SESSIONS: OnceLock<Mutex<MiniMap<IdentitySessionKey, IdentitySession, 2>>> = OnceLock::new();
 /// `RunOptions` with [`RunOptions::disable_device_sync`], shared across `to_async()` calls to reduce allocations.
-static ASYNC_RUN_OPTIONS: OnceLock<RunOptions<NoSelectedOutputs>> = OnceLock::new();
+static ASYNC_RUN_OPTIONS: OnceLock<RunOptions> = OnceLock::new();
 
 fn ep_for_device(device: &AllocationDevice, device_id: i32) -> Result<ep::ExecutionProviderDispatch> {
 	if *device == AllocationDevice::CPU {

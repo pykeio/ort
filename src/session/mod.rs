@@ -52,16 +52,18 @@ mod run_queue;
 pub use self::r#async::InferenceFut;
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 pub use self::io_binding::{BindableInput, BindableOutput, IoBinding};
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use self::run::InferenceFut;
 #[cfg(all(feature = "unstable-training", not(all(target_family = "wasm", target_os = "unknown"))))]
 pub(crate) use self::run::OutputAliasGuard;
 pub use self::{
 	adapter::Adapter,
-	input::{InputName, SessionInputValue, SessionInputs},
+	input::{InputName, OwnedSessionInputs, SessionInputValue, SessionInputs},
 	metadata::ModelMetadata,
 	output::SessionOutputs,
-	run_options::{HasSelectedOutputs, NoSelectedOutputs, OutputSelector, RunOptions, SelectedOutputMarker}
+	run_options::{OutputSelector, RunOptions}
 };
-use self::{builder::SessionBuilder, run_options::UntypedRunOptions};
+use self::{builder::SessionBuilder, run_options::RunOptionsInner};
 
 /// Holds onto an [`ort_sys::OrtSession`] pointer and its associated allocator.
 ///

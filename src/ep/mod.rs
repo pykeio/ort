@@ -543,6 +543,8 @@ pub mod wasm;
 pub mod webnn;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use self::{wasm::WASM, webnn::WebNN};
+pub mod plugin;
+pub use self::plugin::Plugin;
 
 #[cfg(test)]
 mod tests {

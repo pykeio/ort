@@ -445,6 +445,7 @@ pub mod resource {
 				unsafe fn convert(v: *const c_void) -> Self::Type {
 					($conv)(v)
 				}
+				private_impl!();
 			}
 		};
 	}

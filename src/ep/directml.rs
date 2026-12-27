@@ -197,6 +197,8 @@ pub trait DMLSessionBuilderExt {
 	///
 	/// Returns `None` if DML is not supported by the backend; `Ok(Err)` if DML was not registered.
 	fn d3d_command_queue(&self) -> Option<Result<*mut ()>>;
+
+	private_trait!();
 }
 
 impl DMLSessionBuilderExt for SessionBuilder {
@@ -221,4 +223,6 @@ impl DMLSessionBuilderExt for SessionBuilder {
 
 		Some(Ok(ptr.cast()))
 	}
+
+	private_impl!();
 }

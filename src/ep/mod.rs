@@ -422,6 +422,8 @@ pub trait ExecutionProviderResource {
 
 	#[doc(hidden)]
 	unsafe fn convert(value: *const core::ffi::c_void) -> Self::Type;
+
+	private_trait!();
 }
 
 pub mod cpu;

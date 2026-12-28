@@ -66,9 +66,9 @@ fn add_search_dir<P: AsRef<Path>>(base: P) {
 		println!("cargo:rustc-link-search=native={}", base.join("Release").display());
 	} else if base.join("Debug").is_dir() {
 		println!("cargo:rustc-link-search=native={}", base.join("Debug").display());
-	} else {
-		println!("cargo:rustc-link-search=native={}", base.display());
 	}
+	// always search base too since v1.31+ creates an empty `Release` folder
+	println!("cargo:rustc-link-search=native={}", base.display());
 }
 
 pub fn static_link(base_lib_dir: &Path) -> bool {
@@ -316,12 +316,15 @@ pub fn static_link(base_lib_dir: &Path) -> bool {
 				if optional_link_lib(&telemetry_dir, "mat") {
 					optional_link_lib(&telemetry_dir, "sqlite3_bundled");
 					optional_link_lib(&telemetry_dir, "zlib_bundled");
-					optional_link_lib(&transform_dep(external_lib_dir.join("onnxruntime_curl-build").join("lib"), &profile), "curl");
-					let mbedtls_dir = transform_dep(external_lib_dir.join("onnxruntime_mbedtls-build").join("library"), &profile);
+					// v1.31+ uses the SDK's own curl & mbedtls builds
+					let dep_prefix = if external_lib_dir.join("matsdk_curl-build").exists() { "matsdk" } else { "onnxruntime" };
+					optional_link_lib(&transform_dep(external_lib_dir.join(format!("{dep_prefix}_curl-build")).join("lib"), &profile), "curl");
+					let mbedtls_build = external_lib_dir.join(format!("{dep_prefix}_mbedtls-build"));
+					let mbedtls_dir = transform_dep(mbedtls_build.join("library"), &profile);
 					optional_link_lib(&mbedtls_dir, "mbedtls");
 					optional_link_lib(&mbedtls_dir, "mbedx509");
 					optional_link_lib(&mbedtls_dir, "mbedcrypto");
-					let mbedtls_3rdparty = external_lib_dir.join("onnxruntime_mbedtls-build").join("3rdparty");
+					let mbedtls_3rdparty = mbedtls_build.join("3rdparty");
 					optional_link_lib(&transform_dep(mbedtls_3rdparty.join("everest"), &profile), "everest");
 					optional_link_lib(&transform_dep(mbedtls_3rdparty.join("p256-m"), &profile), "p256m");
 				}

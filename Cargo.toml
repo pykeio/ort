@@ -24,7 +24,7 @@ exclude = [
 
 [package]
 name = "ort"
-description = "A safe Rust wrapper for ONNX Runtime 1.31 - Optimize and accelerate machine learning inference & training"
+description = "A safe Rust wrapper for ONNX Runtime 1.32 - Optimize and accelerate machine learning inference & training"
 version = "2.0.0-rc.15"
 edition = "2024"
 rust-version = "1.92"
@@ -49,7 +49,7 @@ targets = ["x86_64-unknown-linux-gnu", "wasm32-unknown-unknown"]
 rustdoc-args = [ "--cfg", "docsrs" ]
 
 [features]
-default = [ "std", "ndarray", "tracing", "download-binaries", "tls-native", "copy-dylibs", "api-31" ]
+default = [ "std", "ndarray", "tracing", "download-binaries", "tls-native", "copy-dylibs", "api-32" ]
 
 std = [ "ort-sys/std", "ndarray?/std", "tracing?/std" ]
 unstable-training = [ "std", "ort-sys/training" ]
@@ -76,6 +76,7 @@ api-28 = [ "ort-sys/api-28", "api-27" ]
 api-29 = [ "ort-sys/api-29", "api-28" ]
 api-30 = [ "ort-sys/api-30", "api-29" ]
 api-31 = [ "ort-sys/api-31", "api-30" ]
+api-32 = [ "ort-sys/api-32", "api-31" ]
 
 tls-rustls = [ "ort-sys/tls-rustls", "tls-rustls-no-provider" ]
 tls-rustls-no-provider = [ "ort-sys/tls-rustls-no-provider" ]

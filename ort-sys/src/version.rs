@@ -6,7 +6,8 @@ const V28: u32 = cfg!(feature = "api-28") as u32;
 const V29: u32 = cfg!(feature = "api-29") as u32;
 const V30: u32 = cfg!(feature = "api-30") as u32;
 const V31: u32 = cfg!(feature = "api-31") as u32;
+const V32: u32 = cfg!(feature = "api-32") as u32;
 
 #[rustfmt::skip]
 pub const ORT_API_VERSION: u32 = 23 // minimum version
-	+ V24 + V25 + V26 + V27 + V28 + V29 + V30 + V31; // We can do this because each API also enables the one before it.
+	+ V24 + V25 + V26 + V27 + V28 + V29 + V30 + V31 + V32; // We can do this because each API also enables the one before it.

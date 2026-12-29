@@ -238,6 +238,112 @@ class Models:
 			producer_name='generate-models.py'
 		)
 
+	@model_factory
+	def image_classifier():
+		pixel_values = G.make_tensor_value_info('pixel_values', onnx.TensorProto.FLOAT, ['batch', 3, 32, 32])
+		logits = G.make_tensor_value_info('logits', onnx.TensorProto.FLOAT, ['batch', 3])
+
+		scale = make_tensor_from_np('scale', np.array([4], dtype=np.float32))
+
+		model = G.ModelProto(
+			ir_version=10,
+			graph=G.make_graph(
+				nodes=[
+					G.make_node('GlobalAveragePool', ['pixel_values'], ['pooled'], name='/pool/GlobalAveragePool'),
+					G.make_node('Flatten', ['pooled'], ['features'], name='/pool/Flatten', axis=1),
+					G.make_node('Mul', ['features', 'scale'], ['logits'], name='/head/Mul')
+				],
+				inputs=[pixel_values],
+				outputs=[logits],
+				initializer=[scale],
+				name='image_classifier'
+			),
+			opset_import=[onnx.OperatorSetIdProto(domain=None, version=17)],
+			producer_name='generate-models.py'
+		)
+		G.set_model_props(model, {'labels': 'red,green,blue'})
+		return model
+
+	@model_factory
+	def vit_all_axes_dynamic():
+		pixel_values = G.make_tensor_value_info('pixel_values', onnx.TensorProto.FLOAT, ['batch', 'channels', 'height', 'width'])
+		output = G.make_tensor_value_info('last_hidden_state', onnx.TensorProto.FLOAT, ['batch', 'sequence', 4])
+
+		patch_weight = make_tensor_from_np('patch_weight', np.full((4, 3, 8, 8), 1 / 192, dtype=np.float32))
+		patches_shape = G.make_tensor('patches_shape', onnx.TensorProto.INT64, [3], [0, 4, -1])
+		position_embeddings = make_tensor_from_np('position_embeddings', np.arange(64, dtype=np.float32).reshape(1, 16, 4) / 64)
+
+		return G.ModelProto(
+			ir_version=10,
+			graph=G.make_graph(
+				nodes=[
+					G.make_node('Conv', ['pixel_values', 'patch_weight'], ['patches'], name='/vit/embeddings/Conv', strides=[8, 8]),
+					G.make_node('Reshape', ['patches', 'patches_shape'], ['patches_flat'], name='/vit/embeddings/Reshape'),
+					G.make_node('Transpose', ['patches_flat'], ['patch_embeddings'], name='/vit/embeddings/Transpose', perm=[0, 2, 1]),
+					G.make_node('Add', ['patch_embeddings', 'position_embeddings'], ['last_hidden_state'], name='/vit/embeddings/Add')
+				],
+				inputs=[pixel_values],
+				outputs=[output],
+				initializer=[patch_weight, patches_shape, position_embeddings],
+				name='vit_all_axes_dynamic'
+			),
+			opset_import=[onnx.OperatorSetIdProto(domain=None, version=17)],
+			producer_name='generate-models.py'
+		)
+
+	@model_factory
+	def text_encoder():
+		input_ids = G.make_tensor_value_info('input_ids', onnx.TensorProto.INT64, ['batch', 'sequence'])
+		attention_mask = G.make_tensor_value_info('attention_mask', onnx.TensorProto.INT64, ['batch', 'sequence'])
+		output = G.make_tensor_value_info('last_hidden_state', onnx.TensorProto.FLOAT, ['batch', 'sequence', 2])
+
+		embeddings = make_tensor_from_np('embeddings', np.arange(32, dtype=np.float32).reshape(16, 2))
+		axes = G.make_tensor('axes', onnx.TensorProto.INT64, [1], [2])
+
+		return G.ModelProto(
+			ir_version=10,
+			graph=G.make_graph(
+				nodes=[
+					G.make_node('Gather', ['embeddings', 'input_ids'], ['embedded'], name='/embeddings/Gather'),
+					G.make_node('Cast', ['attention_mask'], ['mask'], name='/Cast', to=onnx.TensorProto.FLOAT),
+					G.make_node('Unsqueeze', ['mask', 'axes'], ['mask_expanded'], name='/Unsqueeze'),
+					G.make_node('Mul', ['embedded', 'mask_expanded'], ['last_hidden_state'], name='/Mul')
+				],
+				inputs=[input_ids, attention_mask],
+				outputs=[output],
+				initializer=[embeddings, axes],
+				name='text_encoder'
+			),
+			opset_import=[onnx.OperatorSetIdProto(domain=None, version=17)],
+			producer_name='generate-models.py'
+		)
+
+	# mimics an sklearn-onnx classifier
+	@model_factory
+	def zipmap_classifier():
+		features = G.make_tensor_value_info('features', onnx.TensorProto.FLOAT, ['batch', 3])
+		label = G.make_tensor_value_info('output_label', onnx.TensorProto.INT64, ['batch'])
+		probabilities = G.make_value_info(
+			'output_probability',
+			G.make_sequence_type_proto(G.make_map_type_proto(onnx.TensorProto.STRING, G.make_tensor_type_proto(onnx.TensorProto.FLOAT, [])))
+		)
+
+		return G.ModelProto(
+			ir_version=10,
+			graph=G.make_graph(
+				nodes=[
+					G.make_node('ArgMax', ['features'], ['output_label'], axis=1, keepdims=0),
+					G.make_node('Softmax', ['features'], ['probability_tensor'], axis=1),
+					G.make_node('ZipMap', ['probability_tensor'], ['output_probability'], domain='ai.onnx.ml', classlabels_strings=['cat', 'dog', 'bird'])
+				],
+				inputs=[features],
+				outputs=[label, probabilities],
+				name='zipmap_classifier'
+			),
+			opset_import=[onnx.OperatorSetIdProto(domain=None, version=17), onnx.OperatorSetIdProto(domain='ai.onnx.ml', version=1)],
+			producer_name='generate-models.py'
+		)
+
 if __name__ == '__main__':
 	for model_factory in factories:
 		model_factory()

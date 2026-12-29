@@ -80,8 +80,11 @@ fn test_output_selector() -> ort::Result<()> {
 
 	let session = Session::builder()?.commit_from_file(test_data("mul_add.onnx"))?;
 
-	let options = RunOptions::new()?.with_outputs(OutputSelector::no_default().with("z"));
-	let outputs = session.run_with_options(ort::inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &options)?;
+	let outputs = session.run_with(
+		ort::inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?],
+		&RunOptions::new()?,
+		&mut OutputSelector::no_default().with("z")
+	)?;
 	assert_eq!(outputs.len(), 1);
 	assert_eq!(outputs["z"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
 
@@ -93,21 +96,28 @@ fn test_preallocated_outputs() -> ort::Result<()> {
 	init_env();
 
 	let session = Session::builder()?.commit_from_file(test_data("mul_add.onnx"))?;
+	let options = RunOptions::new()?;
 
-	let options = RunOptions::new()?.with_outputs(OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [1_usize, 3])?));
-	let outputs = session.run_with_options(ort::inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &options)?;
+	let outputs = session.run_with(
+		ort::inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?],
+		&options,
+		&mut OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [1_usize, 3])?)
+	)?;
 	assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
 	assert_eq!(outputs["z"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
 	drop(outputs);
 
-	let options = RunOptions::new()?.with_outputs(OutputSelector::default().preallocate("y", Tensor::from_array(([1, 3], vec![0.0_f32; 3]))?));
+	let mut output_selector = OutputSelector::default().preallocate("y", Tensor::from_array(([1, 3], vec![0.0_f32; 3]))?);
 	for input in [[1.0_f32, 2.0, 3.0], [3.0, 2.0, 1.0]] {
-		let outputs = session.run_with_options(ort::inputs![TensorRef::from_array_view(([1, 3], input.as_slice()))?], &options)?;
+		let outputs = session.run_with(ort::inputs![TensorRef::from_array_view(([1, 3], input.as_slice()))?], &options, &mut output_selector)?;
 		assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, input.map(|x| x * 2.0));
 	}
 
-	let options = RunOptions::new()?.with_outputs(OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [2_usize, 3])?));
-	let result = session.run_with_options(ort::inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?], &options);
+	let result = session.run_with(
+		ort::inputs![Tensor::from_array(([1, 3], vec![1.0_f32, 2.0, 3.0]))?],
+		&options,
+		&mut OutputSelector::default().preallocate("y", Tensor::<f32>::new(&Allocator::default(), [2_usize, 3])?)
+	);
 	assert!(result.is_err());
 
 	Ok(())

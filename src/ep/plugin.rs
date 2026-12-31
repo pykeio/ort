@@ -149,7 +149,16 @@ impl DynExecutionProvider for Plugin {
 			.filter(|device| device.ep().is_ok_and(|ep| ep == self.name))
 			.peekable();
 		if ep_devices.peek().is_none() {
-			return Err(Error::new_with_code(ErrorCode::NotFound, format!("no devices found for execution provider `{}`", self.name)));
+			let mut available: Vec<&str> = environment.devices().filter_map(|device| device.ep().ok()).collect();
+			available.dedup();
+			return Err(Error::new_with_code(
+				ErrorCode::NotFound,
+				format!(
+					"no devices found for execution provider `{}`; make sure its library is registered with `Environment::register_ep_library`, the name is spelled correctly, and compatible hardware is present (EPs with devices: {})",
+					self.name,
+					if available.is_empty() { "none".to_string() } else { available.join(", ") }
+				)
+			));
 		}
 
 		let devices: Vec<_> = match &self.devices {
@@ -158,7 +167,10 @@ impl DynExecutionProvider for Plugin {
 			DeviceSelection::All(predicate) => ep_devices.filter(|device| predicate(device)).collect()
 		};
 		if devices.is_empty() {
-			return Err(Error::new_with_code(ErrorCode::NotFound, format!("none of execution provider `{}`'s devices were selected", self.name)));
+			return Err(Error::new_with_code(
+				ErrorCode::NotFound,
+				format!("execution provider `{}` has devices, but none were accepted by the predicate given to `Plugin::with_device(s)`", self.name)
+			));
 		}
 
 		session_builder.with_devices(devices, self.options.iter().map(|(key, value)| (key.as_str(), value.as_str())))?;

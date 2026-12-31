@@ -11,6 +11,7 @@
 //! ```
 
 use alloc::{
+	format,
 	string::{String, ToString},
 	sync::Arc,
 	vec::Vec

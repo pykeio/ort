@@ -94,7 +94,7 @@ impl ExecutionProvider for DirectML {
 	const NAME: &'static str = "DmlExecutionProvider";
 
 	fn register(&self, session_builder: &mut SessionBuilder) -> Result<()> {
-		let api = api().ok_or_else(|| Error::new("DirectML is not supported in this build of ONNX Runtime"))?;
+		let api = api().ok_or_else(unsupported)?;
 		if let Some(device_id) = self.device_id {
 			unsafe { Error::result_from_status((api.SessionOptionsAppendExecutionProvider_DML)(session_builder.ptr_mut(), device_id as _)) }?;
 		} else {
@@ -121,6 +121,11 @@ impl ExecutionProvider for DirectML {
 	private_impl!();
 }
 
+#[cold]
+fn unsupported() -> Error {
+	Error::new("the ONNX Runtime library being used was not compiled with DirectML, which is only available on Windows")
+}
+
 /// Returns the [`OrtDmlApi`](ort_sys::OrtDmlApi) if this build of ONNX Runtime supports DirectML.
 pub fn api() -> Option<&'static ort_sys::OrtDmlApi> {
 	static DML_API: OnceLock<&'static ort_sys::OrtDmlApi> = OnceLock::new();
@@ -141,7 +146,7 @@ pub fn api() -> Option<&'static ort_sys::OrtDmlApi> {
 /// `resource` must be a valid, non-null `ID3D12Resource`.
 pub unsafe fn resource_from_d3d(resource: *mut ()) -> Result<DMLResource> {
 	let mut ptr: *mut ort_sys::c_void = ptr::null_mut();
-	let dml_api = api().ok_or_else(|| Error::new("DirectML is not supported in this build of ONNX Runtime"))?;
+	let dml_api = api().ok_or_else(unsupported)?;
 	unsafe { Error::result_from_status((dml_api.CreateGPUAllocationFromD3DResource)(resource.cast(), &mut ptr)) }?;
 	Ok(DMLResource(ptr))
 }
@@ -153,11 +158,14 @@ pub struct DMLResource(*mut ort_sys::c_void);
 impl DMLResource {
 	pub fn d3d_resource(&self, allocator: &Allocator) -> Result<*mut ()> {
 		if allocator.memory_info().allocation_device() != AllocationDevice::DIRECTML {
-			return Err(Error::new("allocator must be a DirectML allocator"));
+			return Err(Error::new(format!(
+				"expected an allocator for DirectML memory, but this one is for `{}` memory",
+				allocator.memory_info().allocation_device().as_str()
+			)));
 		}
 
 		let mut ptr: *mut ort_sys::c_void = ptr::null_mut();
-		let dml_api = api().ok_or_else(|| Error::new("DirectML is not supported in this build of ONNX Runtime"))?;
+		let dml_api = api().ok_or_else(unsupported)?;
 		unsafe { Error::result_from_status((dml_api.GetD3D12ResourceFromAllocation)(allocator.ptr().cast_mut(), self.0.cast(), &mut ptr)) }?;
 		Ok(ptr.cast())
 	}

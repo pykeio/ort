@@ -17,7 +17,7 @@
 //! }
 //! ```
 
-use alloc::{ffi::CString, string::ToString, sync::Arc, vec::Vec};
+use alloc::{ffi::CString, format, string::ToString, sync::Arc, vec::Vec};
 use core::{
 	ffi::c_char,
 	fmt::{self, Debug},
@@ -26,7 +26,7 @@ use core::{
 
 use crate::{
 	AsPointer,
-	error::Result,
+	error::{Error, ErrorCode, Result},
 	ortsys,
 	session::builder::SessionBuilder,
 	util::{MiniMap, char_p_to_string, run_on_drop}
@@ -119,7 +119,30 @@ impl<E: ExecutionProvider> DynExecutionProvider for E {
 		E::NAME
 	}
 	fn register(&self, session_builder: &mut SessionBuilder) -> Result<()> {
-		ExecutionProvider::register(self, session_builder)
+		ExecutionProvider::register(self, session_builder).map_err(|e| explain_registration_error(E::NAME, e))
+	}
+}
+
+#[cold]
+fn explain_registration_error(name: &str, err: Error) -> Error {
+	let message = err.message().trim();
+	match is_ep_available(name) {
+		Ok(true) => err,
+		Ok(false) => {
+			let help = if cfg!(feature = "load-dynamic") {
+				"set the `ORT_DYLIB_PATH` environment variable to a build which includes it"
+			} else if cfg!(feature = "lax-feature-matching") {
+				"the `lax-feature-matching` feature of `ort` may have selected binaries without it; disable it to see which combinations of EPs are available"
+			} else {
+				"the Cargo feature only enables the API in `ort`; you also need to link to a build which includes the EP (see https://ort.pyke.io/setup/linking)"
+			};
+			Error::new_with_code(err.code(), format!("`{name}` is not included in the ONNX Runtime library being used: {message}\nhelp: {help}"))
+		}
+		// alternative backends dont implement `GetAvailableProviders`
+		Err(e) if e.code() == ErrorCode::NotImplemented => {
+			Error::new_with_code(err.code(), format!("`{name}` could not be registered with the current backend of `ort`, which may not support it: {message}"))
+		}
+		Err(_) => err
 	}
 }
 
@@ -391,6 +414,11 @@ fn is_ep_available(name: &str) -> Result<bool> {
 	Ok(false)
 }
 
+#[diagnostic::on_unimplemented(
+	message = "`{Self}` is not an execution provider resource",
+	label = "not an execution provider resource",
+	note = "resources are unit structs defined by each execution provider, like those in `ort::ep::cuda::resource`"
+)]
 pub trait ExecutionProviderResource {
 	type Type;
 
@@ -592,6 +620,18 @@ mod tests {
 		apply_environment_execution_providers(&mut builder, &env_eps)?;
 		assert_eq!(session_count.load(Ordering::Relaxed), 1);
 		assert_eq!(env_count.load(Ordering::Relaxed), 1);
+		Ok(())
+	}
+
+	#[test]
+	fn test_unavailable_ep_message() -> Result<()> {
+		let ep = ExecutionProviderDispatch::new(TestEp::<true>(Arc::default()));
+		let err = SessionBuilder::new()?
+			.with_execution_providers([ep])
+			.map(|_| ())
+			.expect_err("registration should fail");
+		assert!(err.message().contains("`FailingExecutionProvider` is not included"), "{err}");
+		assert!(err.message().contains("nuh uh"), "{err}");
 		Ok(())
 	}
 

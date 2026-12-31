@@ -80,23 +80,15 @@ fn main() -> ort::Result<()> {
 		.with_operators(OperatorDomain::new("test.customop")?.add(CustomOpOne)?.add(CustomOpTwo)?)?
 		.commit_from_file("tests/data/custom_op_test.onnx")?;
 
-	let allocator = session.allocator();
-	let mut value1 = Tensor::<f32>::new(allocator, [3_usize, 5])?;
-	{
-		let (_, data) = value1.extract_tensor_mut();
-		for datum in data {
-			*datum = 0.;
-		}
+	let zeros = Tensor::from_array(([3_usize, 5], vec![0.0_f32; 15]))?;
+	let ones = Tensor::from_array(([3_usize, 5], vec![1.0_f32; 15]))?;
+
+	let outputs = session.run(ort::inputs![zeros, ones])?;
+	let (shape, values) = outputs["output"].try_extract_tensor::<i32>()?;
+	println!("shape: {shape:?}");
+	for row in values.chunks(5) {
+		println!("{row:?}");
 	}
-	let mut value2 = Tensor::<f32>::new(allocator, [3_usize, 5])?;
-	{
-		let (_, data) = value2.extract_tensor_mut();
-		for datum in data {
-			*datum = 1.;
-		}
-	}
-	let values = session.run(ort::inputs![&value1, &value2])?;
-	println!("{:?}", values[0].try_extract_array::<i32>()?);
 
 	Ok(())
 }

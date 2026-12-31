@@ -45,7 +45,7 @@ pub fn init() -> ort::Result<()> {
 			#[cfg(feature = "migraphx")]
 			MIGraphX::default().build(),
 			#[cfg(feature = "vitis")]
-			VitisAI::default().build(),
+			Vitis::default().build(),
 			#[cfg(feature = "rknpu")]
 			RKNPU::default().build(),
 			#[cfg(feature = "webgpu")]

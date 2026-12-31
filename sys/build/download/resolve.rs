@@ -1,6 +1,9 @@
 use std::{cmp::Reverse, collections::HashSet, env, process::Command};
 
-use crate::{log, vars};
+use crate::{
+	hints::{COMPILING_URL, LINKING_URL},
+	log, vars
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Distribution {
@@ -35,6 +38,52 @@ fn dists_for_target(target: &str) -> impl Iterator<Item = Distribution> {
 	})
 }
 
+fn describe_unsupported_target(target: &str) -> String {
+	let mut available = dist_table().map(|c| c[0]).collect::<Vec<_>>();
+	available.dedup();
+
+	let fix = if target.starts_with("wasm32") && target.ends_with("unknown-unknown") {
+		"Normal ONNX Runtime can't be linked on this target. Use the `ort-web` crate and the `alternative-backend` feature of `ort`; see https://ort.pyke.io/backends/web"
+	} else {
+		"Do one of the following:\n\
+		- compile ONNX Runtime from source, and set ORT_LIB_PATH to its build folder\n\
+		- load a shared library when your program starts: enable the `load-dynamic` feature of `ort`\n\
+		- use a backend written in Rust, like `ort-tract`: see https://ort.pyke.io/backends"
+	};
+	format!("there are no prebuilt ONNX Runtime binaries for `{target}`, only for:\n{}\n{fix}\nSee {LINKING_URL}", available.join(", "))
+}
+
+pub fn describe_bad_features(target: &str, requested: &HashSet<&'static str>, best_dists: &[Distribution]) -> String {
+	let mut text =
+		format!("There is no prebuilt ONNX Runtime with all requested features.\n\nTarget: {target}\nRequested: {}\nAvailable:\n", features_str(requested));
+	for dist in best_dists {
+		text.push_str(&format!("- {}\n", dist.features_str()));
+	}
+
+	let mut never_available = requested
+		.iter()
+		.copied()
+		.filter(|f| !best_dists.iter().any(|d| d.features.contains(f)))
+		.collect::<Vec<_>>();
+	never_available.sort();
+	if !never_available.is_empty() {
+		text.push_str(&format!("Not in any build for this target: {}\n", never_available.join(", ")));
+	}
+	if never_available.contains(&"cuda12") {
+		text.push_str("(cuda12 was chosen by ORT_CUDA_VERSION=12)\n");
+	}
+
+	text.push_str(&format!(
+		"\nTo fix this, do one of the following:\n\
+		1. Remove features of `ort` that you don't need on this target. If you\n   need them on another platform, enable them only there:\n     \
+		[target.'cfg(windows)'.dependencies]\n     ort = {{ version = \"...\", features = [ \"directml\" ] }}\n\
+		2. Enable the `lax-feature-matching` feature of `ort` to use the closest\n   build ({}).\n   Missing execution providers won't be usable.\n\
+		3. Compile ONNX Runtime with these features, and set ORT_LIB_PATH.\n\nGuide: {LINKING_URL}\nMore help: {COMPILING_URL}\n",
+		best_dists[0].features_str()
+	));
+	text
+}
+
 fn features_str(set: &HashSet<&'static str>) -> String {
 	if !set.is_empty() {
 		let mut set = set.iter().copied().collect::<Vec<_>>();
@@ -54,7 +103,7 @@ macro_rules! add_features {
 	};
 }
 
-pub fn resolve_dist() -> Result<Distribution, (String, Vec<Distribution>)> {
+pub fn resolve_dist() -> Result<Distribution, (HashSet<&'static str>, Vec<Distribution>)> {
 	let target = env::var("TARGET").unwrap().to_string();
 
 	let mut feature_set = HashSet::new();
@@ -100,8 +149,7 @@ pub fn resolve_dist() -> Result<Distribution, (String, Vec<Distribution>)> {
 		feature_set.insert(cuda_feature);
 	}
 
-	let features_str = features_str(&feature_set);
-	log::debug!("looking for prebuilt binaries matching feature set: {}", features_str);
+	log::debug!("looking for prebuilt binaries matching feature set: {}", features_str(&feature_set));
 
 	let mut candidates: Vec<_> = dists_for_target(&target)
 		.map(|c| {
@@ -110,12 +158,8 @@ pub fn resolve_dist() -> Result<Distribution, (String, Vec<Distribution>)> {
 		})
 		.collect();
 	if candidates.is_empty() {
-		log::error!(
-			"no prebuilt binaries available for target {target}
-note: you may have to compile ONNX Runtime from source and link `ort` to your custom build; see https://ort.pyke.io/setup/linking
-note: alternatively, try a different backend like `ort-tract`; see https://ort.pyke.io/backends"
-		);
-		return Err((features_str, Vec::new()));
+		log::error!("{}", describe_unsupported_target(&target));
+		return Err((feature_set, Vec::new()));
 	}
 	// sort by best matches in descending order
 	candidates.sort_by_key(|c| Reverse(c.1));
@@ -133,6 +177,6 @@ note: alternatively, try a different backend like `ort-tract`; see https://ort.p
 		// perfect, we have all the features we need
 		Ok(best_dist.clone())
 	} else {
-		Err((features_str, candidates.into_iter().map(|(d, _)| d).collect()))
+		Err((feature_set, candidates.into_iter().map(|(d, _)| d).collect()))
 	}
 }

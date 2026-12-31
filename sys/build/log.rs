@@ -1,29 +1,24 @@
 macro_rules! debug {
-	($fmt:expr) => {
-		println!("[ort-sys] [DEBUG] {}", format!($fmt))
-	};
-	($fmt:expr, $($args:tt)*) => {
-		println!("[ort-sys] [DEBUG] {}", format!($fmt, $($args)*))
+	($($args:tt)*) => {
+		println!("[ort-sys] [DEBUG] {}", format!($($args)*))
 	};
 }
 pub(crate) use debug;
 
 macro_rules! warning {
-	($fmt:expr) => {
-		println!("cargo:warning=[ort-sys] [WARN] {}", format!($fmt))
-	};
-	($fmt:expr, $($args:tt)*) => {
-		println!("cargo:warning=[ort-sys] [WARN] {}", format!($fmt, $($args)*))
+	($($args:tt)*) => {
+		for line in format!($($args)*).lines() {
+			println!("cargo:warning=[ort-sys] [WARN] {line}");
+		}
 	};
 }
 pub(crate) use warning;
 
 macro_rules! error {
-	($fmt:expr) => {
-		println!("cargo::error={}", format!($fmt))
-	};
-	($fmt:expr, $($args:tt)*) => {
-		println!("cargo::error={}", format!($fmt, $($args)*))
+	($($args:tt)*) => {
+		for line in format!($($args)*).lines() {
+			println!("cargo::error={line}");
+		}
 	};
 }
 pub(crate) use error;

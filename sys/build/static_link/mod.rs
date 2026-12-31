@@ -11,7 +11,10 @@ pub use self::apple::link_ios_frameworks;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum BinariesSource {
-	Pyke { feature_set: HashSet<&'static str> },
+	#[cfg_attr(not(feature = "download-binaries"), allow(dead_code))]
+	Pyke {
+		feature_set: HashSet<&'static str>
+	},
 	UserProvided
 }
 
@@ -140,7 +143,7 @@ pub fn static_link(base_lib_dir: &Path) -> bool {
 				if lib_path.exists() {
 					println!("cargo:rustc-link-lib=static=onnxruntime_{lib}");
 				} else {
-					log::warning!("directory is missing {lib_name}!");
+					log::warning!("`{}` looks like an ONNX Runtime build, but it's missing `{lib_name}`", lib_dir.display());
 					continue 'main;
 				}
 			}

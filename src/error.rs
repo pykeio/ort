@@ -196,8 +196,15 @@ impl From<crate::LoadDynamicError> for Error {
 
 #[cfg(feature = "ndarray")]
 impl From<ndarray::ShapeError> for Error {
+	#[cfg(feature = "std")]
 	fn from(value: ndarray::ShapeError) -> Self {
 		Error::wrap(value)
+	}
+
+	// `ShapeError` only implements `core::error::Error` with ndarray's `std` feature
+	#[cfg(not(feature = "std"))]
+	fn from(value: ndarray::ShapeError) -> Self {
+		Error::new(format!("{value}"))
 	}
 }
 

@@ -1,4 +1,4 @@
-use alloc::{ffi::CString, sync::Arc, vec::Vec};
+use alloc::{ffi::CString, format, sync::Arc, vec::Vec};
 use core::{
 	any::Any,
 	ffi::c_char,
@@ -47,7 +47,7 @@ pub fn editor_api() -> Result<&'static ort_sys::OrtModelEditorApi> {
 			.0
 			.cast_mut()
 	)
-	.ok_or_else(|| Error::new("The Model Editor API is not supported with this backend."))?;
+	.ok_or_else(|| Error::new("The Model Editor API is not available, because the backend doesn't support it or this is a minimal build of ONNX Runtime"))?;
 	Ok(unsafe { ptr.as_ref() })
 }
 
@@ -173,7 +173,7 @@ impl Graph {
 		// similar to CreateNode, these get set to null after SetGraphInputs since it takes ownership
 		let mut inputs: SmallVec<[*mut ort_sys::OrtValueInfo; 4]> = inputs
 			.into_iter()
-			.map(|input| input.into_value_info_ptr().map(|p| p.as_ptr()))
+			.map(|input| outlet_to_value_info(input, "input"))
 			.collect::<Result<_>>()?;
 		let (inputs_ptr, inputs_len) = (inputs.as_mut_ptr(), inputs.len());
 		let _guard = run_on_drop(|| {
@@ -191,7 +191,7 @@ impl Graph {
 	pub fn set_outputs(&mut self, outputs: impl IntoIterator<Item = Outlet>) -> Result<()> {
 		let mut outputs: SmallVec<[*mut ort_sys::OrtValueInfo; 4]> = outputs
 			.into_iter()
-			.map(|input| input.into_value_info_ptr().map(|p| p.as_ptr()))
+			.map(|output| outlet_to_value_info(output, "output"))
 			.collect::<Result<_>>()?;
 		let (outputs_ptr, outputs_len) = (outputs.as_mut_ptr(), outputs.len());
 		let _guard = run_on_drop(|| {
@@ -220,12 +220,27 @@ impl Graph {
 
 	fn add_initializer_inner(&mut self, name: &str, mut initializer: Value, as_external: bool) -> Result<()> {
 		let Some(value_inner) = Arc::get_mut(&mut initializer.inner) else {
-			return Err(Error::new("Initializers must be unique"))?;
+			return Err(Error::new(format!("The value of initializer `{name}` is still in use elsewhere; drop all other references to it first")));
 		};
 
 		with_cstr(name.as_bytes(), &|name| {
 			ortsys![@editor: unsafe AddInitializerToGraph(self.ptr.as_ptr(), name.as_ptr(), value_inner.ptr.as_ptr(), as_external)?];
 			Ok(())
+		})
+		.map_err(|e| {
+			Error::new_with_code(
+				e.code(),
+				format!(
+					"Failed to add initializer `{}`: {}{}",
+					name.escape_debug(),
+					e.message().trim_end_matches('.'),
+					if e.message().contains("data_is_external") {
+						". Use `Graph::add_initializer` for tensors smaller than 128 bytes"
+					} else {
+						""
+					}
+				)
+			)
 		})?;
 
 		if let Some(allocator) = value_inner._allocator_handle.clone()
@@ -341,4 +356,12 @@ impl Drop for Model {
 		ortsys![unsafe ReleaseModel(self.ptr.as_ptr())];
 		crate::logging::drop!(Model, self.ptr);
 	}
+}
+
+fn outlet_to_value_info(outlet: Outlet, kind: &str) -> Result<*mut ort_sys::OrtValueInfo> {
+	let name = Arc::clone(outlet.name());
+	outlet
+		.into_value_info_ptr()
+		.map(|p| p.as_ptr())
+		.map_err(|e| Error::new_with_code(e.code(), format!("Invalid graph {kind} `{}`: {e}", name.escape_debug())))
 }

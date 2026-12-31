@@ -5,7 +5,7 @@ on:
       - '.github/workflows/backends.yml'
       - 'src/**/*.rs'
       - 'backends/**/*.rs'
-      - 'ort-sys/src/lib.rs'
+      - 'sys/src/lib.rs'
       - 'Cargo.toml'
   pull_request:
     types: [ opened, synchronize, reopened ]
@@ -13,7 +13,7 @@ on:
       - '.github/workflows/backends.yml'
       - 'src/**/*.rs'
       - 'backends/**/*.rs'
-      - 'ort-sys/src/lib.rs'
+      - 'sys/src/lib.rs'
       - 'Cargo.toml'
 permissions:
   contents: read

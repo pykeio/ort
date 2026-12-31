@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = [ 'ort-sys', 'tests/util' ]
+members = [ 'sys', 'tests/util' ]
 default-members = [ '.' ]
 exclude = [
 	'backends/candle',
@@ -108,7 +108,7 @@ nvrtx = [ "ort-sys/nvrtx" ]
 vsinpu = [ "ort-sys/vsinpu" ]
 
 [dependencies]
-ort-sys = { version = "=2.0.0-rc.15", path = "ort-sys", default-features = false }
+ort-sys = { version = "=2.0.0-rc.15", path = "sys", default-features = false }
 smallvec = { version = "1.15", default-features = false, features = [ "const_generics" ] }
 
 ndarray = { version = "0.17", default-features = false, optional = true }

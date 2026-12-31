@@ -8,11 +8,11 @@ on:
         default: "v1.32.0"
   push:
     paths:
-      - 'ort-sys/build/**/*.rs'
+      - 'sys/build/**/*.rs'
   pull_request:
     types: [ opened, synchronize, reopened ]
     paths:
-      - 'ort-sys/build/**/*.rs'
+      - 'sys/build/**/*.rs'
 permissions:
   contents: read
 concurrency:

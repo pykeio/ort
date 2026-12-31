@@ -3,7 +3,7 @@ use core::{
 	any::Any,
 	ffi::c_void,
 	marker::PhantomData,
-	mem::{self, size_of},
+	mem,
 	ptr::{self, NonNull}
 };
 
@@ -17,7 +17,7 @@ use crate::{
 	memory::{Allocator, MemoryInfo},
 	ortsys,
 	util::run_on_drop,
-	value::{DynTensorRef, DynTensorRefMut, ToShape, Value, ValueFlags, ValueInner, ValueType}
+	value::{DynTensorRef, DynTensorRefMut, ToShape, Value, ValueFlags, ValueInner, ValueType, impl_tensor::extract::num_elements}
 };
 
 impl Tensor<String> {
@@ -55,12 +55,16 @@ impl Tensor<String> {
 		// create null-terminated copies of each string, as per `FillStringTensor` docs
 		let null_terminated_copies: Vec<CString> = data
 			.iter()
-			.map(|elt| {
-				let slice = elt.as_utf8_bytes();
-				CString::new(slice)
+			.enumerate()
+			.map(|(i, elt)| {
+				CString::new(elt.as_utf8_bytes()).map_err(|e| {
+					Error::new(format!(
+						"Cannot create a string tensor; the string at index {i} contains a NUL byte at position {}, which ONNX Runtime would treat as the end of the string",
+						e.nul_position()
+					))
+				})
 			})
-			.collect::<Result<Vec<_>, _>>()?;
-
+			.collect::<Result<Vec<_>>>()?;
 		let string_pointers = null_terminated_copies.iter().map(|cstring| cstring.as_ptr()).collect::<Vec<_>>();
 
 		// create tensor without data -- data is filled in later
@@ -161,7 +165,11 @@ fn tensor_from_array(
 	let Some(byte_len) = shape.num_elements().and_then(|numel| element_type.byte_size(numel)) else {
 		return Err(Error::new_with_code(
 			ErrorCode::InvalidArgument,
-			format!("Cannot create a tensor of type {element_type} with shape {shape:?} from existing data")
+			match element_type {
+				TensorElementType::String => String::from("Cannot create a string tensor from raw data; use `Tensor::from_string_array` instead"),
+				TensorElementType::Undefined => String::from("Cannot create a tensor with an undefined element type"),
+				_ => format!("Cannot create a Tensor<{element_type}> with shape {shape:?}, because its size in bytes would overflow `usize`")
+			}
 		));
 	};
 
@@ -359,6 +367,13 @@ impl<'a> DynTensorRefMut<'a> {
 	}
 }
 
+#[diagnostic::on_unimplemented(
+	message = "`{Self}` can't be borrowed as tensor data",
+	label = "expected a reference to or view of an `ndarray` array, or a tuple of `(shape, &[T])`",
+	note = "accepted types are `&Array`, `ArrayView`, `ArcArray`, `&CowArray`, and `(shape, data)` where `data` is `&[T]`, `&Vec<T>`, `&[T; N]`, or `Arc<[T]>`",
+	note = "to give the tensor ownership of an `Array` or `Vec`, use `Tensor::from_array` instead",
+	note = "if this is an `ndarray` type, make sure your crate depends on the same version of `ndarray` as `ort` (0.17), and that `ort`'s `ndarray` feature is enabled"
+)]
 pub trait TensorArrayData<I> {
 	#[allow(clippy::type_complexity)]
 	#[doc(hidden)]
@@ -367,6 +382,12 @@ pub trait TensorArrayData<I> {
 	private_trait!();
 }
 
+#[diagnostic::on_unimplemented(
+	message = "`{Self}` can't be mutably borrowed as tensor data",
+	label = "expected `&mut Array`, `ArrayViewMut`, or a tuple of `(shape, &mut [T])`",
+	note = "to use a `Vec` or array, convert it to a slice first: `(shape, vec.as_mut_slice())`",
+	note = "if this is an `ndarray` type, make sure your crate depends on the same version of `ndarray` as `ort` (0.17), and that `ort`'s `ndarray` feature is enabled"
+)]
 pub trait TensorArrayDataMut<I>: TensorArrayData<I> {
 	#[allow(clippy::type_complexity)]
 	#[doc(hidden)]
@@ -375,6 +396,13 @@ pub trait TensorArrayDataMut<I>: TensorArrayData<I> {
 	private_trait!();
 }
 
+#[diagnostic::on_unimplemented(
+	message = "an owned tensor can't be created from `{Self}`",
+	label = "expected an owned `ndarray::Array`, or a tuple of `(shape, Vec<T>)` or `(shape, Box<[T]>)`",
+	note = "the shape comes first, and all elements go in one flat `Vec`: `([2, 3], vec![1.0_f32, 2.0, 3.0, 4.0, 5.0, 6.0])`",
+	note = "to borrow data instead of taking ownership of it, use `TensorRef::from_array_view`",
+	note = "if this is an `ndarray` type, make sure your crate depends on the same version of `ndarray` as `ort` (0.17), and that `ort`'s `ndarray` feature is enabled"
+)]
 pub trait OwnedTensorArrayData<I> {
 	#[doc(hidden)]
 	fn into_parts(self) -> Result<TensorArrayDataParts<I>>;
@@ -391,18 +419,22 @@ pub struct TensorArrayDataParts<I> {
 
 fn shape_for_data(shape: &impl ToShape, len: usize) -> Result<Shape> {
 	let shape = shape.to_shape()?;
-	let numel = shape
-		.num_elements()
-		.ok_or_else(|| Error::new_with_code(ErrorCode::InvalidArgument, format!("Shape {shape:?} is too large")))?;
+	let numel = num_elements(&shape)?;
 	if numel != len {
 		return Err(Error::new_with_code(
 			ErrorCode::InvalidArgument,
-			format!(
-				"Cannot create a tensor from raw data; shape {shape:?} ({numel} elements) is different from the length of the data provided ({len} elements)"
-			)
+			format!("Cannot create a tensor from raw data; a tensor with shape {shape:?} has {numel} element(s), but the data provided has {len} element(s)")
 		));
 	}
 	Ok(shape)
+}
+
+#[cfg(feature = "ndarray")]
+#[cold]
+fn non_contiguous_error(shape: &[usize], strides: &[isize]) -> Error {
+	Error::new(format!(
+		"Cannot borrow an array with shape {shape:?} and strides {strides:?} as a tensor, because its elements are not contiguous in row-major order (the array may have been transposed, sliced, reversed, or broadcast); copy it to a contiguous array with `array.as_standard_layout().into_owned()` first, or pass an owned array to `Tensor::from_array`"
+	))
 }
 
 #[cfg(feature = "ndarray")]
@@ -410,9 +442,7 @@ fn shape_for_data(shape: &impl ToShape, len: usize) -> Result<Shape> {
 impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T> for &CowArray<'_, T, D> {
 	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
-		let data = self
-			.as_slice()
-			.ok_or_else(|| Error::new("Array has a non-contiguous layout and cannot be used to construct a Tensor"))?;
+		let data = self.as_slice().ok_or_else(|| non_contiguous_error(self.shape(), self.strides()))?;
 		Ok((shape, data, None))
 	}
 
@@ -424,9 +454,7 @@ impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T
 impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T> for ArcArray<T, D> {
 	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
-		let data = self
-			.as_slice()
-			.ok_or_else(|| Error::new("Array has a non-contiguous layout and cannot be used to construct a Tensor"))?;
+		let data = self.as_slice().ok_or_else(|| non_contiguous_error(self.shape(), self.strides()))?;
 		Ok((shape, data, Some(Box::new(self.clone()))))
 	}
 
@@ -438,9 +466,7 @@ impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T
 impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T> for &Array<T, D> {
 	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
-		let data = self
-			.as_slice()
-			.ok_or_else(|| Error::new("Array has a non-contiguous layout and cannot be used to construct a Tensor"))?;
+		let data = self.as_slice().ok_or_else(|| non_contiguous_error(self.shape(), self.strides()))?;
 		Ok((shape, data, None))
 	}
 
@@ -452,9 +478,7 @@ impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T
 impl<T: Clone + 'static, D: Dimension + 'static> TensorArrayData<T> for &mut Array<T, D> {
 	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
-		let data = self
-			.as_slice()
-			.ok_or_else(|| Error::new("Array has a non-contiguous layout and cannot be used to construct a Tensor"))?;
+		let data = self.as_slice().ok_or_else(|| non_contiguous_error(self.shape(), self.strides()))?;
 		Ok((shape, data, None))
 	}
 
@@ -496,9 +520,7 @@ impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> OwnedTensorArrayD
 impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T> for ArrayView<'_, T, D> {
 	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
-		let data = self
-			.as_slice()
-			.ok_or_else(|| Error::new("Array has a non-contiguous layout and cannot be used to construct a Tensor"))?;
+		let data = self.as_slice().ok_or_else(|| non_contiguous_error(self.shape(), self.strides()))?;
 		Ok((shape, data, None))
 	}
 
@@ -510,9 +532,7 @@ impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T
 impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T> for ArrayViewMut<'_, T, D> {
 	fn ref_parts(&self) -> Result<(Shape, &[T], Option<Box<dyn Any + Send + Sync>>)> {
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
-		let data = self
-			.as_slice()
-			.ok_or_else(|| Error::new("Array has a non-contiguous layout and cannot be used to construct a Tensor"))?;
+		let data = self.as_slice().ok_or_else(|| non_contiguous_error(self.shape(), self.strides()))?;
 		Ok((shape, data, None))
 	}
 
@@ -523,10 +543,11 @@ impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayData<T
 #[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
 impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayDataMut<T> for ArrayViewMut<'_, T, D> {
 	fn ref_parts_mut(&mut self) -> Result<(Shape, &mut [T], Option<Box<dyn Any + Send + Sync>>)> {
+		if !self.is_standard_layout() {
+			return Err(non_contiguous_error(self.shape(), self.strides()));
+		}
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
-		let data = self
-			.as_slice_mut()
-			.ok_or_else(|| Error::new("Array has a non-contiguous layout and cannot be used to construct a Tensor"))?;
+		let data = self.as_slice_mut().expect("array should be in standard layout");
 		Ok((shape, data, None))
 	}
 
@@ -537,10 +558,11 @@ impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayDataMu
 #[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
 impl<T: Clone + Send + Sync + 'static, D: Dimension + 'static> TensorArrayDataMut<T> for &mut Array<T, D> {
 	fn ref_parts_mut(&mut self) -> Result<(Shape, &mut [T], Option<Box<dyn Any + Send + Sync>>)> {
+		if !self.is_standard_layout() {
+			return Err(non_contiguous_error(self.shape(), self.strides()));
+		}
 		let shape = self.shape().iter().map(|d| *d as i64).collect();
-		let data = self
-			.as_slice_mut()
-			.ok_or_else(|| Error::new("Array has a non-contiguous layout and cannot be used to construct a Tensor"))?;
+		let data = self.as_slice_mut().expect("array should be in standard layout");
 		Ok((shape, data, None))
 	}
 

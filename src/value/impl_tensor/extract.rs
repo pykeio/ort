@@ -51,7 +51,9 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 	#[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
 	pub fn try_extract_array<T: PrimitiveTensorElementType, D: ndarray::Dimension>(&self) -> Result<ndarray::ArrayView<'_, T, D>> {
 		extract_tensor(self, T::ELEMENT_TYPE).and_then(|(ptr, shape)| {
-			Ok(unsafe { ndarray::ArrayView::from_shape_ptr(array_dim::<T>(shape)?, data_ptr(ptr, num_elements(shape)?)?) }.into_dimensionality()?)
+			unsafe { ndarray::ArrayView::from_shape_ptr(array_dim::<T>(shape)?, data_ptr(ptr, num_elements(shape)?)?) }
+				.into_dimensionality()
+				.map_err(|_| dimensionality_error::<D>(shape))
 		})
 	}
 
@@ -82,7 +84,7 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 			if shape.num_elements() != Some(1) {
 				return Err(Error::new_with_code(
 					ErrorCode::InvalidArgument,
-					format!("Cannot extract scalar {} from a tensor with shape {shape:?}", T::ELEMENT_TYPE)
+					format!("Cannot extract scalar {} from a tensor with shape {shape:?}; the tensor must have exactly 1 element", T::ELEMENT_TYPE)
 				));
 			}
 
@@ -143,9 +145,10 @@ impl<Type: TensorValueTypeMarker + ?Sized> Value<Type> {
 	pub fn try_extract_string_array<D: ndarray::Dimension>(&self) -> Result<ndarray::Array<String, D>> {
 		extract_tensor(self, TensorElementType::String).and_then(|(ptr, shape)| {
 			let strings = extract_strings(ptr, shape)?;
-			Ok(ndarray::Array::from_shape_vec(array_dim::<String>(shape)?, strings)
+			ndarray::Array::from_shape_vec(array_dim::<String>(shape)?, strings)
 				.expect("Shape extracted from tensor didn't match tensor contents")
-				.into_dimensionality()?)
+				.into_dimensionality()
+				.map_err(|_| dimensionality_error::<D>(shape))
 		})
 	}
 
@@ -232,8 +235,11 @@ mut_methods! {
 		#[cfg(feature = "ndarray")]
 		#[cfg_attr(docsrs, doc(cfg(feature = "ndarray")))]
 		pub fn try_extract_array_mut[T: PrimitiveTensorElementType, D: ndarray::Dimension](&mut self) -> Result<ndarray::ArrayViewMut<'_, T, D>> {
-			extract_tensor::<Type>(self, T::ELEMENT_TYPE)
-				.and_then(|(ptr, shape)| Ok(unsafe { ndarray::ArrayViewMut::from_shape_ptr(array_dim::<T>(shape)?, data_ptr(ptr, num_elements(shape)?)?) }.into_dimensionality()?))
+			extract_tensor::<Type>(self, T::ELEMENT_TYPE).and_then(|(ptr, shape)| {
+				unsafe { ndarray::ArrayViewMut::from_shape_ptr(array_dim::<T>(shape)?, data_ptr(ptr, num_elements(shape)?)?) }
+					.into_dimensionality()
+					.map_err(|_| dimensionality_error::<D>(shape))
+			})
 		}
 
 		/// Attempt to extract the underlying data into a view tuple, consisting of the tensor's shape and a
@@ -282,7 +288,7 @@ fn extract_tensor<Type: TensorValueTypeMarker + ?Sized>(value: &Value<Type>, exp
 				let memory_info = value.memory_info();
 				if !memory_info.is_cpu_accessible() {
 					return Err(Error::new(format!(
-						"Cannot extract from value on device `{}`, which is not CPU accessible",
+						"Cannot extract from value on device `{}`, which is not CPU accessible; copy the tensor to the CPU with `Tensor::to` first",
 						memory_info.allocation_device().as_str()
 					)));
 				}
@@ -291,17 +297,65 @@ fn extract_tensor<Type: TensorValueTypeMarker + ?Sized>(value: &Value<Type>, exp
 			if *ty == expected_ty {
 				Ok((value.ptr().cast_mut(), shape))
 			} else {
-				Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("Cannot extract Tensor<{}> from Tensor<{}>", expected_ty, ty)))
+				Err(element_type_error(expected_ty, *ty))
 			}
 		}
-		t => Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("Cannot extract a Tensor<{}> from {t}", expected_ty)))
+		t => {
+			let hint = match t {
+				ValueType::Map { .. } => "; use `try_extract_map` or `try_extract_key_values` instead",
+				ValueType::Sequence(_) => "; use `try_extract_sequence` instead",
+				_ => ""
+			};
+			Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("Cannot extract a Tensor<{expected_ty}> from {t}{hint}")))
+		}
 	}
 }
 
+#[cold]
+fn element_type_error(expected: TensorElementType, actual: TensorElementType) -> Error {
+	let hint = match actual {
+		TensorElementType::String => "read string tensors with `try_extract_strings` instead".into(),
+		TensorElementType::Float16 | TensorElementType::Bfloat16 => {
+			format!("extract it as `half::{actual}` (requires the `half` feature), then convert the elements")
+		}
+		TensorElementType::Complex64 | TensorElementType::Complex128 => {
+			format!("extract it as `num_complex::Complex{}` (requires the `num-complex` feature)", if actual == TensorElementType::Complex64 { 32 } else { 64 })
+		}
+		TensorElementType::Bool
+		| TensorElementType::Float32
+		| TensorElementType::Float64
+		| TensorElementType::Int8
+		| TensorElementType::Int16
+		| TensorElementType::Int32
+		| TensorElementType::Int64
+		| TensorElementType::Uint8
+		| TensorElementType::Uint16
+		| TensorElementType::Uint32
+		| TensorElementType::Uint64 => {
+			format!("`ort` never converts between types, so extract it as `{actual}`, then convert the elements")
+		}
+		_ => format!("Rust has no equivalent for `{actual}`, so its data can only be read with `DynTensor::data_ptr`")
+	};
+	Error::new_with_code(ErrorCode::InvalidArgument, format!("Cannot extract Tensor<{expected}> from Tensor<{actual}>; {hint}"))
+}
+
+#[cfg(feature = "ndarray")]
+#[cold]
+fn dimensionality_error<D: ndarray::Dimension>(shape: &Shape) -> Error {
+	Error::new(format!(
+		"Cannot extract a tensor with shape {shape:?} ({} dimension(s)) as an array with {} dimension(s); use a matching dimension type, or `ndarray::IxDyn` to accept any number of dimensions",
+		shape.len(),
+		D::NDIM.unwrap_or_default()
+	))
+}
+
 pub(crate) fn num_elements(shape: &Shape) -> Result<usize> {
-	shape
-		.num_elements()
-		.ok_or_else(|| Error::new_with_code(ErrorCode::InvalidArgument, format!("Shape {shape:?} is too large")))
+	shape.num_elements().ok_or_else(|| {
+		Error::new_with_code(
+			ErrorCode::InvalidArgument,
+			format!("Shape {shape:?} is invalid; its dimensions must not be negative, and its number of elements must fit in a `usize`")
+		)
+	})
 }
 
 #[cfg(feature = "ndarray")]
@@ -316,7 +370,12 @@ fn array_dim<T>(shape: &Shape) -> Result<ndarray::IxDyn> {
 		Some(size) if isize::try_from(size).is_ok() => shape.to_ixdyn(),
 		_ => None
 	}
-	.ok_or_else(|| Error::new_with_code(ErrorCode::InvalidArgument, format!("Shape {shape:?} is too large")))
+	.ok_or_else(|| {
+		Error::new_with_code(
+			ErrorCode::InvalidArgument,
+			format!("Shape {shape:?} is too large for `ndarray`; the product of its non-zero dimensions, in bytes, must fit in an `isize`")
+		)
+	})
 }
 
 pub(crate) unsafe fn data_ptr<T: IntoTensorElementType>(ptr: *mut ort_sys::OrtValue, numel: usize) -> Result<*mut T> {
@@ -350,9 +409,7 @@ pub(crate) unsafe fn data_ptr<T: IntoTensorElementType>(ptr: *mut ort_sys::OrtVa
 }
 
 fn extract_strings(ptr: *mut ort_sys::OrtValue, shape: &Shape) -> Result<Vec<String>> {
-	let Some(len) = shape.num_elements() else {
-		return Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("Shape {shape:?} is too large")));
-	};
+	let len = num_elements(shape)?;
 	// Total length of string data, not including \0 suffix
 	let mut total_length = 0;
 	ortsys![unsafe GetStringTensorDataLength(ptr, &mut total_length)?];
@@ -520,7 +577,29 @@ mod tests {
 	#[test]
 	fn test_bad_extract() -> Result<()> {
 		let tensor = Tensor::<f32>::new(&Allocator::default(), Shape::new([5i64]))?;
-		assert!(tensor.try_extract_scalar::<f64>().is_err());
+		let err = tensor.try_extract_scalar::<f64>().expect_err("element type should not match");
+		assert_eq!(err.code(), ErrorCode::InvalidArgument);
+		assert!(err.message().contains("Tensor<f64> from Tensor<f32>") && err.message().contains("extract it as `f32`"), "{err}");
+
+		let strings = Tensor::from_string_array(([1], &["hi"]))?;
+		let err = strings.try_extract_tensor::<f32>().expect_err("element type should not match");
+		assert!(err.message().contains("try_extract_strings"), "{err}");
+		Ok(())
+	}
+
+	#[test]
+	#[cfg(feature = "ndarray")]
+	fn test_extract_bad_dimensionality() -> Result<()> {
+		let mut tensor = Tensor::<f32>::new(&Allocator::default(), [2, 3])?;
+		let err = tensor
+			.try_extract_array::<f32, ndarray::Ix4>()
+			.expect_err("tensor should have 2 dimensions");
+		assert!(err.message().contains("[2, 3] (2 dimension(s))") && err.message().contains("4 dimension(s)"), "{err}");
+		assert!(tensor.try_extract_array_mut::<f32, ndarray::Ix1>().is_err());
+
+		let strings = Tensor::from_string_array(([1], &["hi"]))?;
+		assert!(strings.try_extract_string_array::<ndarray::Ix2>().is_err());
+		assert_eq!(strings.try_extract_string_array::<ndarray::Ix1>()?[0], "hi");
 		Ok(())
 	}
 

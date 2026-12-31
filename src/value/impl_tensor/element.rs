@@ -192,7 +192,12 @@ impl From<ort_sys::ONNXTensorElementDataType> for TensorElementType {
 }
 
 /// Trait used to map Rust types (for example `f32`) to ONNX tensor element data types (for example `Float`).
-#[diagnostic::on_unimplemented(message = "`{Self}` is not a supported tensor element type")]
+#[diagnostic::on_unimplemented(
+	message = "`{Self}` is not a supported tensor element type",
+	note = "supported types are `f32`, `f64`, `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, `bool`, and `String`",
+	note = "for 16-bit floats, enable `ort`'s `half` feature and use `half::f16` or `half::bf16`",
+	note = "`usize` and `isize` have no ONNX equivalent; models usually expect `i64` for indices and token IDs"
+)]
 pub trait IntoTensorElementType: Send + Sync {
 	/// The ONNX tensor element data type corresponding to the given Rust type.
 	const ELEMENT_TYPE: TensorElementType;
@@ -204,7 +209,9 @@ pub trait IntoTensorElementType: Send + Sync {
 /// C++ (i.e., every type except `String`).
 #[diagnostic::on_unimplemented(
 	message = "`{Self}` is not a supported tensor element type here",
-	note = "in this context, only primitive element types (any supported element type except `String`) are allowed"
+	note = "expected `f32`, `f64`, `i8`, `i16`, `i32`, `i64`, `u8`, `u16`, `u32`, `u64`, or `bool`; or `half::f16` or `half::bf16` with `ort`'s `half` feature",
+	note = "`usize` and `isize` have no ONNX equivalent; models usually expect `i64` for indices and token IDs",
+	note = "for tensors of strings, use `Tensor::from_string_array` and `try_extract_strings`"
 )]
 pub trait PrimitiveTensorElementType: IntoTensorElementType {
 	private_trait!();
@@ -474,6 +481,9 @@ mod tests {
 		let arcs: [Arc<str>; 2] = [Arc::from("a"), Arc::from("bc")];
 		let arcs = Tensor::from_string_array(([2_usize], arcs.as_slice()))?;
 		assert_eq!(arcs.try_extract_strings()?.1, expected);
+
+		let err = Tensor::from_string_array(([2_usize], &["a", "b\0c"])).expect_err("NUL bytes aren't allowed");
+		assert!(err.message().contains("index 1") && err.message().contains("position 1"), "{err}");
 		Ok(())
 	}
 }

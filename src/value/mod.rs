@@ -250,6 +250,12 @@ pub type DynValue = Value<DynValueTypeMarker>;
 ///
 /// For example, [`Tensor::try_extract_tensor`] can only be used on [`Value`]s with the [`TensorValueTypeMarker`] (which
 /// inherits this trait), i.e. [`Tensor`]s, [`DynTensor`]s, and [`DynValue`]s.
+#[diagnostic::on_unimplemented(
+	message = "`{Self}` is not a value type marker",
+	label = "expected a marker, like `TensorValueType<f32>`",
+	note = "`Value<T>`, `Sequence<T>`, and their views take the *marker* of a value type rather than the value type itself; for example, a sequence of `Tensor<f32>`s is `Sequence<TensorValueType<f32>>`, not `Sequence<Tensor<f32>>`",
+	note = "the markers are `TensorValueType<T>`, `SequenceValueType<T>`, `MapValueType<K, V>`, `DynTensorValueType`, `DynSequenceValueType`, `DynMapValueType`, and `DynValueTypeMarker`"
+)]
 pub trait ValueTypeMarker {
 	#[doc(hidden)]
 	fn fmt(f: &mut fmt::Formatter) -> fmt::Result;
@@ -270,7 +276,24 @@ impl<T: ValueTypeMarker + ?Sized> fmt::Display for ValueTypeFormatter<T> {
 	}
 }
 
+#[cold]
+pub(crate) fn downcast_error<Target: ValueTypeMarker + ?Sized>(dtype: &ValueType, prefix: &str) -> Error {
+	Error::new_with_code(
+		ErrorCode::InvalidArgument,
+		format!(
+			"Cannot downcast {prefix}{dtype} to {prefix}{}; the types must match exactly, as downcasting doesn't convert data",
+			format_value_type::<Target>()
+		)
+	)
+}
+
 /// Represents a type that a [`DynValue`] can be downcast to.
+#[diagnostic::on_unimplemented(
+	message = "`{Self}` is not a value type marker",
+	label = "expected a marker, like `TensorValueType<f32>`",
+	note = "this type parameter is the *marker* of a value type rather than the value type itself; for example, use `TensorValueType<f32>` for a `Tensor<f32>`, `MapValueType<String, f32>` for a `Map<String, f32>`, or `DynTensorValueType` for a `DynTensor`",
+	note = "when downcasting, you can also leave out the type parameter and annotate the result instead, like `let tensor: Tensor<f32> = value.downcast()?;`"
+)]
 pub trait DowncastableTarget: ValueTypeMarker {
 	fn can_downcast(dtype: &ValueType) -> bool;
 
@@ -464,7 +487,7 @@ impl Value<DynValueTypeMarker> {
 		let mut is_tensor = 0;
 		ortsys![unsafe IsTensor(ptr.as_ptr(), &mut is_tensor).expect("infallible")];
 		if is_tensor != 0 && allocator.is_none() {
-			panic!("tensor values require the allocator it was created with to be passed to `DynValue::from_ptr`");
+			panic!("`DynValue::from_ptr` requires the allocator that a tensor was created with, but `allocator` was `None`");
 		}
 
 		let (memory_info, dtype) = if is_tensor != 0 {
@@ -489,7 +512,7 @@ impl Value<DynValueTypeMarker> {
 		if OtherType::can_downcast(dt) {
 			Ok(unsafe { transmute::<Value<DynValueTypeMarker>, Value<OtherType>>(self) })
 		} else {
-			Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("Cannot downcast {dt} to {}", format_value_type::<OtherType>())))
+			Err(downcast_error::<OtherType>(dt, ""))
 		}
 	}
 }
@@ -598,7 +621,7 @@ mod tests {
 			.downcast::<TensorValueType<f32>>()
 			.expect_err("i know they look kind of similar but i32 is not f32");
 		assert_eq!(err.code(), ErrorCode::InvalidArgument);
-		assert!(err.message().contains("Tensor<f32>"), "{err}");
+		assert!(err.message().contains("Tensor<i32>(2) to Tensor<f32>"), "{err}");
 
 		assert!(typed.try_clone()?.into_dyn().downcast::<DynMapValueType>().is_err());
 		assert!(typed.try_clone()?.into_dyn().downcast::<DynSequenceValueType>().is_err());
@@ -660,6 +683,10 @@ mod tests {
 		Ok(())
 	}
 
+	fn sequence_of_one() -> Result<Sequence<TensorValueType<f32>>> {
+		Sequence::new([Tensor::from_array(([1_usize], vec![1.0_f32]))?])
+	}
+
 	#[test]
 	fn test_sequence_extract() -> Result<()> {
 		let mut sequence = Sequence::new([Tensor::from_array(([1_usize], vec![1.0_f32]))?, Tensor::from_array(([2_usize], vec![2.0_f32, 3.0]))?])?;
@@ -673,7 +700,7 @@ mod tests {
 			.upcast_ref()
 			.try_extract_sequence::<TensorValueType<i64>>()
 			.expect_err("els are f32 tensors");
-		assert!(err.message().contains("Sequence<Tensor<i64>>"), "{err}");
+		assert!(err.message().contains("Sequence<Tensor<i64>> from Sequence<Tensor<f32>(1)>"), "{err}");
 		assert!(sequence.upcast_ref().try_extract_sequence::<DynMapValueType>().is_err());
 
 		let dyn_sequence = sequence.upcast();
@@ -691,7 +718,19 @@ mod tests {
 		assert!(err.message().contains("from Map<i64, f32>"), "{err}");
 
 		let mixed = [Tensor::from_array(([1_usize], vec![1.0_f32]))?.into_dyn(), Tensor::from_array(([1_usize], vec![1_i64]))?.into_dyn()];
-		assert!(Sequence::new(mixed).is_err());
+		let err = Sequence::new(mixed).expect_err("element types are different");
+		assert!(err.message().contains("element 0 is Tensor<f32>(1) and element 1 is Tensor<i64>(1)"), "{err}");
+
+		let mixed = [Map::<String, f32>::new([])?.into_dyn(), Map::<i64, f32>::new([])?.into_dyn()];
+		let err = Sequence::new(mixed).expect_err("key types are different");
+		assert!(err.message().contains("element 1 is Map<i64, f32>"), "{err}");
+
+		let err = Sequence::<TensorValueType<f32>>::new([]).expect_err("can't be empty");
+		assert!(err.message().contains("empty sequence"), "{err}");
+		let err = Sequence::new([Map::<i64, i64>::new([(1, 1)])?]).expect_err("map values aren't f32");
+		assert!(err.message().contains("Map<i64, i64>"), "{err}");
+		let err = Sequence::new([sequence_of_one()?]).expect_err("can't be nested");
+		assert!(err.message().contains("sequence of Sequence<Tensor<f32>(1)>"), "{err}");
 
 		Ok(())
 	}

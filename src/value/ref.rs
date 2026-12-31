@@ -1,8 +1,8 @@
-use alloc::{format, sync::Arc};
+use alloc::sync::Arc;
 use core::{marker::PhantomData, mem::transmute, ops::Deref};
 
-use super::{DowncastableTarget, DynValueTypeMarker, Value, ValueTypeMarker, format_value_type};
-use crate::error::{Error, ErrorCode, Result};
+use super::{DowncastableTarget, DynValueTypeMarker, Value, ValueTypeMarker, downcast_error};
+use crate::error::Result;
 
 /// A temporary version of a [`Value`] with a lifetime specifier.
 #[derive(Debug)]
@@ -27,7 +27,7 @@ impl<'v, Type: ValueTypeMarker + ?Sized> ValueRef<'v, Type> {
 		if OtherType::can_downcast(dt) {
 			Ok(unsafe { transmute::<ValueRef<'v, Type>, ValueRef<'v, OtherType>>(self) })
 		} else {
-			Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("Cannot downcast &{dt} to &{}", format_value_type::<OtherType>())))
+			Err(downcast_error::<OtherType>(dt, "&"))
 		}
 	}
 

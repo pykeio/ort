@@ -2,7 +2,7 @@ use alloc::{boxed::Box, format, sync::Arc, vec::Vec};
 use core::{
 	fmt::{self, Debug, Display},
 	marker::PhantomData,
-	ptr::{self}
+	ptr::{self, NonNull}
 };
 
 use super::{DowncastableTarget, Value, ValueInner, ValueRef, ValueRefMut, ValueType, ValueTypeMarker, format_value_type};
@@ -11,7 +11,7 @@ use crate::{
 	error::{Error, Result},
 	memory::Allocator,
 	ortsys,
-	value::{DynValue, ValueFlags}
+	value::{DynValue, TensorElementType, ValueFlags}
 };
 
 pub(crate) struct SequenceBacking(pub(crate) Vec<Arc<ValueInner>>);
@@ -88,13 +88,13 @@ impl<Type: SequenceValueTypeMarker + Sized> Value<Type> {
 
 				let mut vec = Vec::with_capacity(len);
 				for i in 0..len {
-					let value = extract_from_sequence(self.ptr(), i.try_into().map_err(|_| Error::new("unrealistically large sequence"))?, &allocator)?;
+					let value = extract_from_sequence(self.ptr(), element_index(i)?, &allocator)?;
 
-					let value_type = value.dtype();
+					let element_type = value.dtype();
 					if !OtherType::can_downcast(value.dtype()) {
 						return Err(Error::new_with_code(
 							ErrorCode::InvalidArgument,
-							format!("Cannot extract Sequence<{}> from {value_type:?}", format_value_type::<OtherType>())
+							format!("Cannot extract Sequence<{}> from Sequence<{element_type}>", format_value_type::<OtherType>())
 						));
 					}
 
@@ -130,13 +130,17 @@ impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized + 'static> Value<Se
 	/// [`Tensor`]: crate::value::Tensor
 	/// [`Map`]: crate::value::Map
 	pub fn new(values: impl IntoIterator<Item = Value<T>>) -> Result<Self> {
-		let mut value_ptr = ptr::null_mut();
 		let values: Vec<Value<T>> = values.into_iter().collect();
 		let value_ptrs: Vec<*const ort_sys::OrtValue> = values.iter().map(|c| c.ptr()).collect();
-		ortsys![
-			unsafe CreateValue(value_ptrs.as_ptr(), values.len(), ort_sys::ONNXType::ONNX_TYPE_SEQUENCE, &mut value_ptr)?;
-			nonNull(value_ptr)
-		];
+		let create = || -> Result<NonNull<ort_sys::OrtValue>> {
+			let mut value_ptr = ptr::null_mut();
+			ortsys![
+				unsafe CreateValue(value_ptrs.as_ptr(), values.len(), ort_sys::ONNXType::ONNX_TYPE_SEQUENCE, &mut value_ptr)?;
+				nonNull(value_ptr)
+			];
+			Ok(value_ptr)
+		};
+		let value_ptr = create().map_err(|e| explain_create_error(e, &values))?;
 		Ok(Value {
 			inner: ValueInner::new(
 				value_ptr,
@@ -178,7 +182,7 @@ impl<T: ValueTypeMarker + DowncastableTarget + Debug + Sized> Value<SequenceValu
 			return Ok(None);
 		}
 		ensure_elements_accessible(&self.inner)?;
-		extract_from_sequence(self.ptr(), index.try_into().map_err(|_| Error::new("infallible"))?, &Allocator::default())?
+		extract_from_sequence(self.ptr(), element_index(index)?, &Allocator::default())?
 			.downcast()
 			.map(Some)
 	}
@@ -216,7 +220,46 @@ fn ensure_elements_accessible(sequence: &ValueInner) -> Result<()> {
 	let Some(device) = sequence.inaccessible_element_device() else {
 		return Ok(());
 	};
-	Err(Error::new(format!("Cannot extract elements of a sequence on device `{}`, which is not CPU accessible", device.as_str())))
+	Err(Error::new(format!(
+		"Cannot extract elements of a sequence on device `{}`, which is not CPU accessible; copy the tensors to the CPU with `Tensor::to` before creating the sequence",
+		device.as_str()
+	)))
+}
+
+fn element_index(index: usize) -> Result<i32> {
+	index
+		.try_into()
+		.map_err(|_| Error::new(format!("Cannot access element {index} of a sequence; ONNX Runtime only supports indices up to {}", i32::MAX)))
+}
+
+#[cold]
+fn explain_create_error<Type: ValueTypeMarker + ?Sized>(error: Error, values: &[Value<Type>]) -> Error {
+	if error.code() == ErrorCode::NotImplemented {
+		return error;
+	}
+
+	let same_type = |a: &ValueType, b: &ValueType| match (a, b) {
+		// shapes can be different
+		(ValueType::Tensor { ty: a, .. }, ValueType::Tensor { ty: b, .. }) => a == b,
+		(a, b) => a == b
+	};
+	let message = match values.first().map(|value| value.dtype()) {
+		None => "Cannot create an empty sequence; ONNX Runtime needs at least 1 element to determine its type".into(),
+		Some(first) => {
+			if let Some((i, other)) = values.iter().map(|value| value.dtype()).enumerate().find(|(_, ty)| !same_type(first, ty)) {
+				format!("All elements of a sequence must have the same type, but element 0 is {first} and element {i} is {other}")
+			} else {
+				match first {
+					ValueType::Map { value, .. } if *value != TensorElementType::Float32 => {
+						format!("Cannot create a sequence of {first}; ONNX Runtime only supports sequences of maps with f32 values")
+					}
+					ValueType::Tensor { .. } | ValueType::Map { .. } => return error,
+					_ => format!("Cannot create a sequence of {first}; ONNX Runtime only supports sequences of tensors or maps")
+				}
+			}
+		}
+	};
+	Error::new_with_code(error.code(), message)
 }
 
 fn extract_from_sequence(ptr: *const ort_sys::OrtValue, i: i32, allocator: &Allocator) -> Result<DynValue> {

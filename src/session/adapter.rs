@@ -1,10 +1,10 @@
-use alloc::sync::Arc;
+use alloc::{format, sync::Arc};
 use core::ptr::{self, NonNull};
 #[cfg(feature = "std")]
 use std::path::Path;
 
 use crate::{
-	AsPointer, Result,
+	AsPointer, Error, Result,
 	memory::{Allocator, AllocatorHandle},
 	ortsys
 };
@@ -133,11 +133,19 @@ impl Adapter {
 	#[cfg(feature = "std")]
 	#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 	pub fn from_file(path: impl AsRef<Path>, allocator: Option<&Allocator>) -> Result<Self> {
-		let path = crate::util::path_to_os_char(path);
+		let path = path.as_ref();
+		if !path.exists() {
+			return Err(Error::new_with_code(crate::ErrorCode::NoSuchFile, format!("adapter file `{}` does not exist", path.display())));
+		}
+
+		let os_path = crate::util::path_to_os_char(path);
 		let allocator_ptr = allocator.map(|c| c.ptr().cast_mut()).unwrap_or_else(ptr::null_mut);
 		let mut ptr = ptr::null_mut();
-		ortsys![unsafe CreateLoraAdapter(path.as_ptr(), allocator_ptr, &mut ptr)?; nonNull(ptr)];
+		ortsys![@ort: unsafe CreateLoraAdapter(os_path.as_ptr(), allocator_ptr, &mut ptr) as Result]
+			.map_err(|e| Error::new_with_code(e.code(), format!("failed to load adapter from `{}`: {e}", path.display())))?;
+		ortsys![@nonNull? CreateLoraAdapter; ptr];
 		crate::logging::create!(Adapter, ptr);
+
 		Ok(Adapter {
 			inner: Arc::new(AdapterInner {
 				ptr,
@@ -179,7 +187,9 @@ impl Adapter {
 	pub fn from_memory(bytes: &[u8], allocator: Option<&Allocator>) -> Result<Self> {
 		let allocator_ptr = allocator.map(|c| c.ptr().cast_mut()).unwrap_or_else(ptr::null_mut);
 		let mut ptr = ptr::null_mut();
-		ortsys![unsafe CreateLoraAdapterFromArray(bytes.as_ptr().cast(), bytes.len(), allocator_ptr, &mut ptr)?; nonNull(ptr)];
+		ortsys![@ort: unsafe CreateLoraAdapterFromArray(bytes.as_ptr().cast(), bytes.len(), allocator_ptr, &mut ptr) as Result]
+			.map_err(|e| Error::new_with_code(e.code(), format!("failed to load adapter from memory: {e}")))?;
+		ortsys![@nonNull? CreateLoraAdapterFromArray; ptr];
 		crate::logging::create!(Adapter, ptr);
 		Ok(Adapter {
 			inner: Arc::new(AdapterInner {
@@ -202,7 +212,7 @@ impl AsPointer for Adapter {
 mod tests {
 	use super::Adapter;
 	#[cfg(feature = "std")]
-	use crate::memory::Allocator;
+	use crate::{ErrorCode, memory::Allocator};
 	use crate::{
 		session::{OutputSelector, RunOptions, Session},
 		value::Tensor
@@ -267,7 +277,8 @@ mod tests {
 		let lora_bytes = std::fs::read("tests/data/adapter.orl").expect("");
 		assert!(Adapter::from_memory(&lora_bytes, Some(&Allocator::default())).is_err());
 
-		assert!(Adapter::from_file("tests/data/does_not_exist.orl", None).is_err());
+		let err = Adapter::from_file("tests/data/does_not_exist.orl", None).expect_err("file does not exist");
+		assert_eq!(err.code(), ErrorCode::NoSuchFile);
 		assert!(Adapter::from_memory(b"qwertyuiop", None).is_err());
 		Ok(())
 	}

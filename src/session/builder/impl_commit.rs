@@ -11,7 +11,10 @@ use std::path::Path;
 
 use smallvec::SmallVec;
 
-use super::{EditableSession, SessionBuilder};
+use super::{
+	EditableSession, SessionBuilder,
+	hints::{ModelSource, explain_load_error}
+};
 #[cfg(any(all(target_family = "wasm", target_os = "unknown"), feature = "std"))]
 use crate::error::{Error, ErrorCode};
 #[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
@@ -39,11 +42,18 @@ impl SessionBuilder {
 	{
 		let model_path = model_path.as_ref();
 		if !model_path.exists() {
-			return Err(Error::new_with_code(ErrorCode::NoSuchFile, format!("File at `{}` does not exist", model_path.display())));
+			let mut message = format!("Model file `{}` does not exist.", model_path.display());
+			if model_path.is_relative()
+				&& let Ok(current_dir) = std::env::current_dir()
+			{
+				message.push_str(&format!(" (the path is relative to the current directory, which is `{}`)", current_dir.display()));
+			}
+			return Err(Error::new_with_code(ErrorCode::NoSuchFile, message));
 		}
 
-		let model_path = crate::util::path_to_os_char(model_path);
-		self.commit_from_file_inner(model_path.as_ref())
+		let os_path = crate::util::path_to_os_char(model_path);
+		self.commit_from_file_inner(os_path.as_ref())
+			.map_err(|e| explain_load_error(e, ModelSource::File(model_path)))
 	}
 
 	#[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
@@ -92,6 +102,12 @@ impl SessionBuilder {
 	/// Load an ONNX graph from memory and commit the session.
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 	pub fn commit_from_memory(&mut self, model_bytes: &[u8]) -> Result<Session> {
+		self.commit_from_memory_inner(model_bytes)
+			.map_err(|e| explain_load_error(e, ModelSource::Memory(model_bytes)))
+	}
+
+	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+	fn commit_from_memory_inner(&mut self, model_bytes: &[u8]) -> Result<Session> {
 		self.copy_model_bytes()?;
 
 		self.pre_commit()?;
@@ -129,7 +145,7 @@ impl SessionBuilder {
 		unsafe { Error::result_from_status(status) }?;
 
 		let Some(session_ptr) = NonNull::new(session_ptr) else {
-			return Err(Error::new(alloc::format!("Session creation failed with unknown error")));
+			return Err(Error::new("ONNX Runtime Web did not return a session or an error. Check the browser console for details."));
 		};
 
 		self.commit_finalize(session_ptr, true)
@@ -145,7 +161,7 @@ impl SessionBuilder {
 		unsafe { Error::result_from_status(status) }?;
 
 		let Some(session_ptr) = NonNull::new(session_ptr) else {
-			return Err(Error::new(alloc::format!("Session creation failed with unknown error")));
+			return Err(Error::new("ONNX Runtime Web did not return a session or an error. Check the browser console for details."));
 		};
 
 		self.commit_finalize(session_ptr, true)
@@ -164,9 +180,10 @@ impl SessionBuilder {
 				model.ptr(),
 				self.ptr(),
 				&mut session_ptr
-			)?;
-			nonNull(session_ptr)
-		];
+			) as Result
+		]
+		.map_err(|e| explain_load_error(e, ModelSource::Editor))?;
+		ortsys![@nonNull? CreateSessionFromModel; session_ptr];
 		drop(_guard);
 		self.model_extras.extend(model._extras.iter().cloned());
 		self.commit_finalize(session_ptr, true)
@@ -286,6 +303,7 @@ impl SessionBuilder {
 		P: AsRef<Path>
 	{
 		let mut session_ptr: *mut ort_sys::OrtSession = ptr::null_mut();
+		let model_filepath = model_filepath.as_ref();
 		let model_path = crate::util::path_to_os_char(model_filepath);
 
 		let _guard = self.lock_operator_registration();
@@ -295,9 +313,10 @@ impl SessionBuilder {
 				model_path.as_ptr(),
 				self.session_options_ptr.as_ptr(),
 				&mut session_ptr
-			)?;
-			nonNull(session_ptr)
-		];
+			) as Result
+		]
+		.map_err(|e| explain_load_error(e, ModelSource::File(model_filepath)))?;
+		ortsys![@nonNull? CreateModelEditorSession; session_ptr];
 		drop(_guard);
 
 		EditableSession::new(session_ptr, self)
@@ -316,9 +335,10 @@ impl SessionBuilder {
 				model_bytes.len() as _,
 				self.session_options_ptr.as_ptr(),
 				&mut session_ptr
-			)?;
-			nonNull(session_ptr)
-		];
+			) as Result
+		]
+		.map_err(|e| explain_load_error(e, ModelSource::Memory(model_bytes)))?;
+		ortsys![@nonNull? CreateModelEditorSessionFromArray; session_ptr];
 		drop(_guard);
 
 		EditableSession::new(session_ptr, self)

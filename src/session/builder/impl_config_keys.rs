@@ -202,7 +202,12 @@ impl SessionBuilder {
 		for (name, shape) in overrides {
 			let name = name.as_ref();
 			if name.contains([':', ';']) {
-				return Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("input name `{name}` cannot be used in a max shape override")));
+				return Err(Error::new_with_code(
+					ErrorCode::InvalidArgument,
+					format!(
+						"Cannot override the max shape of input `{name}` because its name contains `:` or `;`, which ONNX Runtime uses as separators. Rename the input in the model to use this option."
+					)
+				));
 			}
 			if !value.is_empty() {
 				value.push(';');

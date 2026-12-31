@@ -5,7 +5,15 @@ use core::{
 };
 
 use super::{PrepackedWeights, SessionBuilder};
-use crate::{AsPointer, Error, Result, editor::Model, ortsys, session::Session};
+use crate::{
+	AsPointer, Error, Result,
+	editor::Model,
+	ortsys,
+	session::{
+		Session,
+		builder::hints::{ModelSource, explain_load_error}
+	}
+};
 
 pub struct EditableSession<'b> {
 	session: Session,
@@ -45,13 +53,16 @@ impl<'b> EditableSession<'b> {
 					self.session.ptr_mut(),
 					self.builder.ptr(),
 					self.prepacked_weights.as_ref().map(|p| p.ptr()).unwrap_or_else(ptr::null)
-				)?
-			];
+				) as Result
+			]
+			.map_err(|e| explain_load_error(e, ModelSource::Unknown))?;
 		}
 
 		let session_ptr = self.session.inner.session_ptr;
 		let Some(inner) = Arc::get_mut(&mut self.session.inner) else {
-			return Err(Error::new("Expected to have exclusive access to session inner"));
+			return Err(Error::new(
+				"Cannot finalize the `EditableSession` because something created from it (such as an `IoBinding`) still exists; drop it first."
+			));
 		};
 
 		inner.initialized = true;

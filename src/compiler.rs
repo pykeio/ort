@@ -55,7 +55,10 @@ use crate::{
 	error::{Error, Result},
 	memory::Allocator,
 	ortsys,
-	session::builder::SessionBuilder,
+	session::builder::{
+		SessionBuilder,
+		hints::{ModelSource, explain_load_error}
+	},
 	util::OnceLock
 };
 
@@ -77,7 +80,7 @@ pub fn compile_api() -> Result<&'static ort_sys::OrtCompileApi> {
 			.0
 			.cast_mut()
 	)
-	.ok_or_else(|| Error::new("The Compile API is not supported with this backend."))?;
+	.ok_or_else(|| Error::new("This backend does not support compiling models; load the original model directly instead."))?;
 	Ok(unsafe { ptr.as_ref() })
 }
 
@@ -177,7 +180,8 @@ impl<'i> ModelCompiler<'i> {
 			)?
 		];
 		let _guard = self.session_options.lock_operator_registration();
-		ortsys![@compile: unsafe CompileModel(self.session_options.environment.ptr(), self.ptr.as_ptr())?];
+		ortsys![@compile: unsafe CompileModel(self.session_options.environment.ptr(), self.ptr.as_ptr()) as Result]
+			.map_err(|e| explain_load_error(e, ModelSource::Unknown))?;
 		Ok(())
 	}
 
@@ -193,8 +197,16 @@ impl<'i> ModelCompiler<'i> {
 				&mut size
 			)?
 		];
+
 		let _guard = self.session_options.lock_operator_registration();
-		ortsys![@compile: unsafe CompileModel(self.session_options.environment.ptr(), self.ptr.as_ptr())?; nonNull(ptr)];
+		ortsys![@compile: unsafe CompileModel(self.session_options.environment.ptr(), self.ptr.as_ptr()) as Result]
+			.map_err(|e| explain_load_error(e, ModelSource::Unknown))?;
+		let Some(ptr) = NonNull::new(ptr) else {
+			return Err(Error::new(
+				"ONNX Runtime did not produce a compiled model. This can happen if the original model is in ORT format (`.ort`); compile the `.onnx` model instead."
+			));
+		};
+
 		crate::logging::create!(CompiledModel, ptr);
 		Ok(CompiledModel { ptr, size, allocator })
 	}

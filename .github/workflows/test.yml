@@ -62,4 +62,4 @@ jobs:
           echo "ORT_DYLIB_PATH=$(ls -d "$PWD"/onnxruntime-python/onnxruntime/capi/libonnxruntime.so.*)" >> "$GITHUB_ENV"
       - name: Run tests
         run: |
-          cargo test -p ort --verbose --lib --features load-dynamic -- --test-threads 1
+          cargo test -p ort --verbose --lib --features load-dynamic,unstable-training -- --test-threads 1

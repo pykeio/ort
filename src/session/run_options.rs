@@ -19,7 +19,8 @@ use crate::{
 	ortsys,
 	session::{
 		Outlet,
-		adapter::{Adapter, AdapterInner}
+		adapter::{Adapter, AdapterInner},
+		list_names
 	},
 	util::{MiniMap, STACK_SESSION_OUTPUTS, with_cstr},
 	value::{DefiniteTensorValueTypeMarker, DynValue, Value}
@@ -133,6 +134,7 @@ impl OutputSelector {
 	}
 
 	pub(crate) fn resolve_outputs(&self, outputs: &[Outlet]) -> Result<ResolvedOutputs> {
+		let list_outputs = || list_names(outputs.iter().map(|o| &**o.name()));
 		let mut names: SmallVec<[Arc<str>; STACK_SESSION_OUTPUTS]> = SmallVec::new();
 		let mut values: SmallVec<[Option<DynValue>; STACK_SESSION_OUTPUTS]> = SmallVec::new();
 		for name in if self.use_defaults { outputs.iter() } else { [].iter() }
@@ -145,6 +147,13 @@ impl OutputSelector {
 				continue;
 			}
 
+			if !outputs.iter().any(|o| o.name() == name) {
+				return Err(Error::new_with_code(
+					ErrorCode::InvalidArgument,
+					format!("the model has no output named `{}`; its outputs are: {}", name.escape_debug(), list_outputs())
+				));
+			}
+
 			let value = match self.preallocated_outputs.get(name) {
 				Some(value) => {
 					// We hold one handle; any other belongs to the outputs of a previous run (or something they were
@@ -153,7 +162,7 @@ impl OutputSelector {
 						return Err(Error::new_with_code(
 							ErrorCode::InvalidArgument,
 							format!(
-								"The value preallocated for output '{name}' is still in use; every value returned for this output by a previous run must be dropped before it can be overwritten by another run (`.clone()` the value to keep its contents)"
+								"the value preallocated for output `{name}` is still in use; every value returned for this output by a previous run must be dropped before it can be overwritten by another run (use `Tensor::try_clone` to keep a copy of its contents)"
 							)
 						));
 					}
@@ -165,6 +174,12 @@ impl OutputSelector {
 			};
 			names.push(Arc::clone(name));
 			values.push(value);
+		}
+		if names.is_empty() {
+			return Err(Error::new_with_code(
+				ErrorCode::InvalidArgument,
+				format!("no outputs were selected for this run; the model's outputs are: {}", list_outputs())
+			));
 		}
 		Ok((names, values))
 	}
@@ -352,7 +367,10 @@ impl RunOptions {
 
 	pub fn add_adapter(&mut self, adapter: &Adapter) -> Result<()> {
 		let Some(inner) = Arc::get_mut(&mut self.inner) else {
-			return Err(Error::new("Expected RunOptions to have exclusive access"));
+			return Err(Error::new_with_code(
+				ErrorCode::InvalidArgument,
+				"can't add an adapter to `RunOptions` which are in use by an async run; wait for the run to finish, or create new `RunOptions`"
+			));
 		};
 		ortsys![unsafe RunOptionsAddActiveLoraAdapter(inner.ptr.as_ptr(), adapter.ptr())?];
 		inner.adapters.push(Arc::clone(&adapter.inner));

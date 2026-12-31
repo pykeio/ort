@@ -205,24 +205,28 @@ impl SessionBuilder {
 		Ok(())
 	}
 
-	pub(crate) fn session_outlets(ptr: NonNull<ort_sys::OrtSession>) -> Result<(Vec<Outlet>, Vec<Outlet>)> {
+	pub(crate) fn session_outlets(ptr: NonNull<ort_sys::OrtSession>) -> Result<(Vec<Outlet>, Vec<Outlet>, Vec<Outlet>)> {
 		let allocator = Allocator::default();
 		let num_inputs = io::extract_io_count(ortsys![SessionGetInputCount], ptr)?;
+		let num_initializers = io::extract_io_count(ortsys![SessionGetOverridableInitializerCount], ptr)?;
 		let num_outputs = io::extract_io_count(ortsys![SessionGetOutputCount], ptr)?;
 		let inputs = (0..num_inputs)
 			.map(|i| io::extract_input(ptr, &allocator, i))
 			.collect::<Result<Vec<Outlet>>>()?;
+		let initializers = (0..num_initializers)
+			.map(|i| io::extract_initializer(ptr, &allocator, i))
+			.collect::<Result<Vec<Outlet>>>()?;
 		let outputs = (0..num_outputs)
 			.map(|i| io::extract_output(ptr, &allocator, i))
 			.collect::<Result<Vec<Outlet>>>()?;
-		Ok((inputs, outputs))
+		Ok((inputs, initializers, outputs))
 	}
 
 	pub(crate) fn commit_finalize(&self, ptr: NonNull<ort_sys::OrtSession>, initialized: bool) -> Result<Session> {
 		// Release the session if anything below fails; `SharedSessionInner` takes over once it's built.
 		let session_guard = run_on_drop(|| ortsys![unsafe ReleaseSession(ptr.as_ptr())]);
 
-		let (inputs, outputs) = Self::session_outlets(ptr)?;
+		let (inputs, initializers, outputs) = Self::session_outlets(ptr)?;
 		let extras = self.extras();
 
 		mem::forget(session_guard);
@@ -243,6 +247,7 @@ impl SessionBuilder {
 				_environment: self.environment.clone()
 			}),
 			inputs,
+			overridable_initializers: initializers,
 			outputs
 		})
 	}

@@ -17,7 +17,7 @@ use alloc::{
 };
 use core::{
 	any::Any,
-	ffi::{CStr, c_char},
+	ffi::c_char,
 	marker::PhantomData,
 	ops::Deref,
 	ptr::{self, NonNull}
@@ -50,6 +50,8 @@ mod run_options;
 mod run_queue;
 #[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
 pub use self::r#async::InferenceFut;
+#[doc(hidden)]
+pub use self::input::IntoSessionInputValue;
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 pub use self::io_binding::{BindableInput, BindableOutput, IoBinding};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -162,6 +164,7 @@ impl Drop for SharedSessionInner {
 pub struct Session {
 	pub(crate) inner: Arc<SharedSessionInner>,
 	inputs: Vec<Outlet>,
+	overridable_initializers: Vec<Outlet>,
 	outputs: Vec<Outlet>
 }
 
@@ -211,32 +214,14 @@ impl Session {
 	///
 	/// let mut overridable_initializers = session.overridable_initializers();
 	/// assert_eq!(overridable_initializers.len(), 1);
-	/// let f1 = overridable_initializers.pop().unwrap();
+	/// let f1 = &overridable_initializers[0];
 	/// assert_eq!(f1.name().as_ref(), "F1");
 	/// assert!(f1.dtype().is_tensor());
 	/// # 	Ok(())
 	/// # }
 	/// ```
-	#[must_use]
-	pub fn overridable_initializers(&self) -> Vec<Outlet> {
-		// can only fail if:
-		// - index is out of bounds (impossible because of the loop)
-		// - the model is not loaded (how could this even be possible?)
-		let mut size = 0;
-		ortsys![unsafe SessionGetOverridableInitializerCount(self.ptr(), &mut size).expect("infallible")];
-		let allocator = Allocator::default();
-		(0..size)
-			.map(|i| {
-				let mut name_ptr: *mut c_char = ptr::null_mut();
-				ortsys![unsafe SessionGetOverridableInitializerName(self.ptr(), i, allocator.ptr().cast_mut(), &mut name_ptr).expect("infallible")];
-				let name = unsafe { CStr::from_ptr(name_ptr) }.to_string_lossy().into_owned();
-				unsafe { allocator.free(name_ptr) };
-				let mut typeinfo_ptr: *mut ort_sys::OrtTypeInfo = ptr::null_mut();
-				ortsys![unsafe SessionGetOverridableInitializerTypeInfo(self.ptr(), i, &mut typeinfo_ptr).expect("infallible"); nonNull(typeinfo_ptr)];
-				let dtype = unsafe { ValueType::from_type_info(typeinfo_ptr) };
-				Outlet::new(name, dtype)
-			})
-			.collect()
+	pub fn overridable_initializers(&self) -> &[Outlet] {
+		&self.overridable_initializers
 	}
 
 	/// Gets the session model metadata. See [`ModelMetadata`] for more info.
@@ -370,6 +355,28 @@ impl AsPointer for Session {
 	private_impl!();
 }
 
+pub(crate) fn list_names<'n>(names: impl IntoIterator<Item = &'n str>) -> String {
+	// some models like LMs have gazillions of inputs/outputs
+	const MAX_NAMES: usize = 32;
+
+	let mut names = names.into_iter();
+	let mut list = String::new();
+	for name in names.by_ref().take(MAX_NAMES) {
+		if !list.is_empty() {
+			list.push_str(", ");
+		}
+		list.push('`');
+		list.push_str(name);
+		list.push('`');
+	}
+	match names.count() {
+		0 if list.is_empty() => list.push_str("(none)"),
+		0 => {}
+		remaining => list.push_str(&format!(", and {remaining} more"))
+	}
+	list
+}
+
 pub(crate) mod io {
 	use super::*;
 
@@ -423,6 +430,12 @@ pub(crate) mod io {
 		Ok(Outlet::new(name, dtype))
 	}
 
+	pub(super) fn extract_initializer(session_ptr: NonNull<ort_sys::OrtSession>, allocator: &Allocator, i: usize) -> Result<Outlet> {
+		let name = extract_io_name(ortsys![SessionGetOverridableInitializerName], session_ptr, allocator, i)?;
+		let dtype = extract_io(ortsys![SessionGetOverridableInitializerTypeInfo], session_ptr, i)?;
+		Ok(Outlet::new(name, dtype))
+	}
+
 	pub(super) fn extract_output(session_ptr: NonNull<ort_sys::OrtSession>, allocator: &Allocator, i: usize) -> Result<Outlet> {
 		let name = extract_io_name(ortsys![SessionGetOutputName], session_ptr, allocator, i)?;
 		let dtype = extract_io(ortsys![SessionGetOutputTypeInfo], session_ptr, i)?;
@@ -434,7 +447,7 @@ pub(crate) mod io {
 mod tests {
 	use std::{env, fs, path::PathBuf, process};
 
-	use super::Session;
+	use super::{Session, list_names};
 	use crate::{Result, value::Tensor};
 
 	#[test]
@@ -475,5 +488,13 @@ mod tests {
 		assert_eq!(outputs["y"].try_extract_tensor::<f32>()?.1, [2.0, 4.0, 6.0]);
 
 		Ok(())
+	}
+
+	#[test]
+	fn test_list_names() {
+		assert_eq!(list_names([]), "(none)");
+		assert_eq!(list_names(["a"]), "`a`");
+		assert_eq!(list_names(["a", "b"]), "`a`, `b`");
+		assert!(list_names(["x"; 40]).ends_with("`x`, and 8 more"));
 	}
 }

@@ -59,7 +59,7 @@ impl<'b> EditableSession<'b> {
 			// add to extras so it outlives the session
 			inner._extras.push(prepacked_weights.inner);
 		}
-		(self.session.inputs, self.session.outputs) = SessionBuilder::session_outlets(session_ptr)?;
+		(self.session.inputs, self.session.overridable_initializers, self.session.outputs) = SessionBuilder::session_outlets(session_ptr)?;
 
 		Ok(self.session)
 	}

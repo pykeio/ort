@@ -9,6 +9,7 @@ use core::{
 use smallvec::SmallVec;
 
 use crate::{
+	session::list_names,
 	util::STACK_SESSION_OUTPUTS,
 	value::{DynValue, ValueRef, ValueRefMut}
 };
@@ -195,51 +196,78 @@ impl IntoIterator for SessionOutputs {
 	}
 }
 
+#[cold]
+#[track_caller]
+fn no_such_output(outputs: &SessionOutputs, key: &str) -> ! {
+	panic!("no output named `{key}`; available outputs: {}", list_names(outputs.keys()))
+}
+
+#[cold]
+#[track_caller]
+fn no_such_output_index(outputs: &SessionOutputs, index: usize) -> ! {
+	if index < outputs.values.len() {
+		panic!("output #{index} was already removed; available outputs: {}", list_names(outputs.keys()));
+	}
+	panic!("output #{index} is out of range; the run returned {} output(s)", outputs.values.len())
+}
+
 impl Index<&str> for SessionOutputs {
 	type Output = DynValue;
+
+	#[track_caller]
 	fn index(&self, key: &str) -> &Self::Output {
-		self.get(key).unwrap_or_else(|| panic!("no output named `{key}`"))
+		match self.get(key) {
+			Some(value) => value,
+			None => no_such_output(self, key)
+		}
 	}
 }
 
 impl IndexMut<&str> for SessionOutputs {
+	#[track_caller]
 	fn index_mut(&mut self, key: &str) -> &mut Self::Output {
-		self.get_mut(key).unwrap_or_else(|| panic!("no output named `{key}`"))
+		if !self.contains_key(key) {
+			no_such_output(self, key);
+		}
+		self.get_mut(key).expect("infallible")
 	}
 }
 
 impl Index<String> for SessionOutputs {
 	type Output = DynValue;
+
+	#[track_caller]
 	fn index(&self, key: String) -> &Self::Output {
-		self.get(&key).unwrap_or_else(|| panic!("no output named `{key}`"))
+		&self[key.as_str()]
 	}
 }
 
 impl IndexMut<String> for SessionOutputs {
+	#[track_caller]
 	fn index_mut(&mut self, key: String) -> &mut Self::Output {
-		self.get_mut(&key).unwrap_or_else(|| panic!("no output named `{key}`"))
+		&mut self[key.as_str()]
 	}
 }
 
 impl Index<usize> for SessionOutputs {
 	type Output = DynValue;
+
+	#[track_caller]
 	fn index(&self, index: usize) -> &Self::Output {
 		match self.values.get(index) {
 			Some(Some(value)) => value,
-			Some(None) => panic!("output #{index} was removed"),
-			None => panic!("attempted to index output #{index} when there are only {} outputs", self.values.len())
+			_ => no_such_output_index(self, index)
 		}
 	}
 }
 
 impl IndexMut<usize> for SessionOutputs {
+	#[track_caller]
 	fn index_mut(&mut self, index: usize) -> &mut Self::Output {
-		let num_outputs = self.values.len();
-		match self.values.get_mut(index) {
-			Some(Some(value)) => value,
-			Some(None) => panic!("output #{index} was removed"),
-			None => panic!("attempted to index output #{index} when there are only {num_outputs} outputs")
+		if !matches!(self.values.get(index), Some(Some(_))) {
+			no_such_output_index(self, index);
 		}
+		self.values[index].as_mut().expect("infallible")
 	}
 }
 
@@ -512,6 +540,15 @@ mod tests {
 		assert_eq!(into_iter.next().map(|(k, _)| k), Some("c".into()));
 		assert!(into_iter.next().is_none());
 		Ok(())
+	}
+
+	#[test]
+	#[should_panic(expected = "no output named `z`; available outputs: `a`, `c`")]
+	fn test_unknown_name_panic() {
+		let tensor = || Tensor::from_array(([1_usize], vec![0.0_f32])).expect("").into_dyn();
+		let mut outputs = SessionOutputs::new(smallvec![Arc::from("a"), Arc::from("b"), Arc::from("c")], smallvec![tensor(), tensor(), tensor()]);
+		outputs.remove("b");
+		let _ = &outputs["z"];
 	}
 
 	#[test]

@@ -60,7 +60,8 @@ impl<'e> Device<'e> {
 
 	pub fn hardware_device(&self) -> HardwareDevice<'e> {
 		HardwareDevice {
-			ptr: NonNull::new(ortsys![unsafe EpDevice_Device(self.ptr.as_ptr())].cast_mut()).expect("invalid device"),
+			ptr: NonNull::new(ortsys![unsafe EpDevice_Device(self.ptr.as_ptr())].cast_mut())
+				.expect("execution provider returned a device without any hardware"),
 			_p: PhantomData
 		}
 	}
@@ -126,7 +127,7 @@ impl<'e> HardwareDevice<'e> {
 			Some(ort_sys::OrtHardwareDeviceType::OrtHardwareDeviceType_CPU) => DeviceType::CPU,
 			Some(ort_sys::OrtHardwareDeviceType::OrtHardwareDeviceType_GPU) => DeviceType::GPU,
 			Some(ort_sys::OrtHardwareDeviceType::OrtHardwareDeviceType_NPU) => DeviceType::NPU,
-			None => panic!("unknown hardware device type")
+			None => panic!("ONNX Runtime returned an unknown type of hardware device; the ONNX Runtime library in use may be too new for this version of `ort`")
 		}
 	}
 

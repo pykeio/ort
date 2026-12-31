@@ -372,7 +372,7 @@ impl<T: PrimitiveTensorElementType + Clone, const N: usize> Index<[i64; N]> for 
 
 		let mut out: *mut ort_sys::c_void = ptr::null_mut();
 		ortsys![@ort: unsafe TensorAt(self.ptr().cast_mut(), index.as_ptr(), N, &mut out) as Result].unwrap_or_else(|e| index_panic(self.shape(), &index, e));
-		ortsys![@nonNull_panic; out];
+		ortsys![@nonNull_panic TensorAt; out];
 		if T::ELEMENT_TYPE == TensorElementType::Bool {
 			assert!(unsafe { *out.cast::<u8>().as_ptr() } < 2, "Boolean tensor contains values other than 0 or 1");
 		}
@@ -390,7 +390,7 @@ impl<T: PrimitiveTensorElementType + Clone, const N: usize> IndexMut<[i64; N]> f
 
 		let mut out: *mut ort_sys::c_void = ptr::null_mut();
 		ortsys![@ort: unsafe TensorAt(self.ptr_mut(), index.as_ptr(), N, &mut out) as Result].unwrap_or_else(|e| index_panic(self.shape(), &index, e));
-		ortsys![@nonNull_panic; out];
+		ortsys![@nonNull_panic TensorAt; out];
 		if T::ELEMENT_TYPE == TensorElementType::Bool {
 			assert!(unsafe { *out.cast::<u8>().as_ptr() } < 2, "Boolean tensor contains values other than 0 or 1");
 		}

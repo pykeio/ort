@@ -118,7 +118,7 @@ impl MIGraphX {
 	#[must_use]
 	pub fn with_int8_calibration_table(mut self, table_name: impl AsRef<str>, native: bool) -> Self {
 		self.use_native_calibration_table = native;
-		self.int8_calibration_table_name = Some(CString::new(table_name.as_ref()).expect("invalid string"));
+		self.int8_calibration_table_name = Some(CString::new(table_name.as_ref()).expect("path to MIGraphX calibration table must not contain NUL characters"));
 		self
 	}
 
@@ -135,7 +135,7 @@ impl MIGraphX {
 	/// ```
 	#[must_use]
 	pub fn with_save_model(mut self, path: impl AsRef<str>) -> Self {
-		self.save_model_path = Some(CString::new(path.as_ref()).expect("invalid string"));
+		self.save_model_path = Some(CString::new(path.as_ref()).expect("path to compiled MIGraphX model must not contain NUL characters"));
 		self
 	}
 
@@ -151,7 +151,7 @@ impl MIGraphX {
 	/// ```
 	#[must_use]
 	pub fn with_load_model(mut self, path: impl AsRef<str>) -> Self {
-		self.load_model_path = Some(CString::new(path.as_ref()).expect("invalid string"));
+		self.load_model_path = Some(CString::new(path.as_ref()).expect("path to compiled MIGraphX model must not contain NUL characters"));
 		self
 	}
 

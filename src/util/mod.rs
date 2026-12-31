@@ -77,11 +77,7 @@ pub fn probe<P: AsRef<std::path::Path>>(path: P) -> Option<u32> {
 	use crate::load_dynamic;
 	let (lib, absolute_path) = load_dynamic::load_library(path.as_ref()).ok()?;
 	let version_string = load_dynamic::version_string(&lib, &absolute_path).ok()?;
-	if version_string.starts_with("1.") {
-		version_string.split('.').nth(1).and_then(|x| x.parse::<u32>().ok())
-	} else {
-		None
-	}
+	if version_string.starts_with("1.") { crate::minor_version(version_string) } else { None }
 }
 
 #[cfg(target_family = "windows")]
@@ -184,7 +180,7 @@ impl<'a, 'p> AllocatedString<'a, 'p> {
 			Ok(data) => Ok(Self { data, allocator }),
 			Err(e) => {
 				unsafe { allocator.free(ptr.cast_mut()) };
-				Err(crate::Error::new(format!("string could not be converted to UTF-8: {e}")))
+				Err(crate::Error::new(format!("ONNX Runtime returned a string that isn't valid UTF-8: {e}")))
 			}
 		}
 	}

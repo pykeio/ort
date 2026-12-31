@@ -1,4 +1,7 @@
-use alloc::sync::{Arc, Weak};
+use alloc::{
+	format,
+	sync::{Arc, Weak}
+};
 use core::{
 	cell::{Cell, RefCell},
 	fmt::Debug,
@@ -127,8 +130,11 @@ struct BoundInput {
 
 /// A value which can be bound to a session input via [`IoBinding::bind_input`].
 #[diagnostic::on_unimplemented(
-	message = "`{Self}` cannot be bound as an input",
-	note = "only owned values or (unsafe) 'static views can be bound"
+	message = "`{Self}` cannot be bound to a session input",
+	label = "expected an owned `ort` value, such as a `Tensor`",
+	note = "`IoBinding` keeps its inputs for later runs, so it must own them: pass a `Tensor`, `DynValue`, etc. by value, not by reference",
+	note = "to bind an array or a `(shape, data)` tuple, convert it to a tensor first: `Tensor::from_array(...)?`",
+	note = "views can only be bound if they are `'static`; to keep using a tensor elsewhere, bind a copy: `tensor.try_clone()?`"
 )]
 pub trait BindableInput {
 	#[doc(hidden)]
@@ -138,6 +144,7 @@ pub trait BindableInput {
 	private_trait!();
 }
 
+#[diagnostic::do_not_recommend]
 impl<Type: ValueTypeMarker + ?Sized> BindableInput for Value<Type> {
 	#[allow(private_interfaces)]
 	fn into_bound_input(self) -> (Arc<ValueInner>, bool) {
@@ -147,6 +154,7 @@ impl<Type: ValueTypeMarker + ?Sized> BindableInput for Value<Type> {
 	private_impl!();
 }
 
+#[diagnostic::do_not_recommend]
 impl<Type: ValueTypeMarker + ?Sized> BindableInput for ValueRef<'static, Type> {
 	#[allow(private_interfaces)]
 	fn into_bound_input(self) -> (Arc<ValueInner>, bool) {
@@ -156,6 +164,7 @@ impl<Type: ValueTypeMarker + ?Sized> BindableInput for ValueRef<'static, Type> {
 	private_impl!();
 }
 
+#[diagnostic::do_not_recommend]
 impl<Type: ValueTypeMarker + ?Sized> BindableInput for ValueRefMut<'static, Type> {
 	#[allow(private_interfaces)]
 	fn into_bound_input(self) -> (Arc<ValueInner>, bool) {
@@ -167,8 +176,11 @@ impl<Type: ValueTypeMarker + ?Sized> BindableInput for ValueRefMut<'static, Type
 
 /// A value which can be bound to a session output via [`IoBinding::bind_output`].
 #[diagnostic::on_unimplemented(
-	message = "`{Self}` cannot be bound as an output",
-	note = "only owned tensor values or (unsafe) 'static mutable tensor views can be bound"
+	message = "`{Self}` cannot be bound to a session output",
+	label = "expected an owned tensor for the output to be written to",
+	note = "pass a tensor by value: `Tensor::<f32>::new(&allocator, shape)?`; it can be accessed again through the outputs of `Session::run_binding`",
+	note = "a `DynValue` must be downcast to a tensor first: `value.downcast::<DynTensorValueType>()?`",
+	note = "to have the output allocated on a device instead, use `IoBinding::bind_output_to_device`"
 )]
 pub trait BindableOutput {
 	#[doc(hidden)]
@@ -178,6 +190,7 @@ pub trait BindableOutput {
 	private_trait!();
 }
 
+#[diagnostic::do_not_recommend]
 impl<Type: DefiniteTensorValueTypeMarker + ?Sized> BindableOutput for Value<Type> {
 	#[allow(private_interfaces)]
 	fn into_bound_output(self) -> Arc<ValueInner> {
@@ -187,6 +200,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> BindableOutput for Value<Type
 	private_impl!();
 }
 
+#[diagnostic::do_not_recommend]
 impl<Type: DefiniteTensorValueTypeMarker + ?Sized> BindableOutput for ValueRefMut<'static, Type> {
 	#[allow(private_interfaces)]
 	fn into_bound_output(self) -> Arc<ValueInner> {
@@ -251,10 +265,9 @@ impl IoBinding {
 	pub(crate) unsafe fn bind_input_inner<S: AsRef<[u8]>>(&self, name: S, value: &ValueInner) -> Result<()> {
 		let ptr = self.ptr.as_ptr();
 		with_cstr(name.as_ref(), &|name| {
-			ortsys![unsafe BindInput(ptr, name.as_ptr(), value.ptr())?];
-			Ok(())
-		})?;
-		Ok(())
+			ortsys![@ort: unsafe BindInput(ptr, name.as_ptr(), value.ptr()) as Result]
+				.map_err(|e| Error::new_with_code(e.code(), format!("failed to bind a value to input '{}': {e}", name.to_string_lossy())))
+		})
 	}
 
 	/// Returns a view of the value bound to the input `name`, if any.
@@ -274,10 +287,16 @@ impl IoBinding {
 	/// run.
 	pub fn input_mut(&mut self, name: &str) -> Result<DynValueRefMut<'_>> {
 		let Some(input) = self.held_inputs.get(name) else {
-			return Err(Error::new_with_code(ErrorCode::InvalidArgument, alloc::format!("no value is bound to input '{name}'")));
+			return Err(Error::new_with_code(
+				ErrorCode::InvalidArgument,
+				format!("no value is bound to input '{name}'; bind one with `IoBinding::bind_input` first")
+			));
 		};
 		if !input.mutable {
-			return Err(Error::new_with_code(ErrorCode::InvalidArgument, alloc::format!("input '{name}' was bound from an immutable view")));
+			return Err(Error::new_with_code(
+				ErrorCode::InvalidArgument,
+				format!("input '{name}' can't be modified, as it was bound from an immutable view; bind an owned value or a mutable view instead")
+			));
 		}
 
 		// make sure we're not in the middle of a copy
@@ -307,8 +326,8 @@ impl IoBinding {
 				BoundOutput::Value(_) => {
 					return Err(Error::new_with_code(
 						ErrorCode::InvalidArgument,
-						alloc::format!(
-							"The value bound to output '{name}' is still in use; the value returned for this output by the previous run must be dropped before it can be overwritten by another run (`.clone()` the value to keep its contents)"
+						format!(
+							"the tensor bound to output '{name}' is still in use; drop the value that the previous run returned for this output before starting another run, which would overwrite it (to keep its contents, make a copy with `Tensor::try_clone`)"
 						)
 					));
 				}
@@ -376,14 +395,17 @@ impl IoBinding {
 	///
 	/// [`Tensor::new`]: crate::value::Tensor::new
 	pub fn bind_output<S: Into<Arc<str>>>(&mut self, name: S, value: impl BindableOutput) -> Result<()> {
+		let name = name.into();
 		let inner = value.into_bound_output();
 		if inner.is_backed() {
 			// this is purely because i am too lazy to modify `run_binding` to have preallocated outputs share the
 			// original value's backing
-			return Err(Error::new_with_code(ErrorCode::InvalidArgument, "only tensors created with Tensor::new can be bound to outputs"));
+			return Err(Error::new_with_code(
+				ErrorCode::InvalidArgument,
+				format!("cannot bind output '{name}' to a tensor made from existing data; create the tensor with `Tensor::new` instead")
+			));
 		}
 
-		let name = name.into();
 		unsafe { self.bind_output_inner(name.as_bytes(), &inner) }?;
 		self.untrack_output(&name);
 		self.output_values.insert(name, BoundOutput::Value(inner));
@@ -736,6 +758,12 @@ mod tests {
 		let err = binding.input_mut("x").expect_err("nothing bound to x yet");
 		assert_eq!(err.code(), ErrorCode::InvalidArgument);
 		assert!(binding.input("x").is_none());
+
+		let err = binding
+			.bind_input("nope", Tensor::<f32>::from_array(([1_usize, 3], vec![0.0; 3]))?)
+			.expect_err("model has no such input");
+		assert!(err.message().contains("input 'nope'"), "{err}");
+		binding.clear_inputs();
 
 		let err = binding
 			.bind_output("y", Tensor::<f32>::from_array(([1_usize, 3], vec![0.0; 3]))?)

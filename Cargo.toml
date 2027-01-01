@@ -24,7 +24,7 @@ exclude = [
 
 [package]
 name = "ort"
-description = "A safe Rust wrapper for ONNX Runtime 1.32 - Optimize and accelerate machine learning inference & training"
+description = "A safe Rust wrapper for ONNX Runtime 1.32 - Optimize and accelerate machine learning inference"
 version = "2.0.0-rc.15"
 edition = "2024"
 rust-version = "1.92"

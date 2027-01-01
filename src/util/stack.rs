@@ -7,7 +7,7 @@ use core::{
 
 use smallvec::SmallVec;
 
-use crate::Result;
+use crate::{Result, util::cold};
 
 // maximum number of session inputs to store on stack (~24 bytes per, + 16 bytes for run_async)
 pub(crate) const STACK_SESSION_INPUTS: usize = 6;
@@ -61,6 +61,12 @@ where
 	let mut out_strings: SmallVec<[*const c_char; STACK_CSTR_ARRAY_MAX_ELEMENTS]> = SmallVec::with_capacity(strings.len());
 	for s in strings {
 		let s = s.as_ref();
+		if s.as_bytes().contains(&0) {
+			cold();
+			// always fails, with the position of the NUL
+			CString::new(s)?;
+		}
+
 		if s.len() < STACK_CSTR_ARRAY_MAX_TOTAL - offset {
 			let start = unsafe { buf_ptr.add(offset) };
 			unsafe {

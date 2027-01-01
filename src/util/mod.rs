@@ -294,6 +294,21 @@ mod tests {
 	}
 
 	#[test]
+	fn test_with_cstr_arr_nul() {
+		let long = "x".repeat(2000);
+		for strs in [vec!["a", "b\0c"], vec!["\0"], vec![&long, "b\0c"], vec!["b\0c", &long]] {
+			let err = with_cstr_ptr_array(&strs, &mut |_| Ok(())).unwrap_err();
+			assert!(err.message().contains("can't contain NUL"), "{err}");
+		}
+		with_cstr_ptr_array(&["", "b"], &mut |arr| {
+			assert_eq!(unsafe { CStr::from_ptr(arr[0]) }, c"");
+			assert_eq!(unsafe { CStr::from_ptr(arr[1]) }, c"b");
+			Ok(())
+		})
+		.unwrap();
+	}
+
+	#[test]
 	fn test_mini_map() {
 		let mut map = MiniMap::<&'static str, u32>::new();
 		map.insert("meaning", 42);

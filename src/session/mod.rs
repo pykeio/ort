@@ -40,6 +40,7 @@ mod adapter;
 #[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
 mod r#async;
 pub mod builder;
+mod hints;
 mod input;
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 mod io_binding;

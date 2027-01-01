@@ -285,10 +285,7 @@ impl RunOptions {
 	///
 	/// let res = session.run_with(ort::inputs![input], &*options, &mut OutputSelector::default());
 	/// // upon termination, the session will return an `Error::SessionRun` error.
-	/// assert_eq!(
-	/// 	&res.unwrap_err().to_string(),
-	/// 	"Failed to run inference on model: Exiting due to terminate flag being set to true."
-	/// );
+	/// assert!(res.unwrap_err().message().starts_with("the run was stopped"));
 	/// # 	Ok(())
 	/// # }
 	/// ```

@@ -24,15 +24,18 @@ use super::{
 };
 #[cfg(any(feature = "std", all(target_family = "wasm", target_os = "unknown")))]
 use crate::session::OwnedSessionInputs;
-#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-use crate::value::{DynTensor, ValueInner, ValueType};
 use crate::{
 	AsPointer,
 	error::{Error, ErrorCode, Result},
 	ortsys,
-	session::{input::check_input_count, list_names},
+	session::{hints::NamedType, input::check_input_count, list_names},
 	util::{STACK_SESSION_INPUTS, STACK_SESSION_OUTPUTS, with_cstr_ptr_array},
 	value::DynValue
+};
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+use crate::{
+	session::hints::FailedRun,
+	value::{DynTensor, ValueInner, ValueType}
 };
 
 /// Ensures each output doesn't share its data with an input or another output.
@@ -230,6 +233,18 @@ impl Session {
 	}
 
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+	#[cold]
+	fn explain_run_error<'a>(&self, err: Error, names: &[InputName<'_>], run: impl FnOnce() -> FailedRun<'a>) -> Error {
+		// the name of an input is invalid if it contains a NUL, but ONNX Runtime wasn't even called in that case
+		if (err.code() == ErrorCode::InvalidArgument || names.iter().any(|name| name.contains('\0')))
+			&& let Err(e) = self.check_input_names(names)
+		{
+			return e;
+		}
+		crate::session::hints::explain_run_error(self, err, &run())
+	}
+
+	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 	fn run_inner<'i, 'v: 'i>(
 		&self,
 		input_names: SmallVec<[InputName<'i>; STACK_SESSION_INPUTS]>,
@@ -282,9 +297,16 @@ impl Session {
 				Ok(())
 			})
 		})
-		.map_err(|e| match e.code() {
-			ErrorCode::InvalidArgument => self.check_input_names(&input_names).err().unwrap_or(e),
-			_ => e
+		.map_err(|e| {
+			self.explain_run_error(e, &input_names, || FailedRun {
+				inputs: input_names
+					.iter()
+					.map(|name| &**name)
+					.zip(input_values.iter().map(|v| v.dtype()))
+					.collect(),
+				outputs: preallocated_types(&output_names, &output_tensors),
+				has_adapters: options.is_some_and(|options| options.ensure_no_adapters().is_err())
+			})
 		})?;
 
 		let outputs: SmallVec<[(DynValue, bool); STACK_SESSION_OUTPUTS]> = output_tensors
@@ -325,7 +347,21 @@ impl Session {
 		binding.prepare_outputs()?;
 
 		let run_options_ptr = if let Some(run_options) = run_options { run_options.ptr() } else { ptr::null() };
-		ortsys![unsafe RunWithBinding(self.inner.ptr().cast_mut(), run_options_ptr, binding.ptr())?];
+		ortsys![@ort: unsafe RunWithBinding(self.inner.ptr().cast_mut(), run_options_ptr, binding.ptr()) as Result].map_err(|e| {
+			let names: Vec<InputName<'_>> = binding.bound_inputs().map(|(name, _)| name.into()).collect();
+			self.explain_run_error(e, &names, || FailedRun {
+				inputs: binding.bound_inputs().map(|(name, value)| (name, &value.dtype)).collect(),
+				outputs: binding
+					.output_values
+					.iter()
+					.filter_map(|(name, output)| match output {
+						BoundOutput::Value(value) => Some((&**name, &value.dtype)),
+						BoundOutput::Device(_) => None
+					})
+					.collect(),
+				has_adapters: false
+			})
+		})?;
 
 		let mut count = binding.output_values.len();
 		if count > 0 {
@@ -359,7 +395,7 @@ impl Session {
 				.collect::<Result<_>>()?;
 			let output_values = if unalias_outputs {
 				let mut alias_guard = OutputAliasGuard::new();
-				for input in binding.bound_inputs() {
+				for (_, input) in binding.bound_inputs() {
 					alias_guard.add(input);
 				}
 				output_values.into_iter().map(|value| alias_guard.unalias(value)).collect::<Result<_>>()?
@@ -496,7 +532,21 @@ impl Session {
 				)
 			]
 			.await;
-			unsafe { Error::result_from_status(status) }?;
+			unsafe { Error::result_from_status(status) }.map_err(|e| {
+				crate::session::hints::explain_async_run_error(
+					&session,
+					e,
+					&FailedRun {
+						inputs: input_names
+							.iter()
+							.map(|name| &**name)
+							.zip(input_values.iter().map(|v| v.dtype()))
+							.collect(),
+						outputs: preallocated_types(&output_names, &output_tensors),
+						has_adapters: false
+					}
+				)
+			})?;
 
 			let outputs = output_tensors
 				.into_iter()
@@ -515,6 +565,14 @@ impl Session {
 			Ok(SessionOutputs::new(output_names, outputs))
 		})
 	}
+}
+
+pub(crate) fn preallocated_types<'a>(names: &'a [Arc<str>], values: &'a [Option<DynValue>]) -> Vec<NamedType<'a>> {
+	names
+		.iter()
+		.zip(values)
+		.filter_map(|(name, value)| Some((&**name, value.as_ref()?.dtype())))
+		.collect()
 }
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]

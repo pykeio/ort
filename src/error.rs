@@ -67,10 +67,16 @@ pub struct Error {
 
 impl fmt::Debug for Error {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-		f.debug_struct("Error")
-			.field("code", &self.inner.code)
-			.field("message", &self.message())
-			.finish()
+		if f.alternate() {
+			return f
+				.debug_struct("Error")
+				.field("code", &self.inner.code)
+				.field("message", &self.message())
+				.finish();
+		}
+		let message = self.message().trim_end();
+		let separator = if message.contains('\n') { '\n' } else { ' ' };
+		write!(f, "{message}{separator}(error code: {:?})", self.inner.code)
 	}
 }
 

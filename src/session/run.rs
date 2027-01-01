@@ -1,8 +1,8 @@
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+use alloc::sync::Arc;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 use alloc::{boxed::Box, sync::Arc};
-use alloc::{ffi::CString, format};
-#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-use alloc::{sync::Arc, vec::Vec};
+use alloc::{ffi::CString, format, vec::Vec};
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 use core::ffi::c_void;
 use core::{
@@ -14,28 +14,27 @@ use core::{
 
 use smallvec::SmallVec;
 
+#[cfg(any(feature = "std", all(target_family = "wasm", target_os = "unknown")))]
+use super::OwnedSessionInputs;
 #[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
 use super::r#async::{self, AsyncInferenceContext, InferenceFut, InferenceFutInner};
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 use super::io_binding::{BoundOutput, IoBinding};
 use super::{
 	InputName, Session, SessionInputValue, SessionInputs, SessionOutputs,
+	hints::{FailedRun, NamedType},
+	input::check_input_count,
+	list_names,
 	run_options::{OutputSelector, RunOptions, RunOptionsInner}
 };
-#[cfg(any(feature = "std", all(target_family = "wasm", target_os = "unknown")))]
-use crate::session::OwnedSessionInputs;
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+use crate::value::{DynTensor, ValueInner, ValueType};
 use crate::{
 	AsPointer,
 	error::{Error, ErrorCode, Result},
 	ortsys,
-	session::{hints::NamedType, input::check_input_count, list_names},
 	util::{STACK_SESSION_INPUTS, STACK_SESSION_OUTPUTS, with_cstr_ptr_array},
 	value::DynValue
-};
-#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-use crate::{
-	session::hints::FailedRun,
-	value::{DynTensor, ValueInner, ValueType}
 };
 
 /// Ensures each output doesn't share its data with an input or another output.

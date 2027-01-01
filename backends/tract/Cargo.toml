@@ -28,7 +28,7 @@ path = "lib.rs"
 [features]
 
 [workspace.dependencies]
-ort-sys = { version = "=2.0.0-rc.15", path = "../../ort-sys", default-features = false, features = [ "api-24" ] }
+ort-sys = { version = "=2.0.0-rc.15", path = "../../sys", default-features = false, features = [ "api-24" ] }
 
 [dependencies]
 ort-sys = { workspace = true }

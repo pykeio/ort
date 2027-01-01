@@ -4,8 +4,8 @@ on:
     paths:
       - '.github/workflows/other-checks.yml'
       - 'src/**/*.rs'
-      - 'ort-sys/**/*.rs'
-      - 'ort-sys/**/dist.tsv'
+      - 'sys/**/*.rs'
+      - 'sys/**/dist.tsv'
       - 'Cargo.toml'
   pull_request:
     types: [ opened, synchronize, reopened ]
@@ -13,8 +13,8 @@ on:
       - '.github/workflows/other-checks.yml'
       - 'src/**/*.rs'
       - 'examples/**/*'
-      - 'ort-sys/**/*.rs'
-      - 'ort-sys/**/dist.tsv'
+      - 'sys/**/*.rs'
+      - 'sys/**/dist.tsv'
       - 'Cargo.toml'
 permissions:
   contents: read

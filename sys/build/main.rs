@@ -7,6 +7,7 @@ mod download;
 mod dynamic_link;
 #[cfg(feature = "download-binaries")]
 mod error;
+mod hints;
 mod log;
 #[cfg(feature = "pkg-config")]
 mod pkg_config;
@@ -20,8 +21,7 @@ mod internal;
 use crate::static_link::BinariesSource;
 
 fn main() {
-	println!("cargo:rustc-check-cfg=cfg(link_error_generic)");
-	println!("cargo:rustc-check-cfg=cfg(link_error_bad_dist_features)");
+	println!("cargo:rustc-check-cfg=cfg(link_error)");
 	println!("cargo:rustc-check-cfg=cfg(pyke)");
 
 	if env::var("DOCS_RS").is_ok() || cfg!(feature = "disable-linking") {
@@ -34,10 +34,24 @@ fn main() {
 		return;
 	}
 
+	let mut tried = Vec::new();
+	#[cfg_attr(not(feature = "pkg-config"), allow(unused_mut))]
+	let mut fixes = Vec::new();
+
+	#[cfg(not(feature = "pkg-config"))]
+	tried.push("pkg-config: the `pkg-config` feature is not enabled".to_string());
 	#[cfg(feature = "pkg-config")]
-	if self::pkg_config::attempt() {
+	match self::pkg_config::attempt() {
 		// linking with `pkg-config` was successful, no need to do anything
-		return;
+		Ok(()) => return,
+		Err(self::pkg_config::Failure { reason, fix }) => {
+			log::warning!("{reason}\nTrying other ways to link to ONNX Runtime.");
+			if let Some(fix) = &fix {
+				log::warning!("To fix this:\n   {fix}");
+			}
+			tried.push(reason);
+			fixes.extend(fix);
+		}
 	}
 
 	// Try to link to iOS frameworks first since this process is very different from normal static linking.
@@ -46,36 +60,44 @@ fn main() {
 		return;
 	}
 
-	if let Some(lib_dir) = vars::get_any(vars::SYSTEM_LIB_PATH) {
+	if env::var("TARGET").is_ok_and(|t| t.contains("apple-ios")) {
+		tried.push(match vars::get_any_named(vars::IOS_ONNX_XCFWK_PATH) {
+			Some((var, path)) => format!("iOS framework: not found in {var}={path}"),
+			None => "iOS framework: ORT_IOS_XCFWK_PATH is not set".to_string()
+		});
+	}
+
+	if let Some((lib_dir_var, lib_dir)) = vars::get_any_named(vars::SYSTEM_LIB_PATH) {
 		let lib_dir = PathBuf::from(lib_dir);
 		if dynamic_link::prefer_dynamic_linking() {
-			println!("cargo:rustc-link-lib=onnxruntime");
-			println!("cargo:rustc-link-search=native={}", lib_dir.display());
-			#[cfg(feature = "copy-dylibs")]
-			dynamic_link::copy_dylibs(&lib_dir);
+			dynamic_link::link(lib_dir_var, &lib_dir);
 			return;
 		}
 
-		if !self::static_link::static_link(&lib_dir) {
-			log::error!(
-				"ort-sys could not link to the ONNX Runtime build in `{}`
-note: rerun the build with `cargo build -vv | grep ort-sys` to see debug messages",
-				lib_dir.display()
-			);
+		if lib_dir.parent().is_none() || !self::static_link::static_link(&lib_dir) {
+			log::error!("{}", hints::describe_bad_lib_path(lib_dir_var, &lib_dir));
 		} else {
 			self::static_link::static_link_prerequisites(BinariesSource::UserProvided);
 		}
 
 		return;
 	}
+	tried.push("your own build: ORT_LIB_PATH is not set".to_string());
+	if dynamic_link::prefer_dynamic_linking() {
+		log::warning!("ORT_PREFER_DYNAMIC_LINK has no effect because ORT_LIB_PATH isn't set");
+	}
 
 	#[cfg(not(feature = "download-binaries"))]
-	let should_skip = true;
+	let skip_reason = Some("the `download-binaries` feature is not enabled".to_string());
 	#[cfg(feature = "download-binaries")]
-	let should_skip = self::download::should_skip();
-	if should_skip {
+	let skip_reason = self::download::skip_reason().map(|(var, value)| {
+		fixes.push(format!("Allow downloading prebuilt binaries: unset {var}"));
+		format!("not downloaded because {var}={value} is set")
+	});
+	if let Some(reason) = skip_reason {
+		tried.push(format!("prebuilt binaries: {reason}"));
 		// Defer the error to the linking step so `cargo check` still works when `default-features = false`.
-		println!("cargo:rustc-cfg=link_error_generic");
+		hints::defer_link_error(&hints::not_configured(&tried, &fixes));
 		return;
 	}
 
@@ -101,17 +123,7 @@ note: rerun the build with `cargo build -vv | grep ort-sys` to see debug message
 					dist.clone()
 				} else {
 					if !best_dists.is_empty() {
-						println!("cargo:rustc-cfg=link_error_bad_dist_features");
-						println!("cargo:rustc-env=ORT_FEATURE_SET={feature_set}");
-						println!(
-							"cargo:rustc-env=ORT_AVAILABLE_DISTS=\t{}",
-							best_dists
-								.into_iter()
-								.enumerate()
-								.map(|(i, c)| format!("'{}'{}", c.features_str(), if i == 0 { " (*)" } else { "" }))
-								.collect::<Vec<String>>()
-								.join("; ")
-						);
+						hints::defer_link_error(&download::describe_bad_features(&target, &feature_set, &best_dists));
 					} // `resolve_dist` emits its own error when the target has no dists, so we don't need to do anything in that case
 
 					return;
@@ -119,7 +131,11 @@ note: rerun the build with `cargo build -vv | grep ort-sys` to see debug message
 			}
 		};
 
-		let dfbin = internal::dirs::cache_dir().expect("could not determine cache directory").join("dfbin");
+		let Some(cache_dir) = internal::dirs::cache_dir() else {
+			log::error!("could not find a folder to keep prebuilt binaries in\nSet ORT_CACHE_DIR to the absolute path of a folder that ort-sys can write to.");
+			return;
+		};
+		let dfbin = cache_dir.join("dfbin");
 		let mut bin_extract_dir = dfbin.join(&target).join(dist.hash);
 		let mut in_cache = true;
 		if !bin_extract_dir.exists() {
@@ -140,27 +156,31 @@ note: rerun the build with `cargo build -vv | grep ort-sys` to see debug message
 			let mut verified_reader = match download::fetch_file(&url, is_mirror) {
 				Ok(reader) => download::VerifyReader::new(reader),
 				Err(e) => {
-					log::error!("ort-sys failed to download prebuilt binaries from `{}`: {e}", &url);
+					log::error!("{}", download::describe_failure(&url, is_mirror, &e));
 					return;
 				}
 			};
 
 			let mut bin = Vec::new();
 			if let Err(e) = verified_reader.read_to_end(&mut bin) {
-				log::error!("ort-sys failed to download prebuilt binaries from `{}`: {e}", dist.url);
+				log::error!("{}", download::describe_failure(&url, is_mirror, &error::Error::new(format!("the connection was interrupted: {e}"))));
 				return;
 			};
 			let (calculated_hash, _) = verified_reader.finalize().expect("Failed to finalize read");
 			if calculated_hash[..] != download::hex_str_to_bytes(dist.hash) {
 				log::error!(
-					r"⚠️ The hash of the file downloaded from `{}` does not match the expected hash. ⚠️ -- Got {}, expected {}{}",
-					dist.url,
-					download::bytes_to_hex_str(&calculated_hash),
+					"⚠️ the file downloaded from `{url}` is not the one ort-sys expected, so it will not be used ⚠️\nexpected SHA-256: {}\n     got SHA-256: {} ({} bytes)\n{}",
 					dist.hash,
-					if !is_mirror {
-						"\nnote: if you're using a proxy, make sure it's not doing something weird. Otherwise, report this incident to https://github.com/pykeio/ort/issues & email contact@pyke.io."
+					download::bytes_to_hex_str(&calculated_hash),
+					bin.len(),
+					if is_mirror {
+						concat!(
+							"ORT_MIRROR has to serve the exact files for ort-sys ",
+							env!("CARGO_PKG_VERSION"),
+							". File names don't include a version, so use a separate folder for each version of `ort`."
+						)
 					} else {
-						""
+						"A proxy, antivirus, or network login page may have replaced the file. Try again from a different network.\nIf this keeps happening, please report it to https://github.com/pykeio/ort/issues and contact@pyke.io."
 					}
 				);
 				return;
@@ -177,7 +197,9 @@ note: rerun the build with `cargo build -vv | grep ort-sys` to see debug message
 			}
 			if let Err(e) = self::download::extract_tgz(&mut bin.as_slice(), &temp_extract_dir.canonicalize().expect("failed to canonicalize cache directory"))
 			{
-				log::error!("extraction of prebuilt binaries downloaded from `{}` failed: {e}", dist.url);
+				log::error!(
+					"could not extract the prebuilt binaries downloaded from `{url}`\ncause: {e}\nCheck that the disk isn't full. To extract somewhere else, set ORT_CACHE_DIR to the absolute path of a folder that ort-sys can write to."
+				);
 				return;
 			}
 
@@ -188,7 +210,7 @@ note: rerun the build with `cargo build -vv | grep ort-sys` to see debug message
 						if bin_extract_dir.exists() {
 							let _ = fs::remove_dir_all(temp_extract_dir);
 						} else {
-							log::error!("failed to finalize extraction of downloaded binaries: {e}");
+							log::error!("could not move the extracted binaries from `{}` to `{}`: {e}", temp_extract_dir.display(), bin_extract_dir.display());
 						}
 					}
 				}

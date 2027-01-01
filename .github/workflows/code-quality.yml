@@ -7,9 +7,9 @@ on:
       - 'Cargo.toml'
       - 'tests/**/*'
       - 'codecov.yml'
-      - 'ort-sys/build/**/*.rs'
-      - 'ort-sys/src/**/*.rs'
-      - 'ort-sys/Cargo.toml'
+      - 'sys/build/**/*.rs'
+      - 'sys/src/**/*.rs'
+      - 'sys/Cargo.toml'
   pull_request:
     types: [ opened, synchronize, reopened ]
     paths:
@@ -18,9 +18,9 @@ on:
       - 'Cargo.toml'
       - 'tests/**/*'
       - 'codecov.yml'
-      - 'ort-sys/build/**/*.rs'
-      - 'ort-sys/src/**/*.rs'
-      - 'ort-sys/Cargo.toml'
+      - 'sys/build/**/*.rs'
+      - 'sys/src/**/*.rs'
+      - 'sys/Cargo.toml'
 permissions:
   contents: read
 concurrency:

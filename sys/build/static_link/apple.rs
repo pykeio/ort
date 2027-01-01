@@ -5,26 +5,19 @@ use crate::{
 	vars::{self}
 };
 
-fn search_and_link_frameworks_in_sub_dir(sub_dir: &str) -> bool {
-	let Some(xcfwk_dir) = vars::get_any(vars::IOS_ONNX_XCFWK_PATH) else {
+fn search_and_link_frameworks(var: &str, xcfwk_dir: &str, sub_dirs: &[&str]) -> bool {
+	let xcfwk_dir = Path::new(xcfwk_dir);
+	let Some(sub_dir) = sub_dirs.iter().find(|dir| xcfwk_dir.join(dir).join("onnxruntime.framework").exists()) else {
+		log::warning!(
+			"ignoring {var}=`{}`, because it does not contain `{}/onnxruntime.framework`\nSet it to the absolute path of the `onnxruntime.xcframework` folder.",
+			xcfwk_dir.display(),
+			sub_dirs.join("/onnxruntime.framework` or `")
+		);
 		return false;
 	};
-
-	let fwk_dir = Path::new(&xcfwk_dir).join(sub_dir);
-	if !fwk_dir.exists() {
-		log::warning!("framework directory '{}' does not exist", fwk_dir.display());
-		// Framework directory not found, don't add search path at all
-		return false;
-	}
+	let fwk_dir = xcfwk_dir.join(sub_dir);
 	println!("cargo:rustc-link-search=framework={}", fwk_dir.display());
-
-	if fwk_dir.join("onnxruntime.framework").exists() {
-		println!("cargo:rustc-link-lib=framework=onnxruntime");
-	} else {
-		log::warning!("onnxruntime.framework not found in '{}'", fwk_dir.display());
-		// Framework not found, skip attempting extension framework
-		return false;
-	}
+	println!("cargo:rustc-link-lib=framework=onnxruntime");
 
 	log::debug!("successfully linked framework from {}", fwk_dir.display());
 
@@ -53,17 +46,21 @@ pub fn link_ios_frameworks() -> bool {
 		return false;
 	};
 
+	let Some((var, xcfwk_dir)) = vars::get_any_named(vars::IOS_ONNX_XCFWK_PATH) else {
+		return false;
+	};
+
 	// XCFramework for onnxruntime only has support for ios, ios-sim and macos.
 	// Here we only care about ios target triples
 	match &*target {
-		"aarch64-apple-ios" => search_and_link_frameworks_in_sub_dir("ios-arm64"),
+		"aarch64-apple-ios" => search_and_link_frameworks(var, &xcfwk_dir, &["ios-arm64"]),
 		"aarch64-apple-ios-sim" => {
 			// Legacy xcode builds will have ios-arm64_x86_64-simulator and newer ones will use ios-arm64-simulator
-			search_and_link_frameworks_in_sub_dir("ios-arm64_x86_64-simulator") || search_and_link_frameworks_in_sub_dir("ios-arm64-simulator")
+			search_and_link_frameworks(var, &xcfwk_dir, &["ios-arm64_x86_64-simulator", "ios-arm64-simulator"])
 		}
 		_ => {
 			if target.contains("apple") {
-				log::warning!("can't do xcframework linking for target '{target}'");
+				log::warning!("ignoring {var}: it's only used for `aarch64-apple-ios` and `aarch64-apple-ios-sim`, and this is a build for `{target}`");
 			}
 			false
 		}

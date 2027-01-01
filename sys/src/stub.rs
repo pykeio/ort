@@ -63,7 +63,7 @@ unsafe extern "system" fn GetErrorMessage(status: *const OrtStatus) -> *const ::
 }
 
 unsafe extern "system" fn CreateEnv(log_severity_level: OrtLoggingLevel, logid: *const ::core::ffi::c_char, out: *mut *mut OrtEnv) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateEnv` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateEnvWithCustomLogger(
@@ -73,7 +73,7 @@ unsafe extern "system" fn CreateEnvWithCustomLogger(
 	logid: *const ::core::ffi::c_char,
 	out: *mut *mut OrtEnv
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateEnvWithCustomLogger` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn EnableTelemetryEvents(env: *const OrtEnv) -> OrtStatusPtr {
@@ -91,7 +91,7 @@ unsafe extern "system" fn CreateSession(
 	options: *const OrtSessionOptions,
 	out: *mut *mut OrtSession
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateSession` is not implemented by this `ort` backend")
 }
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -101,7 +101,7 @@ unsafe fn CreateSession(
 	options: *const OrtSessionOptions,
 	out: *mut *mut OrtSession
 ) -> core::pin::Pin<alloc::boxed::Box<dyn core::future::Future<Output = OrtStatusPtr>>> {
-	Box::pin(async { Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented") })
+	Box::pin(async { Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateSession` is not implemented by this `ort` backend") })
 }
 
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
@@ -112,7 +112,7 @@ unsafe extern "system" fn CreateSessionFromArray(
 	options: *const OrtSessionOptions,
 	out: *mut *mut OrtSession
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateSessionFromArray` is not implemented by this `ort` backend")
 }
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -122,7 +122,7 @@ unsafe fn CreateSessionFromArray(
 	options: *const OrtSessionOptions,
 	out: *mut *mut OrtSession
 ) -> core::pin::Pin<alloc::boxed::Box<dyn core::future::Future<Output = OrtStatusPtr>>> {
-	Box::pin(async { Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented") })
+	Box::pin(async { Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateSessionFromArray` is not implemented by this `ort` backend") })
 }
 
 unsafe extern "system" fn Run(
@@ -135,11 +135,11 @@ unsafe extern "system" fn Run(
 	output_names_len: usize,
 	output_ptrs: *mut *mut OrtValue
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Run` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateSessionOptions(options: *mut *mut OrtSessionOptions) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateSessionOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetOptimizedModelFilePath(options: *mut OrtSessionOptions, optimized_model_filepath: *const os_char) -> OrtStatusPtr {
@@ -147,7 +147,7 @@ unsafe extern "system" fn SetOptimizedModelFilePath(options: *mut OrtSessionOpti
 }
 
 unsafe extern "system" fn CloneSessionOptions(in_options: *const OrtSessionOptions, out_options: *mut *mut OrtSessionOptions) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CloneSessionOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetSessionExecutionMode(options: *mut OrtSessionOptions, execution_mode: ExecutionMode) -> OrtStatusPtr {
@@ -203,15 +203,15 @@ unsafe extern "system" fn SetInterOpNumThreads(options: *mut OrtSessionOptions, 
 }
 
 unsafe extern "system" fn CreateCustomOpDomain(domain: *const ::core::ffi::c_char, out: *mut *mut OrtCustomOpDomain) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateCustomOpDomain` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CustomOpDomain_Add(custom_op_domain: *mut OrtCustomOpDomain, op: *const OrtCustomOp) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CustomOpDomain_Add` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn AddCustomOpDomain(options: *mut OrtSessionOptions, custom_op_domain: *mut OrtCustomOpDomain) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`AddCustomOpDomain` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn RegisterCustomOpsLibrary(
@@ -219,31 +219,31 @@ unsafe extern "system" fn RegisterCustomOpsLibrary(
 	library_path: *const ::core::ffi::c_char,
 	library_handle: *mut *mut ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`RegisterCustomOpsLibrary` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionGetInputCount(session: *const OrtSession, out: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetInputCount` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionGetOutputCount(session: *const OrtSession, out: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetOutputCount` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionGetOverridableInitializerCount(session: *const OrtSession, out: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetOverridableInitializerCount` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionGetInputTypeInfo(session: *const OrtSession, index: usize, type_info: *mut *mut OrtTypeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetInputTypeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionGetOutputTypeInfo(session: *const OrtSession, index: usize, type_info: *mut *mut OrtTypeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetOutputTypeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionGetOverridableInitializerTypeInfo(session: *const OrtSession, index: usize, type_info: *mut *mut OrtTypeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetOverridableInitializerTypeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionGetInputName(
@@ -252,7 +252,7 @@ unsafe extern "system" fn SessionGetInputName(
 	allocator: *mut OrtAllocator,
 	value: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetInputName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionGetOutputName(
@@ -261,7 +261,7 @@ unsafe extern "system" fn SessionGetOutputName(
 	allocator: *mut OrtAllocator,
 	value: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetOutputName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionGetOverridableInitializerName(
@@ -270,7 +270,7 @@ unsafe extern "system" fn SessionGetOverridableInitializerName(
 	allocator: *mut OrtAllocator,
 	value: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetOverridableInitializerName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateRunOptions(out: *mut *mut OrtRunOptions) -> OrtStatusPtr {
@@ -291,15 +291,15 @@ unsafe extern "system" fn RunOptionsSetRunTag(options: *mut OrtRunOptions, run_t
 }
 
 unsafe extern "system" fn RunOptionsGetRunLogVerbosityLevel(options: *const OrtRunOptions, log_verbosity_level: *mut ::core::ffi::c_int) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`RunOptionsGetRunLogVerbosityLevel` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn RunOptionsGetRunLogSeverityLevel(options: *const OrtRunOptions, log_severity_level: *mut ::core::ffi::c_int) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`RunOptionsGetRunLogSeverityLevel` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn RunOptionsGetRunTag(options: *const OrtRunOptions, run_tag: *mut *const ::core::ffi::c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`RunOptionsGetRunTag` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn RunOptionsSetTerminate(options: *mut OrtRunOptions) -> OrtStatusPtr {
@@ -317,7 +317,7 @@ unsafe extern "system" fn CreateTensorAsOrtValue(
 	type_: ONNXTensorElementDataType,
 	out: *mut *mut OrtValue
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateTensorAsOrtValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateTensorWithDataAsOrtValue(
@@ -329,23 +329,23 @@ unsafe extern "system" fn CreateTensorWithDataAsOrtValue(
 	type_: ONNXTensorElementDataType,
 	out: *mut *mut OrtValue
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateTensorWithDataAsOrtValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn IsTensor(value: *const OrtValue, out: *mut ::core::ffi::c_int) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`IsTensor` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetTensorMutableData(value: *mut OrtValue, out: *mut *mut ::core::ffi::c_void) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetTensorMutableData` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn FillStringTensor(value: *mut OrtValue, s: *const *const ::core::ffi::c_char, s_len: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`FillStringTensor` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetStringTensorDataLength(value: *const OrtValue, len: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetStringTensorDataLength` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetStringTensorContent(
@@ -355,39 +355,39 @@ unsafe extern "system" fn GetStringTensorContent(
 	offsets: *mut usize,
 	offsets_len: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetStringTensorContent` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CastTypeInfoToTensorInfo(type_info: *const OrtTypeInfo, out: *mut *const OrtTensorTypeAndShapeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CastTypeInfoToTensorInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetOnnxTypeFromTypeInfo(type_info: *const OrtTypeInfo, out: *mut ONNXType) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetOnnxTypeFromTypeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateTensorTypeAndShapeInfo(out: *mut *mut OrtTensorTypeAndShapeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateTensorTypeAndShapeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetTensorElementType(info: *mut OrtTensorTypeAndShapeInfo, type_: ONNXTensorElementDataType) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SetTensorElementType` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetDimensions(info: *mut OrtTensorTypeAndShapeInfo, dim_values: *const i64, dim_count: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SetDimensions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetTensorElementType(info: *const OrtTensorTypeAndShapeInfo, out: *mut ONNXTensorElementDataType) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetTensorElementType` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetDimensionsCount(info: *const OrtTensorTypeAndShapeInfo, out: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetDimensionsCount` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetDimensions(info: *const OrtTensorTypeAndShapeInfo, dim_values: *mut i64, dim_values_length: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetDimensions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetSymbolicDimensions(
@@ -395,23 +395,23 @@ unsafe extern "system" fn GetSymbolicDimensions(
 	dim_params: *mut *const ::core::ffi::c_char,
 	dim_params_length: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetSymbolicDimensions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetTensorShapeElementCount(info: *const OrtTensorTypeAndShapeInfo, out: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetTensorShapeElementCount` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetTensorTypeAndShape(value: *const OrtValue, out: *mut *mut OrtTensorTypeAndShapeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetTensorTypeAndShape` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetTypeInfo(value: *const OrtValue, out: *mut *mut OrtTypeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetTypeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetValueType(value: *const OrtValue, out: *mut ONNXType) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetValueType` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateMemoryInfo(
@@ -421,27 +421,27 @@ unsafe extern "system" fn CreateMemoryInfo(
 	mem_type: OrtMemType,
 	out: *mut *mut OrtMemoryInfo
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateMemoryInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateCpuMemoryInfo(type_: OrtAllocatorType, mem_type: OrtMemType, out: *mut *mut OrtMemoryInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateCpuMemoryInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CompareMemoryInfo(info1: *const OrtMemoryInfo, info2: *const OrtMemoryInfo, out: *mut ::core::ffi::c_int) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CompareMemoryInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn MemoryInfoGetName(ptr: *const OrtMemoryInfo, out: *mut *const ::core::ffi::c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`MemoryInfoGetName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn MemoryInfoGetId(ptr: *const OrtMemoryInfo, out: *mut ::core::ffi::c_int) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`MemoryInfoGetId` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn MemoryInfoGetMemType(ptr: *const OrtMemoryInfo, out: *mut OrtMemType) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`MemoryInfoGetMemType` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn MemoryInfoGetType(ptr: *const OrtMemoryInfo, out: *mut OrtAllocatorType) -> OrtStatusPtr {
@@ -468,7 +468,7 @@ unsafe extern "system" fn AllocatorGetInfo(ort_allocator: *const OrtAllocator, o
 }
 
 unsafe extern "system" fn GetAllocatorWithDefaultOptions(out: *mut *mut OrtAllocator) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetAllocatorWithDefaultOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn AddFreeDimensionOverride(
@@ -476,19 +476,19 @@ unsafe extern "system" fn AddFreeDimensionOverride(
 	dim_denotation: *const ::core::ffi::c_char,
 	dim_value: i64
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`AddFreeDimensionOverride` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetValue(value: *const OrtValue, index: ::core::ffi::c_int, allocator: *mut OrtAllocator, out: *mut *mut OrtValue) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetValueCount(value: *const OrtValue, out: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetValueCount` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateValue(in_: *const *const OrtValue, num_values: usize, value_type: ONNXType, out: *mut *mut OrtValue) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateOpaqueValue(
@@ -498,7 +498,7 @@ unsafe extern "system" fn CreateOpaqueValue(
 	data_container_size: usize,
 	out: *mut *mut OrtValue
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateOpaqueValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetOpaqueValue(
@@ -508,15 +508,15 @@ unsafe extern "system" fn GetOpaqueValue(
 	data_container: *mut ::core::ffi::c_void,
 	data_container_size: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetOpaqueValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfoGetAttribute_float(info: *const OrtKernelInfo, name: *const ::core::ffi::c_char, out: *mut f32) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfoGetAttribute_float` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfoGetAttribute_int64(info: *const OrtKernelInfo, name: *const ::core::ffi::c_char, out: *mut i64) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfoGetAttribute_int64` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfoGetAttribute_string(
@@ -525,19 +525,19 @@ unsafe extern "system" fn KernelInfoGetAttribute_string(
 	out: *mut ::core::ffi::c_char,
 	size: *mut usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfoGetAttribute_string` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelContext_GetInputCount(context: *const OrtKernelContext, out: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelContext_GetInputCount` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelContext_GetOutputCount(context: *const OrtKernelContext, out: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelContext_GetOutputCount` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelContext_GetInput(context: *const OrtKernelContext, index: usize, out: *mut *const OrtValue) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelContext_GetInput` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelContext_GetOutput(
@@ -547,7 +547,7 @@ unsafe extern "system" fn KernelContext_GetOutput(
 	dim_count: usize,
 	out: *mut *mut OrtValue
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelContext_GetOutput` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseEnv(input: *mut OrtEnv) {}
@@ -579,27 +579,27 @@ unsafe extern "system" fn GetDenotationFromTypeInfo(
 	denotation: *mut *const ::core::ffi::c_char,
 	len: *mut usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetDenotationFromTypeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CastTypeInfoToMapTypeInfo(type_info: *const OrtTypeInfo, out: *mut *const OrtMapTypeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CastTypeInfoToMapTypeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CastTypeInfoToSequenceTypeInfo(type_info: *const OrtTypeInfo, out: *mut *const OrtSequenceTypeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CastTypeInfoToSequenceTypeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetMapKeyType(map_type_info: *const OrtMapTypeInfo, out: *mut ONNXTensorElementDataType) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetMapKeyType` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetMapValueType(map_type_info: *const OrtMapTypeInfo, type_info: *mut *mut OrtTypeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetMapValueType` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetSequenceElementType(sequence_type_info: *const OrtSequenceTypeInfo, type_info: *mut *mut OrtTypeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetSequenceElementType` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseMapTypeInfo(input: *mut OrtMapTypeInfo) {}
@@ -607,11 +607,11 @@ unsafe extern "system" fn ReleaseMapTypeInfo(input: *mut OrtMapTypeInfo) {}
 unsafe extern "system" fn ReleaseSequenceTypeInfo(input: *mut OrtSequenceTypeInfo) {}
 
 unsafe extern "system" fn SessionEndProfiling(session: *mut OrtSession, allocator: *mut OrtAllocator, out: *mut *mut ::core::ffi::c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionEndProfiling` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionGetModelMetadata(session: *const OrtSession, out: *mut *mut OrtModelMetadata) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetModelMetadata` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ModelMetadataGetProducerName(
@@ -619,7 +619,7 @@ unsafe extern "system" fn ModelMetadataGetProducerName(
 	allocator: *mut OrtAllocator,
 	value: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ModelMetadataGetProducerName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ModelMetadataGetGraphName(
@@ -627,7 +627,7 @@ unsafe extern "system" fn ModelMetadataGetGraphName(
 	allocator: *mut OrtAllocator,
 	value: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ModelMetadataGetGraphName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ModelMetadataGetDomain(
@@ -635,7 +635,7 @@ unsafe extern "system" fn ModelMetadataGetDomain(
 	allocator: *mut OrtAllocator,
 	value: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ModelMetadataGetDomain` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ModelMetadataGetDescription(
@@ -643,7 +643,7 @@ unsafe extern "system" fn ModelMetadataGetDescription(
 	allocator: *mut OrtAllocator,
 	value: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ModelMetadataGetDescription` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ModelMetadataLookupCustomMetadataMap(
@@ -652,11 +652,11 @@ unsafe extern "system" fn ModelMetadataLookupCustomMetadataMap(
 	key: *const ::core::ffi::c_char,
 	value: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ModelMetadataLookupCustomMetadataMap` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ModelMetadataGetVersion(model_metadata: *const OrtModelMetadata, value: *mut i64) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ModelMetadataGetVersion` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseModelMetadata(input: *mut OrtModelMetadata) {}
@@ -667,7 +667,7 @@ unsafe extern "system" fn CreateEnvWithGlobalThreadPools(
 	tp_options: *const OrtThreadingOptions,
 	out: *mut *mut OrtEnv
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateEnvWithGlobalThreadPools` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn DisablePerSessionThreads(options: *mut OrtSessionOptions) -> OrtStatusPtr {
@@ -675,7 +675,7 @@ unsafe extern "system" fn DisablePerSessionThreads(options: *mut OrtSessionOptio
 }
 
 unsafe extern "system" fn CreateThreadingOptions(out: *mut *mut OrtThreadingOptions) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateThreadingOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseThreadingOptions(input: *mut OrtThreadingOptions) {}
@@ -686,7 +686,7 @@ unsafe extern "system" fn ModelMetadataGetCustomMetadataMapKeys(
 	keys: *mut *mut *mut ::core::ffi::c_char,
 	num_keys: *mut i64
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ModelMetadataGetCustomMetadataMapKeys` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn AddFreeDimensionOverrideByName(
@@ -694,27 +694,27 @@ unsafe extern "system" fn AddFreeDimensionOverrideByName(
 	dim_name: *const ::core::ffi::c_char,
 	dim_value: i64
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`AddFreeDimensionOverrideByName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetAvailableProviders(out_ptr: *mut *mut *mut ::core::ffi::c_char, provider_length: *mut ::core::ffi::c_int) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetAvailableProviders` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseAvailableProviders(ptr: *mut *mut ::core::ffi::c_char, providers_length: ::core::ffi::c_int) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ReleaseAvailableProviders` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetStringTensorElementLength(value: *const OrtValue, index: usize, out: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetStringTensorElementLength` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetStringTensorElement(value: *const OrtValue, s_len: usize, index: usize, s: *mut ::core::ffi::c_void) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetStringTensorElement` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn FillStringTensorElement(value: *mut OrtValue, s: *const ::core::ffi::c_char, index: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`FillStringTensorElement` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn AddSessionConfigEntry(
@@ -726,27 +726,27 @@ unsafe extern "system" fn AddSessionConfigEntry(
 }
 
 unsafe extern "system" fn CreateAllocator(session: *const OrtSession, mem_info: *const OrtMemoryInfo, out: *mut *mut OrtAllocator) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateAllocator` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseAllocator(input: *mut OrtAllocator) {}
 
 unsafe extern "system" fn RunWithBinding(session: *mut OrtSession, run_options: *const OrtRunOptions, binding_ptr: *const OrtIoBinding) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`RunWithBinding` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateIoBinding(session: *mut OrtSession, out: *mut *mut OrtIoBinding) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateIoBinding` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseIoBinding(input: *mut OrtIoBinding) {}
 
 unsafe extern "system" fn BindInput(binding_ptr: *mut OrtIoBinding, name: *const ::core::ffi::c_char, val_ptr: *const OrtValue) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`BindInput` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn BindOutput(binding_ptr: *mut OrtIoBinding, name: *const ::core::ffi::c_char, val_ptr: *const OrtValue) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`BindOutput` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn BindOutputToDevice(
@@ -754,7 +754,7 @@ unsafe extern "system" fn BindOutputToDevice(
 	name: *const ::core::ffi::c_char,
 	mem_info_ptr: *const OrtMemoryInfo
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`BindOutputToDevice` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetBoundOutputNames(
@@ -764,7 +764,7 @@ unsafe extern "system" fn GetBoundOutputNames(
 	lengths: *mut *mut usize,
 	count: *mut usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetBoundOutputNames` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetBoundOutputValues(
@@ -773,7 +773,7 @@ unsafe extern "system" fn GetBoundOutputValues(
 	output: *mut *mut *mut OrtValue,
 	output_count: *mut usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetBoundOutputValues` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ClearBoundInputs(binding_ptr: *mut OrtIoBinding) {}
@@ -786,11 +786,11 @@ unsafe extern "system" fn TensorAt(
 	location_values_count: usize,
 	out: *mut *mut ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`TensorAt` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateAndRegisterAllocator(env: *mut OrtEnv, mem_info: *const OrtMemoryInfo, arena_cfg: *const OrtArenaCfg) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateAndRegisterAllocator` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetLanguageProjection(ort_env: *const OrtEnv, projection: OrtLanguageProjection) -> OrtStatusPtr {
@@ -798,7 +798,7 @@ unsafe extern "system" fn SetLanguageProjection(ort_env: *const OrtEnv, projecti
 }
 
 unsafe extern "system" fn SessionGetProfilingStartTimeNs(session: *const OrtSession, out: *mut u64) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetProfilingStartTimeNs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetGlobalIntraOpNumThreads(tp_options: *mut OrtThreadingOptions, intra_op_num_threads: ::core::ffi::c_int) -> OrtStatusPtr {
@@ -814,7 +814,7 @@ unsafe extern "system" fn SetGlobalSpinControl(tp_options: *mut OrtThreadingOpti
 }
 
 unsafe extern "system" fn AddInitializer(options: *mut OrtSessionOptions, name: *const ::core::ffi::c_char, val: *const OrtValue) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`AddInitializer` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateEnvWithCustomLoggerAndGlobalThreadPools(
@@ -825,28 +825,28 @@ unsafe extern "system" fn CreateEnvWithCustomLoggerAndGlobalThreadPools(
 	tp_options: *const OrtThreadingOptions,
 	out: *mut *mut OrtEnv
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateEnvWithCustomLoggerAndGlobalThreadPools` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsAppendExecutionProvider_CUDA(
 	options: *mut OrtSessionOptions,
 	cuda_options: *const OrtCUDAProviderOptions
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsAppendExecutionProvider_CUDA` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsAppendExecutionProvider_ROCM(
 	options: *mut OrtSessionOptions,
 	rocm_options: *const OrtROCMProviderOptions
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsAppendExecutionProvider_ROCM` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsAppendExecutionProvider_OpenVINO(
 	options: *mut OrtSessionOptions,
 	provider_options: *const OrtOpenVINOProviderOptions
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsAppendExecutionProvider_OpenVINO` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetGlobalDenormalAsZero(tp_options: *mut OrtThreadingOptions) -> OrtStatusPtr {
@@ -860,7 +860,7 @@ unsafe extern "system" fn CreateArenaCfg(
 	max_dead_bytes_per_chunk: ::core::ffi::c_int,
 	out: *mut *mut OrtArenaCfg
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateArenaCfg` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseArenaCfg(input: *mut OrtArenaCfg) {}
@@ -870,22 +870,22 @@ unsafe extern "system" fn ModelMetadataGetGraphDescription(
 	allocator: *mut OrtAllocator,
 	value: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ModelMetadataGetGraphDescription` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsAppendExecutionProvider_TensorRT(
 	options: *mut OrtSessionOptions,
 	tensorrt_options: *const OrtTensorRTProviderOptions
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsAppendExecutionProvider_TensorRT` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetCurrentGpuDeviceId(device_id: ::core::ffi::c_int) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SetCurrentGpuDeviceId` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetCurrentGpuDeviceId(device_id: *mut ::core::ffi::c_int) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetCurrentGpuDeviceId` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfoGetAttributeArray_float(
@@ -894,7 +894,7 @@ unsafe extern "system" fn KernelInfoGetAttributeArray_float(
 	out: *mut f32,
 	size: *mut usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfoGetAttributeArray_float` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfoGetAttributeArray_int64(
@@ -903,7 +903,7 @@ unsafe extern "system" fn KernelInfoGetAttributeArray_int64(
 	out: *mut i64,
 	size: *mut usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfoGetAttributeArray_int64` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateArenaCfgV2(
@@ -912,7 +912,7 @@ unsafe extern "system" fn CreateArenaCfgV2(
 	num_keys: usize,
 	out: *mut *mut OrtArenaCfg
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateArenaCfgV2` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn AddRunConfigEntry(
@@ -924,7 +924,7 @@ unsafe extern "system" fn AddRunConfigEntry(
 }
 
 unsafe extern "system" fn CreatePrepackedWeightsContainer(out: *mut *mut OrtPrepackedWeightsContainer) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreatePrepackedWeightsContainer` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleasePrepackedWeightsContainer(input: *mut OrtPrepackedWeightsContainer) {}
@@ -936,7 +936,7 @@ unsafe extern "system" fn CreateSessionWithPrepackedWeightsContainer(
 	prepacked_weights_container: *mut OrtPrepackedWeightsContainer,
 	out: *mut *mut OrtSession
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateSessionWithPrepackedWeightsContainer` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateSessionFromArrayWithPrepackedWeightsContainer(
@@ -947,18 +947,18 @@ unsafe extern "system" fn CreateSessionFromArrayWithPrepackedWeightsContainer(
 	prepacked_weights_container: *mut OrtPrepackedWeightsContainer,
 	out: *mut *mut OrtSession
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateSessionFromArrayWithPrepackedWeightsContainer` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsAppendExecutionProvider_TensorRT_V2(
 	options: *mut OrtSessionOptions,
 	tensorrt_options: *const OrtTensorRTProviderOptionsV2
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsAppendExecutionProvider_TensorRT_V2` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateTensorRTProviderOptions(out: *mut *mut OrtTensorRTProviderOptionsV2) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateTensorRTProviderOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn UpdateTensorRTProviderOptions(
@@ -967,7 +967,7 @@ unsafe extern "system" fn UpdateTensorRTProviderOptions(
 	provider_options_values: *const *const ::core::ffi::c_char,
 	num_keys: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`UpdateTensorRTProviderOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetTensorRTProviderOptionsAsString(
@@ -975,25 +975,25 @@ unsafe extern "system" fn GetTensorRTProviderOptionsAsString(
 	allocator: *mut OrtAllocator,
 	ptr: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetTensorRTProviderOptionsAsString` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseTensorRTProviderOptions(input: *mut OrtTensorRTProviderOptionsV2) {}
 
 unsafe extern "system" fn EnableOrtCustomOps(options: *mut OrtSessionOptions) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`EnableOrtCustomOps` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn RegisterAllocator(env: *mut OrtEnv, allocator: *mut OrtAllocator) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`RegisterAllocator` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn UnregisterAllocator(env: *mut OrtEnv, mem_info: *const OrtMemoryInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`UnregisterAllocator` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn IsSparseTensor(value: *const OrtValue, out: *mut ::core::ffi::c_int) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`IsSparseTensor` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateSparseTensorAsOrtValue(
@@ -1003,7 +1003,7 @@ unsafe extern "system" fn CreateSparseTensorAsOrtValue(
 	type_: ONNXTensorElementDataType,
 	out: *mut *mut OrtValue
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateSparseTensorAsOrtValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn FillSparseTensorCoo(
@@ -1015,7 +1015,7 @@ unsafe extern "system" fn FillSparseTensorCoo(
 	indices_data: *const i64,
 	indices_num: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`FillSparseTensorCoo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn FillSparseTensorCsr(
@@ -1029,7 +1029,7 @@ unsafe extern "system" fn FillSparseTensorCsr(
 	outer_indices_data: *const i64,
 	outer_indices_num: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`FillSparseTensorCsr` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn FillSparseTensorBlockSparse(
@@ -1042,7 +1042,7 @@ unsafe extern "system" fn FillSparseTensorBlockSparse(
 	indices_shape_len: usize,
 	indices_data: *const i32
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`FillSparseTensorBlockSparse` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateSparseTensorWithValuesAsOrtValue(
@@ -1055,11 +1055,11 @@ unsafe extern "system" fn CreateSparseTensorWithValuesAsOrtValue(
 	type_: ONNXTensorElementDataType,
 	out: *mut *mut OrtValue
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateSparseTensorWithValuesAsOrtValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn UseCooIndices(ort_value: *mut OrtValue, indices_data: *mut i64, indices_num: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`UseCooIndices` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn UseCsrIndices(
@@ -1069,7 +1069,7 @@ unsafe extern "system" fn UseCsrIndices(
 	outer_data: *mut i64,
 	outer_num: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`UseCsrIndices` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn UseBlockSparseIndices(
@@ -1078,19 +1078,19 @@ unsafe extern "system" fn UseBlockSparseIndices(
 	indices_shape_len: usize,
 	indices_data: *mut i32
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`UseBlockSparseIndices` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetSparseTensorFormat(ort_value: *const OrtValue, out: *mut OrtSparseFormat) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetSparseTensorFormat` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetSparseTensorValuesTypeAndShape(ort_value: *const OrtValue, out: *mut *mut OrtTensorTypeAndShapeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetSparseTensorValuesTypeAndShape` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetSparseTensorValues(ort_value: *const OrtValue, out: *mut *const ::core::ffi::c_void) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetSparseTensorValues` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetSparseTensorIndicesTypeShape(
@@ -1098,7 +1098,7 @@ unsafe extern "system" fn GetSparseTensorIndicesTypeShape(
 	indices_format: OrtSparseIndicesFormat,
 	out: *mut *mut OrtTensorTypeAndShapeInfo
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetSparseTensorIndicesTypeShape` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetSparseTensorIndices(
@@ -1107,19 +1107,19 @@ unsafe extern "system" fn GetSparseTensorIndices(
 	num_indices: *mut usize,
 	indices: *mut *const ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetSparseTensorIndices` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn HasValue(value: *const OrtValue, out: *mut ::core::ffi::c_int) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`HasValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelContext_GetGPUComputeStream(context: *const OrtKernelContext, out: *mut *mut ::core::ffi::c_void) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelContext_GetGPUComputeStream` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetTensorMemoryInfo(value: *const OrtValue, mem_info: *mut *const OrtMemoryInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetTensorMemoryInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetExecutionProviderApi(
@@ -1127,46 +1127,46 @@ unsafe extern "system" fn GetExecutionProviderApi(
 	version: u32,
 	provider_api: *mut *const ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetExecutionProviderApi` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsSetCustomCreateThreadFn(
 	options: *mut OrtSessionOptions,
 	ort_custom_create_thread_fn: OrtCustomCreateThreadFn
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsSetCustomCreateThreadFn` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsSetCustomThreadCreationOptions(
 	options: *mut OrtSessionOptions,
 	ort_custom_thread_creation_options: *mut ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsSetCustomThreadCreationOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsSetCustomJoinThreadFn(
 	options: *mut OrtSessionOptions,
 	ort_custom_join_thread_fn: OrtCustomJoinThreadFn
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsSetCustomJoinThreadFn` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetGlobalCustomCreateThreadFn(
 	tp_options: *mut OrtThreadingOptions,
 	ort_custom_create_thread_fn: OrtCustomCreateThreadFn
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SetGlobalCustomCreateThreadFn` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetGlobalCustomThreadCreationOptions(
 	tp_options: *mut OrtThreadingOptions,
 	ort_custom_thread_creation_options: *mut ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SetGlobalCustomThreadCreationOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetGlobalCustomJoinThreadFn(tp_options: *mut OrtThreadingOptions, ort_custom_join_thread_fn: OrtCustomJoinThreadFn) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SetGlobalCustomJoinThreadFn` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SynchronizeBoundInputs(binding_ptr: *mut OrtIoBinding) -> OrtStatusPtr {
@@ -1181,11 +1181,11 @@ unsafe extern "system" fn SessionOptionsAppendExecutionProvider_CUDA_V2(
 	options: *mut OrtSessionOptions,
 	cuda_options: *const OrtCUDAProviderOptionsV2
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsAppendExecutionProvider_CUDA_V2` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateCUDAProviderOptions(out: *mut *mut OrtCUDAProviderOptionsV2) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateCUDAProviderOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn UpdateCUDAProviderOptions(
@@ -1194,7 +1194,7 @@ unsafe extern "system" fn UpdateCUDAProviderOptions(
 	provider_options_values: *const *const ::core::ffi::c_char,
 	num_keys: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`UpdateCUDAProviderOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetCUDAProviderOptionsAsString(
@@ -1202,7 +1202,7 @@ unsafe extern "system" fn GetCUDAProviderOptionsAsString(
 	allocator: *mut OrtAllocator,
 	ptr: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetCUDAProviderOptionsAsString` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseCUDAProviderOptions(input: *mut OrtCUDAProviderOptionsV2) {}
@@ -1211,7 +1211,7 @@ unsafe extern "system" fn SessionOptionsAppendExecutionProvider_MIGraphX(
 	options: *mut OrtSessionOptions,
 	migraphx_options: *const OrtMIGraphXProviderOptions
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsAppendExecutionProvider_MIGraphX` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn AddExternalInitializers(
@@ -1220,7 +1220,7 @@ unsafe extern "system" fn AddExternalInitializers(
 	initializers: *const *const OrtValue,
 	initializers_num: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`AddExternalInitializers` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateOpAttr(
@@ -1230,7 +1230,7 @@ unsafe extern "system" fn CreateOpAttr(
 	type_: OrtOpAttrType,
 	op_attr: *mut *mut OrtOpAttr
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateOpAttr` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseOpAttr(input: *mut OrtOpAttr) {}
@@ -1249,7 +1249,7 @@ unsafe extern "system" fn CreateOp(
 	output_count: ::core::ffi::c_int,
 	ort_op: *mut *mut OrtOp
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateOp` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn InvokeOp(
@@ -1260,7 +1260,7 @@ unsafe extern "system" fn InvokeOp(
 	output_values: *const *mut OrtValue,
 	output_count: ::core::ffi::c_int
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`InvokeOp` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseOp(input: *mut OrtOp) {}
@@ -1272,11 +1272,11 @@ unsafe extern "system" fn SessionOptionsAppendExecutionProvider(
 	provider_options_values: *const *const ::core::ffi::c_char,
 	num_keys: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsAppendExecutionProvider` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CopyKernelInfo(info: *const OrtKernelInfo, info_copy: *mut *mut OrtKernelInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CopyKernelInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseKernelInfo(input: *mut OrtKernelInfo) {}
@@ -1289,11 +1289,11 @@ unsafe extern "system" fn SessionOptionsAppendExecutionProvider_CANN(
 	options: *mut OrtSessionOptions,
 	cann_options: *const OrtCANNProviderOptions
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsAppendExecutionProvider_CANN` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateCANNProviderOptions(out: *mut *mut OrtCANNProviderOptions) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateCANNProviderOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn UpdateCANNProviderOptions(
@@ -1302,7 +1302,7 @@ unsafe extern "system" fn UpdateCANNProviderOptions(
 	provider_options_values: *const *const ::core::ffi::c_char,
 	num_keys: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`UpdateCANNProviderOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetCANNProviderOptionsAsString(
@@ -1310,7 +1310,7 @@ unsafe extern "system" fn GetCANNProviderOptionsAsString(
 	allocator: *mut OrtAllocator,
 	ptr: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetCANNProviderOptionsAsString` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseCANNProviderOptions(input: *mut OrtCANNProviderOptions) {}
@@ -1328,35 +1328,35 @@ unsafe extern "system" fn SetGlobalIntraOpThreadAffinity(tp_options: *mut OrtThr
 }
 
 unsafe extern "system" fn RegisterCustomOpsLibrary_V2(options: *mut OrtSessionOptions, library_name: *const os_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`RegisterCustomOpsLibrary_V2` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn RegisterCustomOpsUsingFunction(options: *mut OrtSessionOptions, registration_func_name: *const ::core::ffi::c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`RegisterCustomOpsUsingFunction` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfo_GetInputCount(info: *const OrtKernelInfo, out: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfo_GetInputCount` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfo_GetOutputCount(info: *const OrtKernelInfo, out: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfo_GetOutputCount` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfo_GetInputName(info: *const OrtKernelInfo, index: usize, out: *mut ::core::ffi::c_char, size: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfo_GetInputName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfo_GetOutputName(info: *const OrtKernelInfo, index: usize, out: *mut ::core::ffi::c_char, size: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfo_GetOutputName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfo_GetInputTypeInfo(info: *const OrtKernelInfo, index: usize, type_info: *mut *mut OrtTypeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfo_GetInputTypeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfo_GetOutputTypeInfo(info: *const OrtKernelInfo, index: usize, type_info: *mut *mut OrtTypeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfo_GetOutputTypeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfoGetAttribute_tensor(
@@ -1365,7 +1365,7 @@ unsafe extern "system" fn KernelInfoGetAttribute_tensor(
 	allocator: *mut OrtAllocator,
 	out: *mut *mut OrtValue
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfoGetAttribute_tensor` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn HasSessionConfigEntry(
@@ -1373,7 +1373,7 @@ unsafe extern "system" fn HasSessionConfigEntry(
 	config_key: *const ::core::ffi::c_char,
 	out: *mut ::core::ffi::c_int
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`HasSessionConfigEntry` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetSessionConfigEntry(
@@ -1382,18 +1382,18 @@ unsafe extern "system" fn GetSessionConfigEntry(
 	config_value: *mut ::core::ffi::c_char,
 	size: *mut usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetSessionConfigEntry` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsAppendExecutionProvider_Dnnl(
 	options: *mut OrtSessionOptions,
 	dnnl_options: *const OrtDnnlProviderOptions
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsAppendExecutionProvider_Dnnl` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateDnnlProviderOptions(out: *mut *mut OrtDnnlProviderOptions) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateDnnlProviderOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn UpdateDnnlProviderOptions(
@@ -1402,7 +1402,7 @@ unsafe extern "system" fn UpdateDnnlProviderOptions(
 	provider_options_values: *const *const ::core::ffi::c_char,
 	num_keys: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`UpdateDnnlProviderOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetDnnlProviderOptionsAsString(
@@ -1410,21 +1410,21 @@ unsafe extern "system" fn GetDnnlProviderOptionsAsString(
 	allocator: *mut OrtAllocator,
 	ptr: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetDnnlProviderOptionsAsString` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseDnnlProviderOptions(input: *mut OrtDnnlProviderOptions) {}
 
 unsafe extern "system" fn KernelInfo_GetNodeName(info: *const OrtKernelInfo, out: *mut ::core::ffi::c_char, size: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfo_GetNodeName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfo_GetLogger(info: *const OrtKernelInfo, logger: *mut *const OrtLogger) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfo_GetLogger` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelContext_GetLogger(context: *const OrtKernelContext, logger: *mut *const OrtLogger) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelContext_GetLogger` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Logger_LogMessage(
@@ -1439,7 +1439,7 @@ unsafe extern "system" fn Logger_LogMessage(
 }
 
 unsafe extern "system" fn Logger_GetLoggingSeverityLevel(logger: *const OrtLogger, out: *mut OrtLoggingLevel) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Logger_GetLoggingSeverityLevel` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfoGetConstantInput_tensor(
@@ -1448,15 +1448,15 @@ unsafe extern "system" fn KernelInfoGetConstantInput_tensor(
 	is_constant: *mut ::core::ffi::c_int,
 	out: *mut *const OrtValue
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfoGetConstantInput_tensor` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CastTypeInfoToOptionalTypeInfo(type_info: *const OrtTypeInfo, out: *mut *const OrtOptionalTypeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CastTypeInfoToOptionalTypeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetOptionalContainedTypeInfo(optional_type_info: *const OrtOptionalTypeInfo, out: *mut *mut OrtTypeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetOptionalContainedTypeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetResizedStringTensorElementBuffer(
@@ -1465,7 +1465,7 @@ unsafe extern "system" fn GetResizedStringTensorElementBuffer(
 	length_in_bytes: usize,
 	buffer: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetResizedStringTensorElementBuffer` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelContext_GetAllocator(
@@ -1473,7 +1473,7 @@ unsafe extern "system" fn KernelContext_GetAllocator(
 	mem_info: *const OrtMemoryInfo,
 	out: *mut *mut OrtAllocator
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelContext_GetAllocator` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetBuildInfoString() -> *const ::core::ffi::c_char {
@@ -1481,7 +1481,7 @@ unsafe extern "system" fn GetBuildInfoString() -> *const ::core::ffi::c_char {
 }
 
 unsafe extern "system" fn CreateROCMProviderOptions(out: *mut *mut OrtROCMProviderOptions) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateROCMProviderOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn UpdateROCMProviderOptions(
@@ -1490,7 +1490,7 @@ unsafe extern "system" fn UpdateROCMProviderOptions(
 	provider_options_values: *const *const ::core::ffi::c_char,
 	num_keys: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`UpdateROCMProviderOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetROCMProviderOptionsAsString(
@@ -1498,7 +1498,7 @@ unsafe extern "system" fn GetROCMProviderOptionsAsString(
 	allocator: *mut OrtAllocator,
 	ptr: *mut *mut ::core::ffi::c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetROCMProviderOptionsAsString` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseROCMProviderOptions(input: *mut OrtROCMProviderOptions) {}
@@ -1512,7 +1512,7 @@ unsafe extern "system" fn CreateAndRegisterAllocatorV2(
 	provider_options_values: *const *const ::core::ffi::c_char,
 	num_keys: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateAndRegisterAllocatorV2` is not implemented by this `ort` backend")
 }
 
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
@@ -1528,7 +1528,7 @@ unsafe extern "system" fn RunAsync(
 	run_async_callback: RunAsyncCallbackFn,
 	user_data: *mut ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`RunAsync` is not implemented by this `ort` backend")
 }
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -1540,7 +1540,7 @@ unsafe fn RunAsync(
 	output_names: &[&str],
 	outputs: &mut [*mut OrtValue]
 ) -> core::pin::Pin<alloc::boxed::Box<dyn core::future::Future<Output = OrtStatusPtr>>> {
-	Box::pin(async { Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented") })
+	Box::pin(async { Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`RunAsync` is not implemented by this `ort` backend") })
 }
 
 unsafe extern "system" fn UpdateTensorRTProviderOptionsWithValue(
@@ -1548,7 +1548,7 @@ unsafe extern "system" fn UpdateTensorRTProviderOptionsWithValue(
 	key: *const ::core::ffi::c_char,
 	value: *mut ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`UpdateTensorRTProviderOptionsWithValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetTensorRTProviderOptionsByName(
@@ -1556,7 +1556,7 @@ unsafe extern "system" fn GetTensorRTProviderOptionsByName(
 	key: *const ::core::ffi::c_char,
 	ptr: *mut *mut ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetTensorRTProviderOptionsByName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn UpdateCUDAProviderOptionsWithValue(
@@ -1564,7 +1564,7 @@ unsafe extern "system" fn UpdateCUDAProviderOptionsWithValue(
 	key: *const ::core::ffi::c_char,
 	value: *mut ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`UpdateCUDAProviderOptionsWithValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetCUDAProviderOptionsByName(
@@ -1572,7 +1572,7 @@ unsafe extern "system" fn GetCUDAProviderOptionsByName(
 	key: *const ::core::ffi::c_char,
 	ptr: *mut *mut ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetCUDAProviderOptionsByName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelContext_GetResource(
@@ -1581,7 +1581,7 @@ unsafe extern "system" fn KernelContext_GetResource(
 	resource_id: ::core::ffi::c_int,
 	resource: *mut *mut ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelContext_GetResource` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetUserLoggingFunction(
@@ -1593,7 +1593,7 @@ unsafe extern "system" fn SetUserLoggingFunction(
 }
 
 unsafe extern "system" fn ShapeInferContext_GetInputCount(context: *const OrtShapeInferContext, out: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ShapeInferContext_GetInputCount` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ShapeInferContext_GetInputTypeShape(
@@ -1601,7 +1601,7 @@ unsafe extern "system" fn ShapeInferContext_GetInputTypeShape(
 	index: usize,
 	info: *mut *mut OrtTensorTypeAndShapeInfo
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ShapeInferContext_GetInputTypeShape` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ShapeInferContext_GetAttribute(
@@ -1609,7 +1609,7 @@ unsafe extern "system" fn ShapeInferContext_GetAttribute(
 	attr_name: *const ::core::ffi::c_char,
 	attr: *mut *const OrtOpAttr
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ShapeInferContext_GetAttribute` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ShapeInferContext_SetOutputTypeShape(
@@ -1617,7 +1617,7 @@ unsafe extern "system" fn ShapeInferContext_SetOutputTypeShape(
 	index: usize,
 	info: *const OrtTensorTypeAndShapeInfo
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ShapeInferContext_SetOutputTypeShape` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetSymbolicDimensions(
@@ -1635,7 +1635,7 @@ unsafe extern "system" fn ReadOpAttr(
 	len: usize,
 	out: *mut usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ReadOpAttr` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetDeterministicCompute(options: *mut OrtSessionOptions, value: bool) -> OrtStatusPtr {
@@ -1649,7 +1649,7 @@ unsafe extern "system" fn KernelContext_ParallelFor(
 	num_batch: usize,
 	usr_data: *mut ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelContext_ParallelFor` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsAppendExecutionProvider_OpenVINO_V2(
@@ -1658,7 +1658,7 @@ unsafe extern "system" fn SessionOptionsAppendExecutionProvider_OpenVINO_V2(
 	provider_options_values: *const *const ::core::ffi::c_char,
 	num_keys: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsAppendExecutionProvider_OpenVINO_V2` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsAppendExecutionProvider_VitisAI(
@@ -1667,7 +1667,7 @@ unsafe extern "system" fn SessionOptionsAppendExecutionProvider_VitisAI(
 	provider_options_values: *const *const ::core::ffi::c_char,
 	num_keys: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsAppendExecutionProvider_VitisAI` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelContext_GetScratchBuffer(
@@ -1676,11 +1676,11 @@ unsafe extern "system" fn KernelContext_GetScratchBuffer(
 	count_or_bytes: usize,
 	out: *mut *mut ::core::ffi::c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelContext_GetScratchBuffer` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn KernelInfoGetAllocator(info: *const OrtKernelInfo, mem_type: OrtMemType, out: *mut *mut OrtAllocator) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfoGetAllocator` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn AddExternalInitializersFromMemory(
@@ -1690,11 +1690,11 @@ unsafe extern "system" fn AddExternalInitializersFromMemory(
 	external_initializer_file_lengths: *const usize,
 	num_external_initializer_files: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`AddExternalInitializersFromMemory` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateLoraAdapter(adapter_file_path: *const os_char, allocator: *mut OrtAllocator, out: *mut *mut OrtLoraAdapter) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateLoraAdapter` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateLoraAdapterFromArray(
@@ -1703,13 +1703,13 @@ unsafe extern "system" fn CreateLoraAdapterFromArray(
 	allocator: *mut OrtAllocator,
 	out: *mut *mut OrtLoraAdapter
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateLoraAdapterFromArray` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseLoraAdapter(input: *mut OrtLoraAdapter) {}
 
 unsafe extern "system" fn RunOptionsAddActiveLoraAdapter(options: *mut OrtRunOptions, adapter: *const OrtLoraAdapter) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`RunOptionsAddActiveLoraAdapter` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SetEpDynamicOptions(
@@ -1718,7 +1718,7 @@ unsafe extern "system" fn SetEpDynamicOptions(
 	values: *const *const ::core::ffi::c_char,
 	kv_len: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SetEpDynamicOptions` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseValueInfo(input: *mut OrtValueInfo) {}
@@ -1730,11 +1730,11 @@ unsafe extern "system" fn ReleaseGraph(input: *mut OrtGraph) {}
 unsafe extern "system" fn ReleaseModel(input: *mut OrtModel) {}
 
 unsafe extern "system" fn GetValueInfoName(value_info: *const OrtValueInfo, name: *mut *const ::core::ffi::c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetValueInfoName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetValueInfoTypeInfo(value_info: *const OrtValueInfo, type_info: *mut *const OrtTypeInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetValueInfoTypeInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetModelEditorApi() -> *const OrtModelEditorApi {
@@ -1750,7 +1750,7 @@ unsafe extern "system" fn CreateTensorWithDataAndDeleterAsOrtValue(
 	r#type: ONNXTensorElementDataType,
 	out: *mut *mut OrtValue
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateTensorWithDataAndDeleterAsOrtValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsSetLoadCancellationFlag(options: *mut OrtSessionOptions, cancel: bool) -> OrtStatusPtr {
@@ -1796,7 +1796,7 @@ unsafe extern "system" fn UnregisterExecutionProviderLibrary(env: *mut OrtEnv, r
 }
 
 unsafe extern "system" fn GetEpDevices(env: *const OrtEnv, ep_devices: *mut *const *const OrtEpDevice, num_ep_devices: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetEpDevices` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsAppendExecutionProvider_V2(
@@ -1808,7 +1808,7 @@ unsafe extern "system" fn SessionOptionsAppendExecutionProvider_V2(
 	ep_option_vals: *const *const ::core::ffi::c_char,
 	num_ep_options: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsAppendExecutionProvider_V2` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionOptionsSetEpSelectionPolicy(
@@ -1872,12 +1872,12 @@ unsafe extern "system" fn GetEpApi() -> *const OrtEpApi {
 
 unsafe extern "system" fn GetTensorSizeInBytes(ort_value: *const OrtValue, size: *mut usize) -> OrtStatusPtr {
 	unsafe { *size = 0 };
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetTensorSizeInBytes` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn AllocatorGetStats(ort_allocator: *const OrtAllocator, out: *mut *mut OrtKeyValuePairs) -> OrtStatusPtr {
 	unsafe { *out = ptr::null_mut() };
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`AllocatorGetStats` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateMemoryInfo_V2(
@@ -1891,7 +1891,7 @@ unsafe extern "system" fn CreateMemoryInfo_V2(
 	out: *mut *mut OrtMemoryInfo
 ) -> OrtStatusPtr {
 	unsafe { *out = ptr::null_mut() };
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateMemoryInfo_V2` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn MemoryInfoGetDeviceMemType(ptr: *const OrtMemoryInfo) -> OrtDeviceMemoryType {
@@ -1907,11 +1907,11 @@ unsafe extern "system" fn ValueInfo_GetValueProducer(
 	producer_node: *mut *const OrtNode,
 	producer_output_index: *mut usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ValueInfo_GetValueProducer` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ValueInfo_GetValueNumConsumers(value_info: *const OrtValueInfo, num_consumers: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ValueInfo_GetValueNumConsumers` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ValueInfo_GetValueConsumers(
@@ -1920,51 +1920,51 @@ unsafe extern "system" fn ValueInfo_GetValueConsumers(
 	input_indices: *mut i64,
 	num_consumers: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ValueInfo_GetValueConsumers` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ValueInfo_GetInitializerValue(value_info: *const OrtValueInfo, initializer_value: *mut *const OrtValue) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ValueInfo_GetInitializerValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ValueInfo_GetExternalInitializerInfo(value_info: *const OrtValueInfo, info: *mut *mut OrtExternalInitializerInfo) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ValueInfo_GetExternalInitializerInfo` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ValueInfo_IsRequiredGraphInput(value_info: *const OrtValueInfo, is_required_graph_input: *mut bool) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ValueInfo_IsRequiredGraphInput` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ValueInfo_IsOptionalGraphInput(value_info: *const OrtValueInfo, is_optional_graph_input: *mut bool) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ValueInfo_IsOptionalGraphInput` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ValueInfo_IsGraphOutput(value_info: *const OrtValueInfo, is_graph_output: *mut bool) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ValueInfo_IsGraphOutput` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ValueInfo_IsConstantInitializer(value_info: *const OrtValueInfo, is_constant_initializer: *mut bool) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ValueInfo_IsConstantInitializer` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ValueInfo_IsFromOuterScope(value_info: *const OrtValueInfo, is_from_outer_scope: *mut bool) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ValueInfo_IsFromOuterScope` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetName(graph: *const OrtGraph, graph_name: *mut *const c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetModelPath(graph: *const OrtGraph, model_path: *mut *const os_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetModelPath` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetOnnxIRVersion(graph: *const OrtGraph, onnx_ir_version: *mut i64) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetOnnxIRVersion` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetNumOperatorSets(graph: *const OrtGraph, num_operator_sets: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetNumOperatorSets` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetOperatorSets(
@@ -1973,43 +1973,43 @@ unsafe extern "system" fn Graph_GetOperatorSets(
 	opset_versions: *mut i64,
 	num_operator_sets: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetOperatorSets` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetNumInputs(graph: *const OrtGraph, num_inputs: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetNumInputs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetInputs(graph: *const OrtGraph, inputs: *mut *const OrtValueInfo, num_inputs: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetInputs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetNumOutputs(graph: *const OrtGraph, num_outputs: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetNumOutputs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetOutputs(graph: *const OrtGraph, outputs: *mut *const OrtValueInfo, num_outputs: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetOutputs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetNumInitializers(graph: *const OrtGraph, num_initializers: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetNumInitializers` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetInitializers(graph: *const OrtGraph, initializers: *mut *const OrtValueInfo, num_initializers: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetInitializers` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetNumNodes(graph: *const OrtGraph, num_nodes: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetNumNodes` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetNodes(graph: *const OrtGraph, nodes: *mut *const OrtNode, num_nodes: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetNodes` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetParentNode(graph: *const OrtGraph, node: *mut *const OrtNode) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetParentNode` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetGraphView(
@@ -2018,79 +2018,79 @@ unsafe extern "system" fn Graph_GetGraphView(
 	num_nodes: usize,
 	dst_graph: *mut *mut OrtGraph
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetGraphView` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetId(node: *const OrtNode, node_id: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetId` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetName(node: *const OrtNode, node_name: *mut *const c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetOperatorType(node: *const OrtNode, operator_type: *mut *const c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetOperatorType` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetDomain(node: *const OrtNode, domain_name: *mut *const c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetDomain` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetSinceVersion(node: *const OrtNode, since_version: *mut i32) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetSinceVersion` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetNumInputs(node: *const OrtNode, num_inputs: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetNumInputs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetInputs(node: *const OrtNode, inputs: *mut *const OrtValueInfo, num_inputs: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetInputs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetNumOutputs(node: *const OrtNode, num_outputs: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetNumOutputs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetOutputs(node: *const OrtNode, outputs: *mut *const OrtValueInfo, num_outputs: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetOutputs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetNumImplicitInputs(node: *const OrtNode, num_implicit_inputs: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetNumImplicitInputs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetImplicitInputs(node: *const OrtNode, implicit_inputs: *mut *const OrtValueInfo, num_implicit_inputs: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetImplicitInputs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetNumAttributes(node: *const OrtNode, num_attributes: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetNumAttributes` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetAttributes(node: *const OrtNode, attributes: *mut *const OrtOpAttr, num_attributes: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetAttributes` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetAttributeByName(node: *const OrtNode, attribute_name: *const c_char, attribute: *mut *const OrtOpAttr) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetAttributeByName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn OpAttr_GetTensorAttributeAsOrtValue(attribute: *const OrtOpAttr, attr_tensor: *mut *mut OrtValue) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`OpAttr_GetTensorAttributeAsOrtValue` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn OpAttr_GetType(attribute: *const OrtOpAttr, r#type: *mut OrtOpAttrType) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`OpAttr_GetType` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn OpAttr_GetName(attribute: *const OrtOpAttr, name: *mut *const c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`OpAttr_GetName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetNumSubgraphs(node: *const OrtNode, num_subgraphs: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetNumSubgraphs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetSubgraphs(
@@ -2099,15 +2099,15 @@ unsafe extern "system" fn Node_GetSubgraphs(
 	num_subgraphs: usize,
 	attribute_names: *mut *const c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetSubgraphs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetGraph(node: *const OrtNode, graph: *mut *const OrtGraph) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetGraph` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Node_GetEpName(node: *const OrtNode, out: *mut *const c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Node_GetEpName` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseExternalInitializerInfo(value: *mut OrtExternalInitializerInfo) {}
@@ -2140,23 +2140,23 @@ unsafe extern "system" fn CreateSharedAllocator(
 	allocator_options: *const OrtKeyValuePairs,
 	allocator: *mut *mut OrtAllocator
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateSharedAllocator` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetSharedAllocator(env: *mut OrtEnv, mem_info: *const OrtMemoryInfo, allocator: *mut *mut OrtAllocator) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetSharedAllocator` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn ReleaseSharedAllocator(env: *mut OrtEnv, ep_device: *const OrtEpDevice, mem_type: OrtDeviceMemoryType) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`ReleaseSharedAllocator` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetTensorData(value: *const OrtValue, out: *mut *const c_void) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetTensorData` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetSessionOptionsConfigEntries(options: *const OrtSessionOptions, out: *mut *mut OrtKeyValuePairs) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetSessionOptionsConfigEntries` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionGetMemoryInfoForInputs(
@@ -2164,7 +2164,7 @@ unsafe extern "system" fn SessionGetMemoryInfoForInputs(
 	inputs_memory_info: *mut *const OrtMemoryInfo,
 	num_inputs: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetMemoryInfoForInputs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionGetMemoryInfoForOutputs(
@@ -2172,7 +2172,7 @@ unsafe extern "system" fn SessionGetMemoryInfoForOutputs(
 	outputs_memory_info: *mut *const OrtMemoryInfo,
 	num_outputs: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetMemoryInfoForOutputs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SessionGetEpDeviceForInputs(
@@ -2180,7 +2180,7 @@ unsafe extern "system" fn SessionGetEpDeviceForInputs(
 	inputs_ep_devices: *mut *const OrtEpDevice,
 	num_inputs: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetEpDeviceForInputs` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateSyncStreamForEpDevice(
@@ -2188,7 +2188,7 @@ unsafe extern "system" fn CreateSyncStreamForEpDevice(
 	stream_options: *const OrtKeyValuePairs,
 	stream: *mut *mut OrtSyncStream
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateSyncStreamForEpDevice` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn SyncStream_GetHandle(stream: *mut OrtSyncStream) -> *mut c_void {
@@ -2204,11 +2204,11 @@ unsafe extern "system" fn CopyTensors(
 	stream: *mut OrtSyncStream,
 	num_tensors: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CopyTensors` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn Graph_GetModelMetadata(graph: *mut OrtGraph, out: *mut *mut OrtModelMetadata) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Graph_GetModelMetadata` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn GetModelCompatibilityForEpDevices(
@@ -2217,7 +2217,7 @@ unsafe extern "system" fn GetModelCompatibilityForEpDevices(
 	compatibility_info: *const c_char,
 	out_status: *mut OrtCompiledModelCompatibility
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetModelCompatibilityForEpDevices` is not implemented by this `ort` backend")
 }
 
 unsafe extern "system" fn CreateExternalInitializerInfo(
@@ -2226,7 +2226,7 @@ unsafe extern "system" fn CreateExternalInitializerInfo(
 	byte_size: usize,
 	out: *mut *mut OrtExternalInitializerInfo
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateExternalInitializerInfo` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
@@ -2236,22 +2236,22 @@ unsafe extern "system" fn TensorTypeAndShape_HasShape(info: *const OrtTensorType
 
 #[cfg(feature = "api-24")]
 unsafe extern "system" fn KernelInfo_GetConfigEntries(info: *const OrtKernelInfo, out: *mut *mut OrtKeyValuePairs) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfo_GetConfigEntries` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
 unsafe extern "system" fn KernelInfo_GetOperatorDomain(info: *const OrtKernelInfo, out: *mut c_char, size: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfo_GetOperatorDomain` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
 unsafe extern "system" fn KernelInfo_GetOperatorType(info: *const OrtKernelInfo, out: *mut c_char, size: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfo_GetOperatorType` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
 unsafe extern "system" fn KernelInfo_GetOperatorSinceVersion(info: *const OrtKernelInfo, since_version: *mut i32) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfo_GetOperatorSinceVersion` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
@@ -2265,17 +2265,17 @@ unsafe extern "system" fn SessionGetEpDeviceForOutputs(
 	outputs_ep_devices: *mut *const OrtEpDevice,
 	num_outputs: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionGetEpDeviceForOutputs` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
 unsafe extern "system" fn GetNumHardwareDevices(env: *const OrtEnv, num_devices: *mut usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetNumHardwareDevices` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
 unsafe extern "system" fn GetHardwareDevices(env: *const OrtEnv, devices: *mut *const OrtHardwareDevice, num_devices: usize) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetHardwareDevices` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
@@ -2285,7 +2285,7 @@ unsafe extern "system" fn GetHardwareDeviceEpIncompatibilityDetails(
 	hw: *const OrtHardwareDevice,
 	details: *mut *mut OrtDeviceEpIncompatibilityDetails
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetHardwareDeviceEpIncompatibilityDetails` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
@@ -2293,7 +2293,7 @@ unsafe extern "system" fn DeviceEpIncompatibilityDetails_GetReasonsBitmask(
 	details: *const OrtDeviceEpIncompatibilityDetails,
 	reasons_bitmask: *mut u32
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`DeviceEpIncompatibilityDetails_GetReasonsBitmask` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
@@ -2301,12 +2301,12 @@ unsafe extern "system" fn DeviceEpIncompatibilityDetails_GetNotes(
 	details: *const OrtDeviceEpIncompatibilityDetails,
 	notes: *mut *const c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`DeviceEpIncompatibilityDetails_GetNotes` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
 unsafe extern "system" fn DeviceEpIncompatibilityDetails_GetErrorCode(details: *const OrtDeviceEpIncompatibilityDetails, error_code: *mut i32) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`DeviceEpIncompatibilityDetails_GetErrorCode` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
@@ -2319,7 +2319,7 @@ unsafe extern "system" fn GetCompatibilityInfoFromModel(
 	allocator: *mut OrtAllocator,
 	compatibility_info: *mut *mut c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetCompatibilityInfoFromModel` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
@@ -2330,12 +2330,12 @@ unsafe extern "system" fn GetCompatibilityInfoFromModelBytes(
 	allocator: *mut OrtAllocator,
 	compatibility_info: *mut *mut c_char
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetCompatibilityInfoFromModelBytes` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
 unsafe extern "system" fn CreateEnvWithOptions(options: *const OrtEnvCreationOptions, out: *mut *mut OrtEnv) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`CreateEnvWithOptions` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
@@ -2344,12 +2344,12 @@ unsafe extern "system" fn Session_GetEpGraphAssignmentInfo(
 	ep_subgraphs: *mut *const *const OrtEpAssignedSubgraph,
 	num_ep_subgraphs: *mut usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`Session_GetEpGraphAssignmentInfo` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
 unsafe extern "system" fn EpAssignedSubgraph_GetEpName(ep_subgraph: *const OrtEpAssignedSubgraph, out: *mut *const c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`EpAssignedSubgraph_GetEpName` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
@@ -2358,22 +2358,22 @@ unsafe extern "system" fn EpAssignedSubgraph_GetNodes(
 	ep_nodes: *mut *const *const OrtEpAssignedNode,
 	num_ep_nodes: *mut usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`EpAssignedSubgraph_GetNodes` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
 unsafe extern "system" fn EpAssignedNode_GetName(ep_node: *const OrtEpAssignedNode, out: *mut *const c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`EpAssignedNode_GetName` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
 unsafe extern "system" fn EpAssignedNode_GetDomain(ep_node: *const OrtEpAssignedNode, out: *mut *const c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`EpAssignedNode_GetDomain` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
 unsafe extern "system" fn EpAssignedNode_GetOperatorType(ep_node: *const OrtEpAssignedNode, out: *mut *const c_char) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`EpAssignedNode_GetOperatorType` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-24")]
@@ -2386,7 +2386,7 @@ unsafe extern "system" fn GetTensorElementTypeAndShapeDataReference(
 	shape_data: *mut *const i64,
 	shape_data_count: *mut usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetTensorElementTypeAndShapeDataReference` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-25")]
@@ -2407,27 +2407,27 @@ unsafe extern "system" fn KernelInfoGetAttributeArray_string(
 	out: *mut *mut *mut c_char,
 	size: *mut usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelInfoGetAttributeArray_string` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-25")]
 unsafe extern "system" fn SetPerSessionThreadPoolCallbacks(env: *mut OrtEnv, config: *const OrtThreadPoolCallbacksConfig) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SetPerSessionThreadPoolCallbacks` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-27")]
 unsafe extern "system" fn GetMemPatternEnabled(options: *const OrtSessionOptions, out: *mut ::core::ffi::c_int) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetMemPatternEnabled` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-27")]
 unsafe extern "system" fn GetSessionExecutionMode(options: *const OrtSessionOptions, out: *mut ExecutionMode) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`GetSessionExecutionMode` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-27")]
 unsafe extern "system" fn SessionReleaseCapturedGraph(session: *mut OrtSession, graph_annotation_id: ::core::ffi::c_int) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionReleaseCapturedGraph` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-28")]
@@ -2438,7 +2438,7 @@ unsafe extern "system" fn GetExperimentalFunction(name: *const c_char) -> *const
 #[cfg(feature = "api-28")]
 unsafe extern "system" fn KernelContext_GetSyncStream(context: *const OrtKernelContext, out: *mut *mut OrtSyncStream) -> OrtStatusPtr {
 	unsafe { *out = ptr::null_mut() };
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelContext_GetSyncStream` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-29")]
@@ -2447,7 +2447,7 @@ unsafe extern "system" fn SessionOptionsSetWeightlessSourceModelBuffer(
 	source_model_data: *const c_void,
 	source_model_data_length: usize
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsSetWeightlessSourceModelBuffer` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-30")]
@@ -2457,7 +2457,7 @@ unsafe extern "system" fn KernelContext_GetPreallocatedOutput(
 	output: *mut *mut OrtValue
 ) -> OrtStatusPtr {
 	unsafe { *output = ptr::null_mut() };
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`KernelContext_GetPreallocatedOutput` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-31")]
@@ -2466,7 +2466,7 @@ unsafe extern "system" fn SessionOptionsSetEpContextDataReadFunc(
 	read_func: OrtReadNamedBufferFunc,
 	state: *mut c_void
 ) -> OrtStatusPtr {
-	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "Unimplemented")
+	Error::new_sys(OrtErrorCode::ORT_NOT_IMPLEMENTED, "`SessionOptionsSetEpContextDataReadFunc` is not implemented by this `ort` backend")
 }
 
 #[cfg(feature = "api-31")]

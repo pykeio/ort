@@ -23,9 +23,13 @@ pub fn get(var: &str) -> Option<String> {
 }
 
 pub fn get_any(vars: &[&str]) -> Option<String> {
+	get_any_named(vars).map(|(_, value)| value)
+}
+
+pub fn get_any_named<'v>(vars: &[&'v str]) -> Option<(&'v str, String)> {
 	for var in vars {
 		if let Some(r) = get(var) {
-			return Some(r);
+			return Some((var, r));
 		}
 	}
 	None
@@ -41,5 +45,5 @@ pub fn target_dir() -> PathBuf {
 	} else {
 		ancestors.next()
 	};
-	target_dir.expect("").to_path_buf()
+	target_dir.expect("`OUT_DIR` should be inside of the target directory").to_path_buf()
 }

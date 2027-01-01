@@ -258,6 +258,9 @@ pub type DynValue = Value<DynValueTypeMarker>;
 )]
 pub trait ValueTypeMarker {
 	#[doc(hidden)]
+	const IS_DYN_VALUE: bool = false;
+
+	#[doc(hidden)]
 	fn fmt(f: &mut fmt::Formatter) -> fmt::Result;
 
 	private_trait!();
@@ -313,6 +316,8 @@ impl DowncastableTarget for DynValueTypeMarker {
 #[derive(Debug)]
 pub struct DynValueTypeMarker;
 impl ValueTypeMarker for DynValueTypeMarker {
+	const IS_DYN_VALUE: bool = true;
+
 	fn fmt(f: &mut fmt::Formatter) -> fmt::Result {
 		f.write_str("DynValue")
 	}

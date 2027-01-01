@@ -288,8 +288,13 @@ fn extract_tensor<Type: TensorValueTypeMarker + ?Sized>(value: &Value<Type>, exp
 				let memory_info = value.memory_info();
 				if !memory_info.is_cpu_accessible() {
 					return Err(Error::new(format!(
-						"Cannot extract from value on device `{}`, which is not CPU accessible; copy the tensor to the CPU with `Tensor::to` first",
-						memory_info.allocation_device().as_str()
+						"Cannot extract from value on device `{}`, which is not CPU accessible; copy the tensor to the CPU with `Tensor::to` first{}",
+						memory_info.allocation_device().as_str(),
+						if Type::IS_DYN_VALUE {
+							" (this is a `DynValue`, so downcast it to a tensor: `value.view().downcast::<DynTensorValueType>()?.to(AllocationDevice::CPU, 0)?`)"
+						} else {
+							""
+						}
 					)));
 				}
 			}
@@ -297,7 +302,7 @@ fn extract_tensor<Type: TensorValueTypeMarker + ?Sized>(value: &Value<Type>, exp
 			if *ty == expected_ty {
 				Ok((value.ptr().cast_mut(), shape))
 			} else {
-				Err(element_type_error(expected_ty, *ty))
+				Err(element_type_error(expected_ty, *ty, Type::IS_DYN_VALUE))
 			}
 		}
 		t => {
@@ -312,7 +317,7 @@ fn extract_tensor<Type: TensorValueTypeMarker + ?Sized>(value: &Value<Type>, exp
 }
 
 #[cold]
-fn element_type_error(expected: TensorElementType, actual: TensorElementType) -> Error {
+fn element_type_error(expected: TensorElementType, actual: TensorElementType, is_dyn_value: bool) -> Error {
 	let hint = match actual {
 		TensorElementType::String => "read string tensors with `try_extract_strings` instead".into(),
 		TensorElementType::Float16 | TensorElementType::Bfloat16 => {
@@ -334,7 +339,14 @@ fn element_type_error(expected: TensorElementType, actual: TensorElementType) ->
 		| TensorElementType::Uint64 => {
 			format!("`ort` never converts between types, so extract it as `{actual}`, then convert the elements")
 		}
-		_ => format!("Rust has no equivalent for `{actual}`, so its data can only be read with `DynTensor::data_ptr`")
+		_ => format!(
+			"Rust has no equivalent for `{actual}`, so its data can only be read with `DynTensor::data_ptr`{}",
+			if is_dyn_value {
+				" (this is a `DynValue`, so downcast it to a tensor: `value.view().downcast::<DynTensorValueType>()?.data_ptr()`)"
+			} else {
+				""
+			}
+		)
 	};
 	Error::new_with_code(ErrorCode::InvalidArgument, format!("Cannot extract Tensor<{expected}> from Tensor<{actual}>; {hint}"))
 }
@@ -657,6 +669,13 @@ mod tests {
 		};
 		let err = tensor.try_extract_tensor::<f32>().expect_err("CUDA memory is not CPU accessible");
 		assert!(err.message().contains("not CPU accessible"), "{err}");
+		assert!(err.message().ends_with("with `Tensor::to` first"), "{err}");
+		let err = tensor
+			.view()
+			.into_dyn()
+			.try_extract_tensor::<f32>()
+			.expect_err("CUDA memory is not CPU accessible");
+		assert!(err.message().contains("downcast::<DynTensorValueType>()?.to("), "{err}");
 		assert!(tensor.try_extract_tensor_mut::<f32>().is_err());
 		assert!(catch_unwind(AssertUnwindSafe(|| tensor[[0]])).is_err());
 		Ok(())

@@ -162,7 +162,7 @@ impl OutputSelector {
 						return Err(Error::new_with_code(
 							ErrorCode::InvalidArgument,
 							format!(
-								"the value preallocated for output `{name}` is still in use; every value returned for this output by a previous run must be dropped before it can be overwritten by another run (use `Tensor::try_clone` to keep a copy of its contents)"
+								"the value preallocated for output `{name}` is still in use; every value returned for this output by a previous run must be dropped before it can be overwritten by another run (to keep its contents, make a copy with `value.view().downcast::<DynTensorValueType>()?.try_clone()?`)"
 							)
 						));
 					}

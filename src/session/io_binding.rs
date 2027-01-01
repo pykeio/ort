@@ -327,7 +327,7 @@ impl IoBinding {
 					return Err(Error::new_with_code(
 						ErrorCode::InvalidArgument,
 						format!(
-							"the tensor bound to output '{name}' is still in use; drop the value that the previous run returned for this output before starting another run, which would overwrite it (to keep its contents, make a copy with `Tensor::try_clone`)"
+							"the tensor bound to output '{name}' is still in use; drop the value that the previous run returned for this output before starting another run, which would overwrite it (to keep its contents, make a copy with `value.view().downcast::<DynTensorValueType>()?.try_clone()?`)"
 						)
 					));
 				}

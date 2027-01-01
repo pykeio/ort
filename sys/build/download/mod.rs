@@ -132,11 +132,12 @@ pub fn describe_failure(url: &str, is_mirror: bool, cause: &Error) -> String {
 	}
 	text.push_str(&format!(
 		"If downloading isn't possible here (sandbox, container, offline CI), do one of the following:\n\
+		- bring the cache: build once with network access, copy ort's cache folder to this machine, and set ORT_CACHE_DIR to its absolute path\n\
 		- link to an installed ONNX Runtime that has a libonnxruntime.pc file: enable the `pkg-config` feature of `ort`\n\
-		- link to a folder with ONNX Runtime libraries: set ORT_LIB_PATH=/absolute/path/to/folder\n\
+		- link to a folder with ONNX Runtime libraries: set ORT_LIB_PATH=/absolute/path/to/folder (and ORT_PREFER_DYNAMIC_LINK=1 if it has shared libraries)\n\
 		- load a shared library when your program starts: enable the `load-dynamic` feature of `ort`\n\
 		- download from your own server: set ORT_MIRROR=https://example.com/folder\n\
-		See {LINKING_URL}"
+		See {LINKING_URL}#building-without-network-access"
 	));
 	text
 }

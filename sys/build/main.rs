@@ -70,17 +70,7 @@ fn main() {
 	if let Some((lib_dir_var, lib_dir)) = vars::get_any_named(vars::SYSTEM_LIB_PATH) {
 		let lib_dir = PathBuf::from(lib_dir);
 		if dynamic_link::prefer_dynamic_linking() {
-			if let Some(missing) = hints::missing_dylib(&lib_dir) {
-				log::warning!(
-					"ORT_PREFER_DYNAMIC_LINK is set, but there is no `{missing}` in {lib_dir_var}=`{}`, so linking will probably fail",
-					lib_dir.display()
-				);
-			}
-
-			println!("cargo:rustc-link-lib=onnxruntime");
-			println!("cargo:rustc-link-search=native={}", lib_dir.display());
-			#[cfg(feature = "copy-dylibs")]
-			dynamic_link::copy_dylibs(&lib_dir);
+			dynamic_link::link(lib_dir_var, &lib_dir);
 			return;
 		}
 

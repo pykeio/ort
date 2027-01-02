@@ -11,7 +11,7 @@ use axum::{
 };
 use futures::Stream;
 use ort::{
-	session::{RunOptions, Session, builder::GraphOptimizationLevel},
+	session::{Session, builder::GraphOptimizationLevel},
 	value::Tensor
 };
 use rand::Rng;
@@ -84,9 +84,8 @@ fn generate_stream(
 		for _ in 0..gen_tokens {
 			let probabilities = {
 				let session = session.lock().await;
-				let options = RunOptions::new()?;
 				let outputs = session
-					.run_async(ort::inputs![Tensor::from_array((vec![1, 1, tokens.len() as i64], tokens.clone()))?], &options)?
+					.run_async(ort::inputs![Tensor::from_array((vec![1, 1, tokens.len() as i64], tokens.clone()))?])
 					.await?;
 				let (dim, probabilities) = outputs["output1"].try_extract_tensor()?;
 
@@ -105,7 +104,7 @@ fn generate_stream(
 			tokens.push(token);
 
 			let token_str = tokenizer.decode(&[token as _], true).unwrap();
-			yielder.r#yield(Event::default().data(token_str)).await;
+			yielder.y(Event::default().data(token_str)).await;
 		}
 
 		Ok(())

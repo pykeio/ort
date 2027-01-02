@@ -23,8 +23,7 @@ pub struct HandDetector {
 	candidates: Vec<Detection>,
 	last_image_size: (u32, u32),
 	min_confidence: f32,
-	max_hands: usize,
-	_run_options: RunOptions
+	max_hands: usize
 }
 
 const INPUT_SIZE: usize = 192;

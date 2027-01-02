@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 		default: 'ort',
 		template: '%s | ort'
 	},
-	description: 'ort is a Rust library for accelerated machine learning inference & training for ONNX models, providing bindings to Microsoft\'s ONNX Runtime and a wrapper around other Rust-native ML crates.',
+	description: 'ort is a Rust library for accelerated machine learning inference with ONNX models, providing bindings to Microsoft\'s ONNX Runtime and a wrapper around other Rust-native ML crates.',
 	keywords: [
 		'ort rust',
 		'rust onnxruntime',

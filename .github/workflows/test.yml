@@ -45,4 +45,21 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.1
       - name: Run tests
         run: |
-          cargo test -p ort --verbose --features tls-rustls -- --test-threads 1
+          cargo test -p ort --verbose --features tls-rustls,half -- --test-threads 1
+  load-dynamic:
+    name: Run tests with `load-dynamic`
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@v2.9.1
+      - name: Install ONNX Runtime
+        run: |
+          pip3 install --no-deps --target onnxruntime-python onnxruntime==1.32.0
+          echo "ORT_DYLIB_PATH=$(ls -d "$PWD"/onnxruntime-python/onnxruntime/capi/libonnxruntime.so.*)" >> "$GITHUB_ENV"
+      - name: Run tests
+        run: |
+          cargo test -p ort --verbose --lib --features load-dynamic,unstable-training -- --test-threads 1

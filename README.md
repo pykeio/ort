@@ -6,7 +6,7 @@
 </div>
 <hr /><br />
 
-`ort` is a Rust interface for performing hardware-accelerated inference & training on machine learning models in the [Open Neural Network Exchange](https://onnx.ai/) (ONNX) format.
+`ort` is a Rust interface for performing hardware-accelerated inference on machine learning models in the [Open Neural Network Exchange](https://onnx.ai/) (ONNX) format.
 
 Based on the now-inactive [`onnxruntime-rs`](https://github.com/nbigaouette/onnxruntime-rs) crate, `ort` is primarily a wrapper for Microsoft's [ONNX Runtime](https://onnxruntime.ai/) library, but offers support for [other pure-Rust runtimes](https://ort.pyke.io/backends).
 

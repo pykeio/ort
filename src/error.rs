@@ -1,4 +1,5 @@
 use alloc::{
+	borrow::Cow,
 	boxed::Box,
 	format,
 	string::{String, ToString}
@@ -25,12 +26,16 @@ pub(crate) trait IntoStatus {
 
 impl<T> IntoStatus for Result<T, Error> {
 	fn into_status(self) -> ort_sys::OrtStatusPtr {
-		let (code, message) = match &self {
+		let err = match self {
 			Ok(_) => return ort_sys::OrtStatusPtr(ptr::null_mut()),
-			Err(e) => (ort_sys::OrtErrorCode::ORT_FAIL, e.to_string())
+			Err(e) => e
 		};
-		with_cstr(message.as_bytes(), &|message| Ok(ortsys![unsafe CreateStatus(code, message.as_ptr())]))
-			.expect("the message of an `ort::Error` should never contain NUL")
+		let mut message = Cow::Borrowed(err.message());
+		if message.contains('\0') {
+			message = Cow::Owned(message.replace('\0', "\\0"));
+		}
+		with_cstr(message.as_bytes(), &|message| Ok(ortsys![unsafe CreateStatus(ort_sys::OrtErrorCode::ORT_FAIL, message.as_ptr())]))
+			.expect("NULs were replaced above")
 	}
 }
 
@@ -39,9 +44,6 @@ struct ErrorInternal {
 	message: String,
 	cause: Option<Box<dyn CoreError + Send + Sync + 'static>>
 }
-
-unsafe impl Send for ErrorInternal {}
-unsafe impl Sync for ErrorInternal {}
 
 impl ErrorInternal {
 	#[cold]
@@ -120,12 +122,8 @@ impl Error {
 	}
 
 	fn new_internal(code: ErrorCode, message: impl Into<String>, cause: Option<Box<dyn CoreError + Send + Sync + 'static>>) -> Self {
-		let message = message.into();
-		let ptr = with_cstr(message.as_bytes(), &|message| Ok(ortsys![unsafe CreateStatus(code.into(), message.as_ptr())]))
-			.unwrap_or_else(|_| panic!("the message of an `ort::Error` can't contain NUL (`\\0`) characters: {message:?}"));
-		let _guard = run_on_drop(|| ortsys![unsafe ReleaseStatus(ptr.0)]);
 		Self {
-			inner: Box::new(ErrorInternal { code, message, cause })
+			inner: Box::new(ErrorInternal { code, message: message.into(), cause })
 		}
 	}
 
@@ -204,8 +202,15 @@ impl From<crate::LoadDynamicError> for Error {
 
 #[cfg(feature = "ndarray")]
 impl From<ndarray::ShapeError> for Error {
+	#[cfg(feature = "std")]
 	fn from(value: ndarray::ShapeError) -> Self {
 		Error::wrap(value)
+	}
+
+	// `ShapeError` only implements `core::error::Error` with ndarray's `std` feature
+	#[cfg(not(feature = "std"))]
+	fn from(value: ndarray::ShapeError) -> Self {
+		Error::new(format!("{value}"))
 	}
 }
 
@@ -395,5 +400,24 @@ mod tests {
 	#[should_panic = "can't contain NUL"]
 	fn test_error_message_with_nul() {
 		let _ = Error::new("a\0b");
+	}
+
+	#[test]
+	fn test_error_message_nul() {
+		let long = "x".repeat(100);
+		for (message, expected) in [("a\0b", "a\\0b"), ("\0", "\\0"), (&format!("{long}\0\0"), &format!("{long}\\0\\0"))] {
+			let err = Error::new(message);
+			assert_eq!(err.message(), message);
+
+			let status = Err::<(), _>(err).into_status();
+			let err = unsafe { Error::result_from_status(status) }.expect_err("");
+			assert_eq!(err.message(), expected);
+		}
+	}
+
+	#[test]
+	fn test_error_send_sync() {
+		fn assert_send_sync<T: Send + Sync + 'static>() {}
+		assert_send_sync::<Error>();
 	}
 }

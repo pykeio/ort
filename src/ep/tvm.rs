@@ -1,4 +1,4 @@
-use alloc::{ffi::CString, format, string::String};
+use alloc::{ffi::CString, format, string::String, vec::Vec};
 use core::ffi;
 
 use super::ExecutionProvider;

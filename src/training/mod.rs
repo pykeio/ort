@@ -17,6 +17,9 @@ use crate::{
 };
 
 mod simple;
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests;
 mod trainer;
 
 pub use self::{
@@ -43,7 +46,10 @@ pub fn training_api() -> Result<&'static ort_sys::OrtTrainingApi> {
 	let ptr = NonNull::new(
 		TRAINING_API
 			.get_or_init(|| {
+				#[cfg(not(test))]
 				let training_api = ortsys![unsafe GetTrainingApi(ort_sys::ORT_API_VERSION)];
+				#[cfg(test)]
+				let training_api = &raw const tests::mock::API;
 				TrainingApiPointer(training_api)
 			})
 			.0

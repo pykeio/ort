@@ -63,9 +63,12 @@ impl Trainer {
 			let outputs = self.step(inputs)?;
 			let loss = outputs[0].try_extract_scalar::<f32>()?;
 			drop(outputs);
+
+			let batches = iter_step + 1;
+			state.epoch = epochs.after(batches);
 			callback!(train_step(self, args, state), loss);
 
-			if (iter_step + 1) % args.gradient_accumulation_steps == 0 {
+			if batches.is_multiple_of(args.gradient_accumulation_steps) {
 				let mut optimizer = self.optimizer();
 				optimizer.step()?;
 				optimizer.reset_grad()?;
@@ -75,14 +78,14 @@ impl Trainer {
 				callback!(optimizer_step(self, args, state), loss);
 			}
 
-			if args.ckpt_strategy.should_fire(state.global_step, iter_step, args.loader.len()) {
+			if args.ckpt_strategy.is_due(batches, epochs) {
 				if !args.ckpt_path.exists() {
 					let _ = fs::create_dir_all(&args.ckpt_path);
 				}
 
-				let ckpt_path =
-					args.ckpt_path
-						.join(format!("epoch={},step={}.ortckpt", state.epoch.map(f32::trunc).unwrap_or(0.0) as usize, state.global_step));
+				let ckpt_path = args
+					.ckpt_path
+					.join(format!("epoch={},step={}.ortckpt", epochs.completed(batches), state.global_step));
 				self.checkpoint().save(&ckpt_path, true)?;
 
 				saved_ckpts.push_front(ckpt_path.clone());
@@ -94,10 +97,8 @@ impl Trainer {
 				}
 			}
 
-			if args
-				.eval_strategy
-				.should_fire(state.global_step, iter_step, args.eval_loader.as_ref().and_then(|d| d.len()))
-			{
+			let eval_epochs = Epochs::new(args.eval_loader.as_ref().and_then(|d| d.len()))?;
+			if args.eval_strategy.is_due(batches, eval_epochs) {
 				callback!(eval_begin(self, args, state));
 				let eval_loss = self.eval_inner(&mut args)?;
 				callback!(eval_end(self, args, state), eval_loss);

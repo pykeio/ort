@@ -1,7 +1,10 @@
 use std::path::PathBuf;
 
 use super::{DataLoader, TrainerCallbacks};
-use crate::session::SessionInputs;
+use crate::{
+	session::SessionInputs,
+	training::simple::epochs::{Epochs, is_due}
+};
 
 #[non_exhaustive]
 pub enum EvaluationStrategy {
@@ -11,17 +14,11 @@ pub enum EvaluationStrategy {
 }
 
 impl EvaluationStrategy {
-	pub(crate) fn should_fire(&self, _global_step: usize, iter_step: usize, dataloader_size: Option<usize>) -> bool {
+	pub(crate) fn is_due(&self, batches: usize, epochs: Epochs) -> bool {
 		match self {
 			Self::None => false,
-			Self::Steps(steps) => iter_step > 0 && iter_step.is_multiple_of(*steps),
-			Self::Epochs(epochs) => {
-				if let Some(dataloader_size) = dataloader_size {
-					iter_step > 0 && iter_step.is_multiple_of(dataloader_size * epochs)
-				} else {
-					false
-				}
-			}
+			Self::Steps(steps) => is_due(batches, *steps),
+			Self::Epochs(every) => epochs.is_due(batches, *every)
 		}
 	}
 }
@@ -34,17 +31,11 @@ pub enum CheckpointStrategy {
 }
 
 impl CheckpointStrategy {
-	pub(crate) fn should_fire(&self, _global_step: usize, iter_step: usize, dataloader_size: Option<usize>) -> bool {
+	pub(crate) fn is_due(&self, batches: usize, epochs: Epochs) -> bool {
 		match self {
 			Self::None => false,
-			Self::Steps(steps) => iter_step > 0 && iter_step.is_multiple_of(*steps),
-			Self::Epochs(epochs) => {
-				if let Some(dataloader_size) = dataloader_size {
-					iter_step > 0 && iter_step.is_multiple_of(dataloader_size * epochs)
-				} else {
-					false
-				}
-			}
+			Self::Steps(steps) => is_due(batches, *steps),
+			Self::Epochs(every) => epochs.is_due(batches, *every)
 		}
 	}
 }

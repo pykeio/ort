@@ -97,8 +97,7 @@ impl Trainer {
 				}
 			}
 
-			let eval_epochs = Epochs::new(args.eval_loader.as_ref().and_then(|d| d.len()))?;
-			if args.eval_strategy.is_due(batches, eval_epochs) {
+			if args.eval_strategy.is_due(batches, epochs) {
 				callback!(eval_begin(self, args, state));
 				let eval_loss = self.eval_inner(&mut args)?;
 				callback!(eval_end(self, args, state), eval_loss);

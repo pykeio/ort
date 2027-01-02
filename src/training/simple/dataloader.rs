@@ -25,7 +25,10 @@ pub struct IterableDataLoader<T, I, C: Fn(&T) -> Result<I>> {
 
 impl<T, I, C: Fn(&T) -> Result<I>> DataLoader<I> for IterableDataLoader<T, I, C> {
 	fn load(&mut self, idx: usize) -> Result<I> {
-		(self.collator)(&self.items[idx])
+		let Some(item) = self.items.get(idx) else {
+			panic!("tried to load batch {idx} from an `IterableDataLoader` with only {} batches", self.items.len());
+		};
+		(self.collator)(item)
 	}
 
 	fn len(&self) -> Option<usize> {

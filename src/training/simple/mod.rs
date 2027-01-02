@@ -7,6 +7,8 @@ mod dataloader;
 pub use self::dataloader::{DataLoader, IterableDataLoader, iterable_data_loader};
 mod args;
 pub use self::args::{CheckpointStrategy, EvaluationStrategy, TrainingArguments};
+mod epochs;
+use self::epochs::Epochs;
 mod callbacks;
 pub use self::callbacks::{TrainerCallbacks, TrainerControl, TrainerState};
 
@@ -43,24 +45,20 @@ macro_rules! callback {
 
 impl Trainer {
 	pub fn train<I: Into<SessionInputs<'static, 'static, N>>, const N: usize>(&mut self, mut args: TrainingArguments<I, N>) -> Result<()> {
+		let epochs = Epochs::new(args.loader.len())?;
 		self.optimizer().set_lr(args.lr)?;
 
 		let mut saved_ckpts = VecDeque::new();
 		let mut state = TrainerState::new(&args);
-		let mut last_epoch = -1.0;
 		for (iter_step, _) in (0..args.max_steps).enumerate() {
 			state.iter_step = iter_step;
-			state.epoch = args.loader.len().map(|dl_len| iter_step as f32 / dl_len as f32);
+			state.epoch = epochs.after(iter_step);
 
-			if let Some(epoch) = state.epoch {
-				if epoch.trunc() != last_epoch {
-					callback!(epoch(self, args, state));
-				}
-
-				last_epoch = epoch.trunc();
+			if epochs.is_start(iter_step) {
+				callback!(epoch(self, args, state));
 			}
 
-			let inputs = args.loader.load(iter_step)?;
+			let inputs = args.loader.load(epochs.batch_index(iter_step))?;
 
 			let outputs = self.step(inputs)?;
 			let loss = outputs[0].try_extract_scalar::<f32>()?;

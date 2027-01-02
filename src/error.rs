@@ -397,12 +397,6 @@ mod tests {
 	}
 
 	#[test]
-	#[should_panic = "can't contain NUL"]
-	fn test_error_message_with_nul() {
-		let _ = Error::new("a\0b");
-	}
-
-	#[test]
 	fn test_error_message_nul() {
 		let long = "x".repeat(100);
 		for (message, expected) in [("a\0b", "a\\0b"), ("\0", "\\0"), (&format!("{long}\0\0"), &format!("{long}\\0\\0"))] {

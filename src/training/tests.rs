@@ -1,3 +1,5 @@
+use std::{env, fs, path::PathBuf, process};
+
 use super::*;
 use crate::{session::Session, value::Tensor};
 
@@ -432,6 +434,30 @@ impl TrainerCallbacks for LogCallbacks {
 	}
 }
 
+struct TempDir(PathBuf);
+
+impl TempDir {
+	fn new(name: &str) -> Self {
+		let path = env::temp_dir().join(format!("ort-training-{name}-{}", process::id()));
+		let _ = fs::remove_dir_all(&path);
+		Self(path)
+	}
+
+	fn files(&self) -> Vec<String> {
+		let mut files: Vec<String> = fs::read_dir(&self.0)
+			.map(|dir| dir.map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect())
+			.unwrap_or_default();
+		files.sort();
+		files
+	}
+}
+
+impl Drop for TempDir {
+	fn drop(&mut self) {
+		let _ = fs::remove_dir_all(&self.0);
+	}
+}
+
 #[track_caller]
 fn train(args: TrainingArguments<Batch, 0>) -> Vec<String> {
 	let mut trainer = trainer();
@@ -484,4 +510,80 @@ fn test_halt_ends_training() {
 
 	let log = train(TrainingArguments::new(batch).with_callbacks(HaltAt(1)).with_callbacks(LogCallbacks));
 	assert_eq!(only(&log, &["train", "update", "[end"]), ["train 0", "update lr=0.0001", "train 1", "[end]"]);
+}
+
+#[test]
+fn test_ckpt_epoch() {
+	let dir = TempDir::new("epochs");
+	let args = || TrainingArguments::new(batches(3)).with_ckpt_path(&dir.0).with_max_saved_ckpts(10);
+
+	train(args().with_max_steps(3));
+	assert_eq!(dir.files(), ["epoch=1,step=3.ortckpt"]);
+
+	let log = train(args().with_max_steps(7));
+	assert_eq!(
+		only(&log, &["train", "save"]),
+		[
+			"train 0",
+			"train 1",
+			"train 2",
+			"save epoch=1,step=3.ortckpt",
+			"train 0",
+			"train 1",
+			"train 2",
+			"save epoch=2,step=6.ortckpt",
+			"train 0"
+		]
+	);
+
+	let log = train(args().with_max_steps(12).with_ckpt_strategy(CheckpointStrategy::Epochs(2)));
+	assert_eq!(only(&log, &["save"]), ["save epoch=2,step=6.ortckpt", "save epoch=4,step=12.ortckpt"]);
+}
+
+#[test]
+fn test_ckpt_steps() {
+	let dir = TempDir::new("steps");
+	let log = train(
+		TrainingArguments::new(batch)
+			.with_max_steps(5)
+			.with_ckpt_path(&dir.0)
+			.with_ckpt_strategy(CheckpointStrategy::Steps(2))
+	);
+	assert_eq!(
+		only(&log, &["train", "save"]),
+		["train 0", "train 1", "save epoch=0,step=2.ortckpt", "train 2", "train 3", "save epoch=0,step=4.ortckpt", "train 4"]
+	);
+	// only the last one is kept by default
+	assert_eq!(dir.files(), ["epoch=0,step=4.ortckpt"]);
+}
+
+#[test]
+fn test_eval_steps() {
+	let log = train(
+		TrainingArguments::new(batches(4))
+			.with_max_steps(4)
+			.with_ckpt_strategy(CheckpointStrategy::None)
+			.with_eval_loader(batches(3))
+			.with_eval_strategy(EvaluationStrategy::Steps(2))
+			.with_callbacks(LogCallbacks)
+	);
+	assert_eq!(
+		only(&log, &["train", "eval", "[eval"]),
+		[
+			"train 0",
+			"train 1",
+			"[eval_begin epoch=0.5]",
+			"eval 0",
+			"eval 1",
+			"eval 2",
+			"[eval_end 1 epoch=0.5]",
+			"train 2",
+			"train 3",
+			"[eval_begin epoch=1]",
+			"eval 0",
+			"eval 1",
+			"eval 2",
+			"[eval_end 1 epoch=1]"
+		]
+	);
 }

@@ -55,3 +55,4 @@ When you need to deploy a PyTorch/TensorFlow/Keras/scikit-learn/PaddlePaddle mod
 - **[Xybrid](https://github.com/xybrid-ai/xybrid)** uses `ort` to run LLMs, ASR, and TTS natively on-device across iOS, Android, Flutter, and Unity apps and games.
 - **[Ultralytics YOLO Rust Inference](https://github.com/ultralytics/inference)** is a high-performance, pure Rust library and CLI providing a fast and efficient interface for running YOLO models using `ort`.
 - **[Air Paint](https://github.com/RefinedDev/air_paint)** uses `ort` to run a YOLO hand pose model for real-time air drawing.
+- **[Undertone](https://github.com/Divi19/Undertone)** uses `ort` for local CPU audio and text embeddings in a self-hosted music discovery and recommendation engine for Navidrome and Jellyfin.

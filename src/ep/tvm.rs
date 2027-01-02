@@ -98,7 +98,7 @@ impl ExecutionProvider for TVM {
 			option_string.push(format!("to_nhwc:{}", if to_nhwc { "True" } else { "False" }));
 		}
 
-		let options_string = CString::new(option_string.join(",")).expect("invalid option string");
+		let options_string = CString::new(option_string.join(",")).expect("TVM option strings must not contain NUL bytes");
 		unsafe { Error::result_from_status(OrtSessionOptionsAppendExecutionProvider_Tvm(session_builder.ptr_mut(), options_string.as_ptr())) }?;
 		session_builder.record_execution_provider(Self::NAME, false);
 		Ok(())

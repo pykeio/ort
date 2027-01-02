@@ -2,6 +2,7 @@
 
 use alloc::{borrow::Cow, ffi::CString, format, sync::Arc};
 use core::{
+	any::type_name,
 	ffi::{CStr, c_char, c_int, c_void},
 	hash::{Hash, Hasher},
 	marker::PhantomData,
@@ -132,10 +133,19 @@ impl Allocator {
 		let Some(bytes) = len.checked_mul(mem::size_of::<T>()) else {
 			return Err(Error::new_with_code(
 				ErrorCode::InvalidArgument,
-				format!("a buffer of {len} elements of type {} would overflow memory", core::any::type_name::<T>())
+				format!("cannot allocate {len} elements of type `{}`, as their total size in bytes overflows `usize`", type_name::<T>())
 			));
 		};
-		ortsys![unsafe AllocatorAlloc(self.ptr.as_ptr(), bytes as _, &mut ptr)?; nonNull(ptr)];
+
+		ortsys![@ort: unsafe AllocatorAlloc(self.ptr.as_ptr(), bytes as _, &mut ptr) as Result]
+			.map_err(|e| Error::new_with_code(e.code(), format!("failed to allocate {bytes} bytes: {e}")))?;
+		let Some(ptr) = NonNull::new(ptr) else {
+			return Err(if bytes == 0 {
+				Error::new_with_code(ErrorCode::InvalidArgument, "cannot allocate a block with a size of 0 bytes")
+			} else {
+				Error::new(format!("failed to allocate {bytes} bytes"))
+			});
+		};
 		crate::logging::create!(AllocatedBlock, ptr);
 		Ok(AllocatedBlock { ptr, allocator: self })
 	}
@@ -178,11 +188,21 @@ impl Allocator {
 	/// [`MemoryInfo`].
 	pub fn new(session: &Session, memory_info: &MemoryInfo<'_>) -> Result<Self> {
 		if !session.inner.initialized {
-			return Err(Error::new("Cannot create an allocator for a session that is still being edited"));
+			return Err(Error::new("cannot create an allocator for a session that is still being edited; finish editing the model first"));
 		}
 
 		let mut ptr: *mut ort_sys::OrtAllocator = ptr::null_mut();
-		ortsys![unsafe CreateAllocator(session.ptr(), memory_info.ptr.as_ptr(), &mut ptr)?; nonNull(ptr)];
+		ortsys![@ort: unsafe CreateAllocator(session.ptr(), memory_info.ptr.as_ptr(), &mut ptr) as Result].map_err(|e| {
+			Error::new_with_code(
+				e.code(),
+				format!(
+					"this session has no allocator for device `{}` with ID {}; make sure the execution provider it belongs to is registered on the session and uses the same device ID ({e})",
+					memory_info.allocation_device().as_str(),
+					memory_info.device_id()
+				)
+			)
+		})?;
+		ortsys![@nonNull? CreateAllocator; ptr];
 		crate::logging::create!(Allocator, ptr);
 		Ok(Self {
 			ptr,
@@ -437,10 +457,9 @@ impl MemoryInfo<'static> {
 	/// ```
 	pub fn new(allocation_device: AllocationDevice, device_id: c_int, allocator_type: AllocatorType, memory_type: MemoryType) -> Result<Self> {
 		let mut ptr: *mut ort_sys::OrtMemoryInfo = ptr::null_mut();
-		ortsys![
-			unsafe CreateMemoryInfo(allocation_device.0.as_ptr().cast(), allocator_type.into(), device_id, memory_type.into(), &mut ptr)?;
-			nonNull(ptr)
-		];
+		ortsys![@ort: unsafe CreateMemoryInfo(allocation_device.0.as_ptr().cast(), allocator_type.into(), device_id, memory_type.into(), &mut ptr) as Result]
+			.map_err(|e| Error::new_with_code(e.code(), format!("cannot describe memory on device `{}`: {e}", allocation_device.as_str())))?;
+		ortsys![@nonNull? CreateMemoryInfo; ptr];
 		crate::logging::create!(MemoryInfo, ptr);
 		Ok(Self {
 			ptr,
@@ -611,7 +630,7 @@ mod tests {
 	use std::collections::hash_map::RandomState;
 
 	use super::{AllocationDevice, Allocator, AllocatorType, DeviceType, MemoryInfo, MemoryType};
-	use crate::{ErrorCode, Result};
+	use crate::{ErrorCode, Result, session::Session};
 
 	#[test]
 	fn test_memory_info_eq() -> Result<()> {
@@ -696,6 +715,23 @@ mod tests {
 			panic!("allocation size should overflow");
 		};
 		assert_eq!(err.code(), ErrorCode::InvalidArgument);
+		let Err(err) = allocator.alloc::<u64>(0) else {
+			panic!("zero-sized allocations should be rejected");
+		};
+		assert_eq!(err.code(), ErrorCode::InvalidArgument);
+		Ok(())
+	}
+
+	#[test]
+	fn test_unavailable_device_errors() -> Result<()> {
+		let session = Session::builder()?.commit_from_file("tests/data/mul_add.onnx")?;
+		let cuda = MemoryInfo::new(AllocationDevice::CUDA, 1, AllocatorType::Device, MemoryType::Default)?;
+		let err = Allocator::new(&session, &cuda).expect_err("session is CPU-only");
+		assert_eq!(err.code(), ErrorCode::InvalidArgument);
+		assert!(err.message().contains("`Cuda` with ID 1"), "{err}");
+
+		let err = MemoryInfo::new(AllocationDevice::new("pykePU"), 0, AllocatorType::Device, MemoryType::Default).expect_err("not a real device");
+		assert!(err.message().contains("`pykePU`"), "{err}");
 		Ok(())
 	}
 }

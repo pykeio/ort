@@ -1,6 +1,11 @@
 use crate::error::Result;
 
 #[allow(clippy::len_without_is_empty)]
+#[diagnostic::on_unimplemented(
+	message = "`{Self}` can't be used to load batches of `{I}`",
+	label = "not a data loader",
+	note = "data loaders can be closures like `|batch_idx: usize| Ok(ort::inputs![...])`, created with `ort::training::iterable_data_loader`, or types that implement `DataLoader`"
+)]
 pub trait DataLoader<I> {
 	/// Synchronously loads the batch at index `idx`.
 	fn load(&mut self, idx: usize) -> Result<I>;
@@ -25,7 +30,10 @@ pub struct IterableDataLoader<T, I, C: Fn(&T) -> Result<I>> {
 
 impl<T, I, C: Fn(&T) -> Result<I>> DataLoader<I> for IterableDataLoader<T, I, C> {
 	fn load(&mut self, idx: usize) -> Result<I> {
-		(self.collator)(&self.items[idx])
+		let Some(item) = self.items.get(idx) else {
+			panic!("tried to load batch {idx} from an `IterableDataLoader` with only {} batches", self.items.len());
+		};
+		(self.collator)(item)
 	}
 
 	fn len(&self) -> Option<usize> {

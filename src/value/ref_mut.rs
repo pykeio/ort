@@ -1,8 +1,8 @@
-use alloc::{format, sync::Arc};
+use alloc::sync::Arc;
 use core::{marker::PhantomData, mem::transmute, ops::Deref};
 
-use super::{DowncastableTarget, DynValueTypeMarker, Value, ValueInner, ValueTypeMarker, format_value_type, r#ref::ValueRef};
-use crate::error::{Error, ErrorCode, Result};
+use super::{DowncastableTarget, DynValueTypeMarker, Value, ValueInner, ValueTypeMarker, downcast_error, r#ref::ValueRef};
+use crate::error::Result;
 
 /// A mutable temporary version of a [`Value`] with a lifetime specifier.
 #[derive(Debug)]
@@ -27,7 +27,7 @@ impl<'v, Type: ValueTypeMarker + ?Sized> ValueRefMut<'v, Type> {
 		if OtherType::can_downcast(dt) {
 			Ok(unsafe { transmute::<ValueRefMut<'v, Type>, ValueRefMut<'v, OtherType>>(self) })
 		} else {
-			Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("Cannot downcast &mut {dt} to &mut {}", format_value_type::<OtherType>())))
+			Err(downcast_error::<OtherType>(dt, "&mut "))
 		}
 	}
 
@@ -59,6 +59,12 @@ impl<Type: ValueTypeMarker + ?Sized> Deref for ValueRefMut<'_, Type> {
 	}
 }
 
+#[diagnostic::on_unimplemented(
+	message = "`{Self}` does not provide mutable access to a `Value<{Type}>`",
+	label = "expected an owned value, `&mut` reference, or mutable view of type `Value<{Type}>`",
+	note = "the value must be mutable, so pass `&mut tensor` or `tensor.view_mut()` rather than `&tensor` or `tensor.view()`; pass mutable views like `TensorRefMut` by value",
+	note = "the type must match exactly: a `DynTensor` can't be used in place of a `Tensor<T>`, or vice versa; convert between them with `upcast_ref()` or `view_mut().downcast()`"
+)]
 pub trait AsValueMut<Type: ValueTypeMarker + ?Sized> {
 	#[doc(hidden)]
 	#[allow(private_interfaces)]

@@ -13,6 +13,7 @@ use smallvec::SmallVec;
 use crate::{AsPointer, environment::Environment, error::Result, logging::Logger, operator::OperatorDomain, ortsys, util::with_cstr, value::DynValue};
 
 mod editable;
+pub(crate) mod hints;
 mod impl_commit;
 mod impl_config_keys;
 mod impl_options;

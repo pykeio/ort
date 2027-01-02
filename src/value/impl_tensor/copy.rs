@@ -1,5 +1,5 @@
-//! ONNX Runtime doesn't (currently) expose an API for inter-device copies, so we instead use a dummy model to copy the
-//! tensor & `IoBinding` to configure where the copy ends up.
+//! ONNX Runtime's API for inter-device copies, `CopyTensors`, only works with execution providers registered in the
+//! environment, so we instead use a dummy model to copy the tensor & `IoBinding` to configure where the copy ends up.
 
 use alloc::{
 	format,
@@ -12,7 +12,7 @@ use crate::{
 	memory::{AllocationDevice, AllocatorType, MemoryInfo, MemoryType},
 	session::{IoBinding, RunOptions, Session, builder::GraphOptimizationLevel},
 	util::{MiniMap, Mutex, MutexGuard},
-	value::{AsValueMut, DefiniteTensorValueTypeMarker, DynTensorRef, TensorElementType, Value}
+	value::{AsValueMut, DefiniteTensorValueTypeMarker, DynTensorRef, TensorElementType, Value, ValueType}
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,7 +87,20 @@ fn ep_for_device(device: &AllocationDevice, device_id: i32) -> Result<ep::Execut
 			.build());
 	}
 
-	Err(crate::Error::new(format!("Unsupported allocation device `{}` for tensor copy target", device.as_str())))
+	let hint = match device.as_str() {
+		"Cuda" | "CudaPinned" => "; enable `ort`'s `cuda` feature",
+		"DML" => "; enable `ort`'s `directml` feature",
+		"Cann" | "CannPinned" => "; enable `ort`'s `cann` feature",
+		"OpenVINO_CPU" | "OpenVINO_GPU" => "; enable `ort`'s `openvino` feature",
+		"Hip" | "HipPinned" => "; enable `ort`'s `migraphx` feature",
+		_ => ""
+	};
+	Err(crate::Error::new(format!("Copying tensors to or from device `{}` is not supported{hint}", device.as_str())))
+}
+
+#[cold]
+fn copy_mismatch_error(source: &ValueType, target: &ValueType) -> Error {
+	Error::new(format!("Cannot copy a {source} into a {target}; both tensors must have the same element type and shape"))
 }
 
 impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
@@ -194,7 +207,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	pub fn copy_into(&self, mut target: impl AsValueMut<Type>) -> Result<()> {
 		let target_inner = target.value_inner();
 		if self.dtype() != &target_inner.dtype {
-			return Err(Error::new("target data type or shape does not match source data type or shape"));
+			return Err(copy_mismatch_error(self.dtype(), &target_inner.dtype));
 		}
 
 		// SAFETY: tensors always have memory info
@@ -238,7 +251,7 @@ impl<Type: DefiniteTensorValueTypeMarker + ?Sized> Value<Type> {
 	pub unsafe fn copy_into_async(&self, mut target: impl AsValueMut<Type>) -> Result<()> {
 		let target_inner = target.value_inner();
 		if self.dtype() != &target_inner.dtype {
-			return Err(Error::new("target data type or shape does not match source data type or shape"));
+			return Err(copy_mismatch_error(self.dtype(), &target_inner.dtype));
 		}
 
 		// SAFETY: tensors always have memory info
@@ -421,7 +434,8 @@ mod tests {
 		let tensor = Tensor::<f32>::from_array(([1, 5], vec![2.167892, 333., 1.0, -0.0, f32::EPSILON]))?;
 
 		let mut target_bad_shape = Tensor::<f32>::new(&Allocator::default(), [3i64])?;
-		assert!(tensor.copy_into(&mut target_bad_shape).is_err());
+		let err = tensor.copy_into(&mut target_bad_shape).expect_err("shape should not match");
+		assert!(err.message().contains("Tensor<f32>(1, 5)") && err.message().contains("Tensor<f32>(3)"), "{err}");
 
 		let mut target_f64 = Tensor::<f64>::new(&Allocator::default(), [1i64, 5])?.upcast();
 		assert!(tensor.upcast().copy_into(&mut target_f64).is_err());

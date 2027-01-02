@@ -69,10 +69,16 @@ pub struct Error {
 
 impl fmt::Debug for Error {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-		f.debug_struct("Error")
-			.field("code", &self.inner.code)
-			.field("message", &self.message())
-			.finish()
+		if f.alternate() {
+			return f
+				.debug_struct("Error")
+				.field("code", &self.inner.code)
+				.field("message", &self.message())
+				.finish();
+		}
+		let message = self.message().trim_end();
+		let separator = if message.contains('\n') { '\n' } else { ' ' };
+		write!(f, "{message}{separator}(error code: {:?})", self.inner.code)
 	}
 }
 
@@ -156,31 +162,31 @@ impl From<Infallible> for Error {
 
 impl From<alloc::ffi::NulError> for Error {
 	fn from(e: alloc::ffi::NulError) -> Self {
-		Error::new(format!("Attempted to pass invalid string to C: {e}"))
+		Error::new(format!("Strings passed to ONNX Runtime can't contain NUL (`\\0`) characters: {e}"))
 	}
 }
 
 impl From<core::ffi::FromBytesWithNulError> for Error {
 	fn from(e: core::ffi::FromBytesWithNulError) -> Self {
-		Error::new(format!("Attempted to pass invalid string to C: {e}"))
+		Error::new(format!("Invalid C string: {e}"))
 	}
 }
 
 impl From<core::str::Utf8Error> for Error {
 	fn from(e: core::str::Utf8Error) -> Self {
-		Error::new(format!("C returned invalid string: {e}"))
+		Error::new(format!("Expected a UTF-8 string: {e}"))
 	}
 }
 
 impl From<alloc::ffi::FromVecWithNulError> for Error {
 	fn from(e: alloc::ffi::FromVecWithNulError) -> Self {
-		Error::new(format!("C returned invalid string: {e}"))
+		Error::new(format!("Invalid C string: {e}"))
 	}
 }
 
 impl From<alloc::ffi::IntoStringError> for Error {
 	fn from(e: alloc::ffi::IntoStringError) -> Self {
-		Error::new(format!("C returned invalid string: {e}"))
+		Error::new(format!("Expected a UTF-8 string: {e}"))
 	}
 }
 
@@ -369,17 +375,17 @@ mod tests {
 	#[test]
 	fn test_error_from_string_errors() {
 		let err = Error::from(CString::new("a\0b").expect_err("should contain a nul"));
-		assert!(err.message().starts_with("Attempted to pass invalid string to C"), "{err}");
+		assert!(err.message().starts_with("Strings passed to ONNX Runtime can't contain NUL"), "{err}");
 
 		let err = Error::from(CStr::from_bytes_with_nul(b"no nul").expect_err("should have no nul"));
-		assert!(err.message().starts_with("Attempted to pass invalid string to C"), "{err}");
+		assert!(err.message().starts_with("Invalid C string"), "{err}");
 
 		#[allow(invalid_from_utf8)]
 		let err = Error::from(str::from_utf8(&[0xff, 0xfe]).expect_err("should be invalid UTF-8"));
-		assert!(err.message().starts_with("C returned invalid string"), "{err}");
+		assert!(err.message().starts_with("Expected a UTF-8 string"), "{err}");
 
 		let err = Error::from(CString::from_vec_with_nul(vec![b'a']).expect_err("should have no nul"));
-		assert!(err.message().starts_with("C returned invalid string"), "{err}");
+		assert!(err.message().starts_with("Invalid C string"), "{err}");
 
 		let err = Error::from(
 			CString::new(vec![0xff, 0xfe])
@@ -387,7 +393,7 @@ mod tests {
 				.into_string()
 				.expect_err("should be invalid UTF-8")
 		);
-		assert!(err.message().starts_with("C returned invalid string"), "{err}");
+		assert!(err.message().starts_with("Expected a UTF-8 string"), "{err}");
 	}
 
 	#[test]

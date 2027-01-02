@@ -20,7 +20,7 @@ pub use self::{
 };
 use super::{DowncastableTarget, DynValue, Value, ValueInner, ValueRef, ValueRefMut, ValueType, ValueTypeMarker};
 use crate::{
-	AsPointer,
+	AsPointer, Error, ErrorCode,
 	error::Result,
 	memory::{Allocator, MemoryInfo},
 	ortsys,
@@ -116,12 +116,12 @@ impl DynTensor {
 
 		let data_len = match data_type {
 			TensorElementType::String | TensorElementType::Undefined => None,
-			_ => Some(
-				shape
-					.num_elements()
-					.and_then(|numel| data_type.byte_size(numel))
-					.ok_or_else(|| crate::Error::new_with_code(crate::ErrorCode::InvalidArgument, alloc::format!("Shape {shape:?} is invalid or too large")))?
-			)
+			_ => Some(shape.num_elements().and_then(|numel| data_type.byte_size(numel)).ok_or_else(|| {
+				Error::new_with_code(
+					ErrorCode::InvalidArgument,
+					alloc::format!("Cannot create a Tensor<{data_type}> with shape {shape:?}, because its size in bytes would overflow `usize`")
+				)
+			})?)
 		};
 
 		ortsys![
@@ -347,17 +347,32 @@ impl From<Value<DynTensorValueType>> for DynValue {
 	}
 }
 
+#[cold]
+fn index_panic(shape: &Shape, index: &[i64], err: crate::Error) -> ! {
+	if shape.len() != index.len() {
+		panic!("Cannot index a tensor with shape {shape:?} with {} coordinate(s) {index:?}; exactly {} must be given", index.len(), shape.len());
+	}
+	if index.iter().zip(shape.iter()).any(|(i, dim)| !(0..*dim).contains(i)) {
+		panic!("Index {index:?} is out of bounds for a tensor with shape {shape:?}");
+	}
+	panic!("Failed to index tensor: {err}");
+}
+
 impl<T: PrimitiveTensorElementType + Clone, const N: usize> Index<[i64; N]> for Tensor<T> {
 	type Output = T;
 	fn index(&self, index: [i64; N]) -> &Self::Output {
 		// Interestingly, the `TensorAt` API doesn't check if the tensor is on CPU, so we have to perform the check
 		// ourselves.
 		if !self.memory_info().is_cpu_accessible() {
-			panic!("Cannot directly index a tensor which is not allocated on the CPU.");
+			panic!(
+				"Cannot index a tensor on device `{}`, which is not CPU accessible; copy it to the CPU with `Tensor::to` first",
+				self.memory_info().allocation_device().as_str()
+			);
 		}
 
 		let mut out: *mut ort_sys::c_void = ptr::null_mut();
-		ortsys![unsafe TensorAt(self.ptr().cast_mut(), index.as_ptr(), N, &mut out).expect("Failed to index tensor"); nonNull(out)];
+		ortsys![@ort: unsafe TensorAt(self.ptr().cast_mut(), index.as_ptr(), N, &mut out) as Result].unwrap_or_else(|e| index_panic(self.shape(), &index, e));
+		ortsys![@nonNull_panic TensorAt; out];
 		if T::ELEMENT_TYPE == TensorElementType::Bool {
 			assert!(unsafe { *out.cast::<u8>().as_ptr() } < 2, "Boolean tensor contains values other than 0 or 1");
 		}
@@ -367,11 +382,15 @@ impl<T: PrimitiveTensorElementType + Clone, const N: usize> Index<[i64; N]> for 
 impl<T: PrimitiveTensorElementType + Clone, const N: usize> IndexMut<[i64; N]> for Tensor<T> {
 	fn index_mut(&mut self, index: [i64; N]) -> &mut Self::Output {
 		if !self.memory_info().is_cpu_accessible() {
-			panic!("Cannot directly index a tensor which is not allocated on the CPU.");
+			panic!(
+				"Cannot index a tensor on device `{}`, which is not CPU accessible; copy it to the CPU with `Tensor::to` first",
+				self.memory_info().allocation_device().as_str()
+			);
 		}
 
 		let mut out: *mut ort_sys::c_void = ptr::null_mut();
-		ortsys![unsafe TensorAt(self.ptr_mut(), index.as_ptr(), N, &mut out).expect("Failed to index tensor"); nonNull(out)];
+		ortsys![@ort: unsafe TensorAt(self.ptr_mut(), index.as_ptr(), N, &mut out) as Result].unwrap_or_else(|e| index_panic(self.shape(), &index, e));
+		ortsys![@nonNull_panic TensorAt; out];
 		if T::ELEMENT_TYPE == TensorElementType::Bool {
 			assert!(unsafe { *out.cast::<u8>().as_ptr() } < 2, "Boolean tensor contains values other than 0 or 1");
 		}
@@ -382,6 +401,8 @@ impl<T: PrimitiveTensorElementType + Clone, const N: usize> IndexMut<[i64; N]> f
 #[cfg(test)]
 mod tests {
 	use alloc::sync::Arc;
+	use core::panic::AssertUnwindSafe;
+	use std::panic::catch_unwind;
 
 	#[cfg(feature = "ndarray")]
 	use ndarray::{ArcArray1, Array1, Array2, ArrayView2, ArrayViewMut2, CowArray, ShapeBuilder};
@@ -420,7 +441,8 @@ mod tests {
 
 		assert!(Tensor::from_array((Vec::<i64>::new(), vec![0.0])).is_ok());
 
-		assert!(TensorRef::from_array_view((vec![4i64], &*v)).is_err());
+		let err = TensorRef::from_array_view((vec![4i64], &*v)).expect_err("shape should not match");
+		assert!(err.message().contains("[4] has 4 element(s)") && err.message().contains("has 5 element(s)"), "{err}");
 		assert!(TensorRef::from_array_view((vec![67i64], &*v)).is_err());
 		assert!(TensorRef::from_array_view((vec![1i64, 5, -1], &*v)).is_err());
 		assert!(TensorRef::from_array_view(((), [0.0f32, 1.0].as_slice())).is_err());
@@ -591,6 +613,23 @@ mod tests {
 	}
 
 	#[test]
+	fn test_tensor_index_panics() -> Result<()> {
+		let tensor = Tensor::from_array(([2, 3], vec![0.0_f32; 6]))?;
+		let panic_message = |f: &dyn Fn()| {
+			let payload = catch_unwind(AssertUnwindSafe(f)).expect_err("index should panic");
+			payload.downcast_ref::<String>().cloned().expect("panic message should be a string")
+		};
+
+		let message = panic_message(&|| drop(tensor[[2, 0]]));
+		assert!(message.contains("[2, 0]") && message.contains("out of bounds") && message.contains("[2, 3]"), "{message}");
+		let message = panic_message(&|| drop(tensor[[0, -1]]));
+		assert!(message.contains("out of bounds"), "{message}");
+		let message = panic_message(&|| drop(tensor[[1]]));
+		assert!(message.contains("exactly 2 must be given"), "{message}");
+		Ok(())
+	}
+
+	#[test]
 	fn test_tensor_into_dyn_value() -> Result<()> {
 		let tensor = Tensor::from_array(([2_usize], vec![1_u8, 2]))?;
 		let value: DynValue = tensor.try_clone()?.into();
@@ -658,7 +697,8 @@ mod tests {
 		let fortran = Array2::<f32>::zeros((2, 2).f());
 		assert!(Tensor::from_array(fortran)?.extract_tensor().1.iter().all(|x| *x == 0.0));
 
-		assert!(TensorRef::from_array_view(data.t()).is_err());
+		let err = TensorRef::from_array_view(data.t()).expect_err("layout should be non-contiguous");
+		assert!(err.message().contains("shape [3, 2] and strides [1, 3]"), "{err}");
 		let strided: ArrayView2<'_, f32> = data.slice(ndarray::s![.., ..;2]);
 		assert!(TensorRef::from_array_view(strided).is_err());
 		assert!(TensorRef::from_array_view(&data)?.extract_tensor().1.len() == 6);

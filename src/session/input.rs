@@ -7,7 +7,8 @@ use smallvec::SmallVec;
 use crate::value::ValueInner;
 use crate::{
 	Error, ErrorCode, Result,
-	util::STACK_SESSION_INPUTS,
+	session::list_names,
+	util::{STACK_SESSION_INPUTS, cold},
 	value::{DynValueTypeMarker, Outlet, Value, ValueRef, ValueRefMut, ValueTypeMarker}
 };
 
@@ -58,6 +59,24 @@ impl<T: ValueTypeMarker + ?Sized> From<Value<T>> for SessionInputValue<'_> {
 impl<'v, T: ValueTypeMarker + ?Sized> From<&'v Value<T>> for SessionInputValue<'v> {
 	fn from(value: &'v Value<T>) -> Self {
 		SessionInputValue::View(value.view().into_dyn())
+	}
+}
+
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+	message = "`{Self}` can't be used as a session input",
+	label = "expected an `ort` value, like a `Tensor` or `TensorRef`",
+	note = "to use data from an `ndarray` array, or a `(shape, data)` tuple like `([1, 3], vec![1.0, 2.0, 3.0])`:\n- `Tensor::from_array(array)?` takes ownership of the array\n- `TensorRef::from_array_view(&array)?` borrows the array",
+	note = "if this is a `Result`, there may be a `?` missing: `ort::inputs![Tensor::from_array(array)?]`"
+)]
+pub trait IntoSessionInputValue<'v> {
+	fn into_session_input_value(self) -> SessionInputValue<'v>;
+}
+
+#[diagnostic::do_not_recommend] // without this the error is about the missing `From` impl instead of the above
+impl<'v, T: Into<SessionInputValue<'v>>> IntoSessionInputValue<'v> for T {
+	fn into_session_input_value(self) -> SessionInputValue<'v> {
+		self.into()
 	}
 }
 
@@ -197,14 +216,18 @@ impl<const N: usize> OwnedSessionInputs<N> {
 			OwnedSessionInputsContainer::Vec(v) => v.into_iter().collect(),
 			OwnedSessionInputsContainer::Array(v) => v.into_iter().collect()
 		};
-		check_input_count(values.len(), inputs.len())?;
+		check_input_count(values.len(), inputs.len(), inputs)?;
 		Ok((inputs.iter().map(|i| i.name().into()).collect(), values))
 	}
 }
 
-pub(crate) fn check_input_count(num_values: usize, num_names: usize) -> Result<()> {
+pub(crate) fn check_input_count(num_values: usize, num_names: usize, inputs: &[Outlet]) -> Result<()> {
 	if num_values > num_names {
-		return Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("{num_values} inputs were provided, but the model only accepts {num_names}.")));
+		cold();
+		return Err(Error::new_with_code(
+			ErrorCode::InvalidArgument,
+			format!("{num_values} inputs were provided, but the model only takes {num_names}: {}", list_names(inputs.iter().map(|i| &**i.name())))
+		));
 	}
 	Ok(())
 }
@@ -297,10 +320,10 @@ impl<const N: usize> From<[SessionInputValue<'static>; N]> for OwnedSessionInput
 #[macro_export]
 macro_rules! inputs {
 	($($v:expr),+ $(,)?) => (
-		[$($crate::__private::core::convert::Into::<$crate::session::SessionInputValue<'_>>::into($v)),+]
+		[$($crate::session::IntoSessionInputValue::into_session_input_value($v)),+]
 	);
 	($($n:expr => $v:expr),+ $(,)?) => (
-		$crate::__private::alloc::vec![$(($crate::__private::alloc::sync::Arc::<str>::from($n), $crate::session::SessionInputValue::<'_>::from($v)),)+]
+		$crate::__private::alloc::vec![$(($crate::__private::alloc::sync::Arc::<str>::from($n), $crate::session::IntoSessionInputValue::into_session_input_value($v)),)+]
 	);
 }
 

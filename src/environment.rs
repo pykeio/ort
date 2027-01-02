@@ -73,6 +73,8 @@ use crate::{
 static CURRENT_ENV: OnceLock<Arc<Environment>> = OnceLock::new();
 static BUILD_LOCK: Mutex<()> = Mutex::new(());
 
+const ALREADY_EXISTS_MESSAGE: &str = "An environment already exists, so this configuration can't be applied. Either `commit()` was called more than once (by a library?), or something else (like creating a session) already created an environment with default settings. Configure the environment once, at the start of your program, before using any other `ort` API";
+
 /// Holds shared global configuration for all [`Session`](crate::session::Session)s in the process.
 ///
 /// See the [module-level documentation][self] for more information on environments. To create an environment, see
@@ -234,7 +236,7 @@ unsafe impl Sync for GlobalThreadPoolOptions {}
 impl Default for GlobalThreadPoolOptions {
 	fn default() -> Self {
 		let mut ptr = ptr::null_mut();
-		ortsys![unsafe CreateThreadingOptions(&mut ptr).expect("failed to create threading options")];
+		ortsys![unsafe CreateThreadingOptions(&mut ptr).expect("failed to create global thread pool options; the backend in use may not support global thread pools")];
 		crate::logging::create!(GlobalThreadPoolOptions, ptr);
 		Self { ptr, thread_manager: None }
 	}
@@ -412,13 +414,12 @@ pub(crate) unsafe extern "C" fn thread_create<T: ThreadManager + Any>(
 			.cast_const()
 			.cast::<ort_sys::OrtCustomHandleType>(),
 		Ok(Err(e)) => {
-			crate::error!("Failed to create thread using manager: {e}");
+			crate::error!("`ThreadManager::create` returned an error, so the thread pool can't be created: {e}");
 			let _ = e;
 			ptr::null()
 		}
-		Err(e) => {
-			crate::error!("Thread manager panicked: {e:?}");
-			let _ = e;
+		Err(_) => {
+			crate::error!("`ThreadManager::create` panicked, so the thread pool can't be created");
 			ptr::null()
 		}
 	}
@@ -429,9 +430,9 @@ pub(crate) unsafe extern "C" fn thread_join<T: ThreadManager + Any>(ort_custom_t
 	let ManagedThread { thread, manager, finished } = *handle;
 
 	if let Err(e) = catch_unwind(AssertUnwindSafe(|| <T as ThreadManager>::join(&manager, thread)))
-		.map_err(|_| Error::new_with_code(ErrorCode::RuntimeException, "Panicked while trying to join thread"))
+		.map_err(|_| Error::new_with_code(ErrorCode::RuntimeException, "`ThreadManager::join` panicked"))
 	{
-		crate::error!("Failed to join thread using manager: {e}");
+		crate::error!("Failed to join a thread pool thread: {e}");
 		let _ = e;
 	}
 
@@ -557,7 +558,7 @@ impl EnvironmentBuilder {
 		let _build_guard = BUILD_LOCK.lock();
 
 		if CURRENT_ENV.get().is_some() {
-			return Err(Error::new("only one environment is allowed per process"));
+			return Err(Error::new(ALREADY_EXISTS_MESSAGE));
 		}
 
 		let logger = self.logger.clone().map(Box::new);
@@ -661,7 +662,7 @@ impl EnvironmentBuilder {
 		}) {
 			Ok(env) => {
 				if container.is_some() {
-					return Err(Error::new("An environment already exists"));
+					return Err(Error::new(ALREADY_EXISTS_MESSAGE));
 				}
 				Ok(Arc::clone(env))
 			}
@@ -675,7 +676,7 @@ fn pre_commit() {
 	{
 		if ort_sys::USING_PYKE_BINARIES && !std::is_x86_feature_detected!("avx2") {
 			eprintln!(
-				"WARNING: This CPU does not support AVX2, which is required by ort's prebuilt ONNX Runtime binaries. The app will likely crash with an illegal instruction error; use a custom build of ONNX Runtime to fix."
+				"WARNING: This CPU does not support AVX2, which is required by the prebuilt ONNX Runtime binaries that `ort` downloads. The program will likely crash with an illegal instruction error. To support this CPU, compile ONNX Runtime from source and link to that build instead; see https://ort.pyke.io/setup/linking"
 			);
 		}
 	}

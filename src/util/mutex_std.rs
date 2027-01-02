@@ -12,7 +12,7 @@ impl<T> Mutex<T> {
 	pub fn lock(&self) -> MutexGuard<'_, T> {
 		match self.0.lock() {
 			Ok(guard) => guard,
-			Err(_) => panic!("Mutex poisoned")
+			Err(_) => panic!("an internal `ort` lock was poisoned because a thread panicked while holding it; this is not the panic you're looking for")
 		}
 	}
 }

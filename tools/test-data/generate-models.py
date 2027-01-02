@@ -1,4 +1,5 @@
 import inspect
+import pathlib
 
 import numpy as np
 import onnx
@@ -342,6 +343,34 @@ class Models:
 			),
 			opset_import=[onnx.OperatorSetIdProto(domain=None, version=17), onnx.OperatorSetIdProto(domain='ai.onnx.ml', version=1)],
 			producer_name='generate-models.py'
+		)
+
+	@misc_factory
+	def external_data():
+		x = G.make_tensor_value_info('x', onnx.TensorProto.FLOAT, ['batch', 3])
+		y = G.make_tensor_value_info('y', onnx.TensorProto.FLOAT, ['batch', 3])
+
+		weight = onnx.numpy_helper.from_array(np.array([1., 10., 100.], dtype=np.float32), 'weight')
+
+		model = G.ModelProto(
+			ir_version=10,
+			graph=G.make_graph(
+				nodes=[G.make_node('Mul', ['x', 'weight'], ['y'], name='/Mul')],
+				inputs=[x],
+				outputs=[y],
+				initializer=[weight],
+				name='external_data'
+			),
+			opset_import=[onnx.OperatorSetIdProto(domain=None, version=17)],
+			producer_name='generate-models.py'
+		)
+		# it opens in append mode if it already exists... for some reason
+		pathlib.Path('tests/data/external_data.onnx.data').unlink(missing_ok=True)
+		onnx.save_model(
+			model, 'tests/data/external_data.onnx',
+			save_as_external_data=True,
+			location='external_data.onnx.data',
+			size_threshold=0
 		)
 
 if __name__ == '__main__':

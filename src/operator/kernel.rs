@@ -18,7 +18,7 @@ use core::{
 
 use smallvec::SmallVec;
 
-use super::attribute::FromKernelContext;
+use super::attribute::{FromKernelContext, read_error};
 use crate::{
 	AsPointer,
 	ep::ExecutionProviderResource,
@@ -62,7 +62,8 @@ impl KernelContext {
 	}
 
 	pub fn attr<T: FromKernelContext>(&self, name: impl AsRef<str>) -> Result<T> {
-		with_cstr(name.as_ref().as_bytes(), &|name| unsafe { T::from_info(self.ptr.as_ptr(), name.as_ptr()) })
+		let name = name.as_ref();
+		with_cstr(name.as_bytes(), &|name| unsafe { T::from_info(self.ptr.as_ptr(), name.as_ptr()) }).map_err(|e| read_error::<T>(name, e))
 	}
 
 	pub fn inputs(&self) -> Result<Vec<Outlet>> {
@@ -108,11 +109,13 @@ impl KernelContext {
 		let mut is_constant = 0;
 		ortsys![unsafe KernelInfoGetConstantInput_tensor(self.ptr.as_ptr(), idx, &mut is_constant, &mut value_ptr)?];
 		if is_constant == 0 {
-			return Err(Error::new("input is not constant"));
+			return Err(Error::new(format!(
+				"Input #{idx} is not constant (its value is computed while the model runs or passed to the session), or the node has no such input"
+			)));
 		}
 
 		let Some(value_ptr) = NonNull::new(value_ptr.cast_mut()) else {
-			return Err(Error::new("input index out of bounds"));
+			return Err(Error::new(format!("Input #{idx} is constant, but ONNX Runtime did not provide its value")));
 		};
 
 		unsafe { ValueRef::new(DynValue::from_ptr_nodrop(value_ptr, None)) }.downcast()
@@ -145,7 +148,7 @@ impl KernelContext {
 impl Clone for KernelContext {
 	fn clone(&self) -> Self {
 		let mut ptr = ptr::null_mut();
-		ortsys![unsafe CopyKernelInfo(self.ptr.as_ptr(), &mut ptr).expect("failed to clone KernelAttributes"); nonNull(ptr)];
+		ortsys![unsafe CopyKernelInfo(self.ptr.as_ptr(), &mut ptr).expect("failed to clone `KernelContext`"); nonNull(ptr)];
 		crate::logging::create!(KernelAttributes, ptr);
 		Self { ptr, should_release: true }
 	}
@@ -361,6 +364,6 @@ impl DerefMut for TempAllocator<'_> {
 extern "C" fn parallel_for_cb(user_data: *mut c_void, iterator: usize) {
 	let executor = unsafe { &*user_data.cast::<Box<dyn Fn(usize) + Sync + Send>>() };
 	if catch_unwind(AssertUnwindSafe(|| executor(iterator))).is_err() {
-		crate::error!("Panicked while running `par_for`");
+		crate::error!("Iteration {iterator} of a `par_for` in a custom operator panicked; the operator's outputs may be incomplete");
 	}
 }

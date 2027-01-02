@@ -1,5 +1,6 @@
-use alloc::{ffi::CString, string::String, vec, vec::Vec};
+use alloc::{ffi::CString, format, string::String, vec, vec::Vec};
 use core::{
+	any::type_name,
 	ffi::c_char,
 	ptr::{self, NonNull}
 };
@@ -41,7 +42,12 @@ impl AsPointer for Attribute {
 	private_impl!();
 }
 
-#[diagnostic::on_unimplemented(message = "`{Self}` is not a supported operator attribute")]
+#[diagnostic::on_unimplemented(
+	message = "operator attributes can't be read as `{Self}` in a kernel",
+	label = "not an attribute type",
+	note = "ONNX attributes are read as `f32`, `i64`, `String`, `Vec<f32>`, `Vec<i64>`, `Vec<String>` (with the `api-25` feature), or `Tensor<T>`",
+	note = "for any other type, read one of those and convert it: an integer or boolean is always stored as `i64`, and a float as `f32`"
+)]
 pub trait FromKernelContext {
 	/// Reads the value of the attribute from an [`ort_sys::OrtKernelInfo`] given its C name.
 	#[doc(hidden)]
@@ -52,7 +58,13 @@ pub trait FromKernelContext {
 	private_trait!();
 }
 
-#[diagnostic::on_unimplemented(message = "`{Self}` is not a supported operator attribute")]
+#[diagnostic::on_unimplemented(
+	message = "operator attributes can't be read as `{Self}` during shape inference",
+	label = "not an attribute type supported by `ShapeInferenceContext::attr`",
+	note = "during shape inference, attributes are read as `f32`, `i64`, `String`, `Vec<f32>`, `Vec<i64>`, or `Vec<String>`",
+	note = "for any other type, read one of these and convert it: an integer or boolean is always stored as `i64`, and a float as `f32`",
+	note = "tensor attributes can only be read in `Operator::create_kernel`, using `KernelContext::attr`"
+)]
 pub trait FromOpAttr {
 	#[doc(hidden)]
 	fn attr_type() -> ort_sys::OrtOpAttrType;
@@ -66,7 +78,12 @@ pub trait FromOpAttr {
 	private_trait!();
 }
 
-#[diagnostic::on_unimplemented(message = "`{Self}` is not a supported operator attribute")]
+#[diagnostic::on_unimplemented(
+	message = "`{Self}` can't be used as the value of an operator attribute",
+	label = "not a supported attribute type",
+	note = "ONNX attributes are created from `f32`, `i64`, `&str`, `String`, or a `Vec` or slice of `f32`, `i64`, `String`, or `&str`",
+	note = "convert other types first: arrays with `.to_vec()`, `f64` with `as f32`, and `bool` & other integers with `as i64`"
+)]
 pub trait ToAttribute {
 	#[doc(hidden)]
 	unsafe fn to_attribute(&self, name: *const ort_sys::c_char) -> Result<NonNull<ort_sys::OrtOpAttr>>
@@ -74,6 +91,11 @@ pub trait ToAttribute {
 		Self: Sized;
 
 	private_trait!();
+}
+
+#[cold]
+pub(super) fn read_error<T>(name: &str, err: Error) -> Error {
+	Error::new_with_code(err.code(), format!("Failed to read operator attribute `{}` as `{}`: {err}", name.escape_debug(), type_name::<T>()))
 }
 
 impl FromKernelContext for f32 {
@@ -212,14 +234,14 @@ impl FromOpAttr for String {
 		ortsys![unsafe ReadOpAttr(attr, ort_sys::OrtOpAttrType::ORT_OP_ATTR_STRING, out.as_mut_ptr().cast(), len + 1, &mut len)?];
 		debug_assert_eq!(out.len(), len + 1, "string attribute is smaller/larger than expected");
 		CString::from_vec_with_nul(out)
-			.map_err(|_| Error::new("invalid string attribute contents"))
-			.and_then(|f| f.into_string().map_err(|_| Error::new("invalid string attribute contents")))
+			.map_err(|_| Error::new("the string contains a NUL byte"))
+			.and_then(|f| f.into_string().map_err(|_| Error::new("the string is not valid UTF-8")))
 	}
 
 	private_impl!();
 }
 
-impl ToAttribute for String {
+impl ToAttribute for &str {
 	unsafe fn to_attribute(&self, name: *const ort_sys::c_char) -> Result<NonNull<ort_sys::OrtOpAttr>>
 	where
 		Self: Sized
@@ -237,6 +259,17 @@ impl ToAttribute for String {
 			nonNull(out)
 		];
 		Ok(out)
+	}
+
+	private_impl!();
+}
+
+impl ToAttribute for String {
+	unsafe fn to_attribute(&self, name: *const ort_sys::c_char) -> Result<NonNull<ort_sys::OrtOpAttr>>
+	where
+		Self: Sized
+	{
+		unsafe { <&str as ToAttribute>::to_attribute(&&**self, name) }
 	}
 
 	private_impl!();
@@ -493,7 +526,7 @@ impl FromOpAttr for Vec<String> {
 		debug_assert_eq!(buf.len(), len, "string array attribute is smaller/larger than expected");
 		buf.split(|b| *b == 0)
 			.filter(|s| !s.is_empty())
-			.map(|s| String::from_utf8(s.to_vec()).map_err(|_| Error::new_with_code(ErrorCode::RuntimeException, "invalid UTF-8")))
+			.map(|s| String::from_utf8(s.to_vec()).map_err(|_| Error::new_with_code(ErrorCode::RuntimeException, "a string in the list is not valid UTF-8")))
 			.collect::<Result<_>>()
 	}
 

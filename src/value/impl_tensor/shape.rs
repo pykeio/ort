@@ -134,8 +134,9 @@ impl FromIterator<i64> for Shape {
 
 #[diagnostic::on_unimplemented(
 	message = "`{Self}` is not a valid tensor shape definition",
-	note = "slices or `Vec`s of `usize` or `i64` are supported",
-	note = "you may have to explicitly define the type of integer literals (like 42_i64 instead of 42)"
+	label = "expected an array, slice, or `Vec` of `usize`, `i64`, or `i32`",
+	note = "shapes look like `[1, 3, 224, 224]`; tuples like `(1, 3, 224, 224)` aren't supported, but `()` can be used for scalars",
+	note = "convert dimensions of other integer types, like the `u32`s used by the `image` crate, with `as usize`"
 )]
 pub trait ToShape {
 	#[doc(hidden)]
@@ -149,7 +150,7 @@ fn checked_shape<D: Copy + Display + TryInto<i64>>(dims: &[D]) -> Result<Shape> 
 		.enumerate()
 		.map(|(i, dim)| match (*dim).try_into() {
 			Ok(dim) if dim >= 0 => Ok(dim),
-			_ => Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("Invalid dimension #{} ({dim}); all dimensions of a tensor must be >= 0", i + 1)))
+			_ => Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("Invalid dimension {dim} at index {i}; the dimensions of a tensor must be between 0 and `i64::MAX`. If you took this shape from a model's input or output, replace each -1 (a dynamic dimension) with the actual size of your data")))
 		})
 		.collect()
 }

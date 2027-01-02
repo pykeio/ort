@@ -17,7 +17,7 @@
 //! }
 //! ```
 
-use alloc::{ffi::CString, string::ToString, sync::Arc, vec::Vec};
+use alloc::{ffi::CString, format, string::ToString, sync::Arc, vec::Vec};
 use core::{
 	ffi::c_char,
 	fmt::{self, Debug},
@@ -26,7 +26,7 @@ use core::{
 
 use crate::{
 	AsPointer,
-	error::Result,
+	error::{Error, ErrorCode, Result},
 	ortsys,
 	session::builder::SessionBuilder,
 	util::{MiniMap, char_p_to_string, run_on_drop}
@@ -119,8 +119,46 @@ impl<E: ExecutionProvider> DynExecutionProvider for E {
 		E::NAME
 	}
 	fn register(&self, session_builder: &mut SessionBuilder) -> Result<()> {
-		ExecutionProvider::register(self, session_builder)
+		ExecutionProvider::register(self, session_builder).map_err(|e| explain_registration_error(E::NAME, e))
 	}
+}
+
+const NOT_INCLUDED: &str = "is not included in the ONNX Runtime library being used";
+
+#[cold]
+fn explain_registration_error(name: &str, err: Error) -> Error {
+	let message = err.message().trim();
+	if message.contains(NOT_INCLUDED) {
+		// `define_ep_register!` has already explained it
+		return err;
+	}
+	match is_ep_available(name) {
+		Ok(true) => err,
+		Ok(false) => not_included_error(name, err.code(), message),
+		// alternative backends dont implement `GetAvailableProviders`
+		Err(e) if e.code() == ErrorCode::NotImplemented => {
+			Error::new_with_code(err.code(), format!("`{name}` could not be registered with the current backend of `ort`, which may not support it: {message}"))
+		}
+		Err(_) => err
+	}
+}
+
+#[cold]
+#[allow(unused)]
+pub(crate) fn missing_symbol_error(name: &str, symbol: &str) -> Error {
+	not_included_error(name, ErrorCode::GenericFailure, &format!("the library has no symbol `{symbol}`"))
+}
+
+#[cold]
+fn not_included_error(name: &str, code: ErrorCode, reason: &str) -> Error {
+	let help = if cfg!(feature = "load-dynamic") {
+		"set the `ORT_DYLIB_PATH` environment variable to a build which includes it"
+	} else if cfg!(feature = "lax-feature-matching") {
+		"the `lax-feature-matching` feature of `ort` may have selected binaries without it; disable it to see which combinations of EPs are available"
+	} else {
+		"the Cargo feature only enables the API in `ort`; you also need to link to a build which includes the EP (see https://ort.pyke.io/setup/linking)"
+	};
+	Error::new_with_code(code, format!("`{name}` {NOT_INCLUDED}: {reason}\nhelp: {help}"))
 }
 
 /// Dynamic execution provider container, used to provide a list of multiple types of execution providers when
@@ -257,9 +295,7 @@ macro_rules! define_ep_register {
 			> = dylib.get(stringify!($symbol).as_bytes());
 			match symbol {
 				Ok(symbol) => symbol.into_raw(),
-				Err(e) => {
-					return ::core::result::Result::Err($crate::Error::new(::alloc::format!("Error attempting to load symbol `{}` from dynamic library: {}", stringify!($symbol), e)));
-				}
+				Err(_) => return ::core::result::Result::Err($crate::ep::missing_symbol_error(Self::NAME, stringify!($symbol)))
 			}
 		};
 		#[cfg(not(all(feature = "load-dynamic", not(all(target_family = "wasm", target_os = "unknown")))))]
@@ -391,6 +427,11 @@ fn is_ep_available(name: &str) -> Result<bool> {
 	Ok(false)
 }
 
+#[diagnostic::on_unimplemented(
+	message = "`{Self}` is not an execution provider resource",
+	label = "not an execution provider resource",
+	note = "resources are unit structs defined by each execution provider, like those in `ort::ep::cuda::resource`"
+)]
 pub trait ExecutionProviderResource {
 	type Type;
 
@@ -593,6 +634,28 @@ mod tests {
 		assert_eq!(session_count.load(Ordering::Relaxed), 1);
 		assert_eq!(env_count.load(Ordering::Relaxed), 1);
 		Ok(())
+	}
+
+	#[test]
+	fn test_unavailable_ep_message() -> Result<()> {
+		let ep = ExecutionProviderDispatch::new(TestEp::<true>(Arc::default()));
+		let err = SessionBuilder::new()?
+			.with_execution_providers([ep])
+			.map(|_| ())
+			.expect_err("registration should fail");
+		assert!(err.message().contains("`FailingExecutionProvider` is not included"), "{err}");
+		assert!(err.message().contains("nuh uh"), "{err}");
+		Ok(())
+	}
+
+	#[test]
+	fn test_missing_symbol_message() {
+		let name = "FailingExecutionProvider";
+		let message = super::missing_symbol_error(name, "OrtFoo").message().to_string();
+		assert!(message.starts_with("`FailingExecutionProvider` is not included") && message.contains("`OrtFoo`"), "{message}");
+		// shouldn't be explained twice
+		let err = super::explain_registration_error(name, super::missing_symbol_error(name, "OrtFoo"));
+		assert_eq!(err.message(), message);
 	}
 
 	#[test]

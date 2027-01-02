@@ -55,7 +55,7 @@ pub fn training_api() -> Result<&'static ort_sys::OrtTrainingApi> {
 			.0
 			.cast_mut()
 	)
-	.ok_or_else(|| Error::new("Training is not enabled in this build of ONNX Runtime."))?;
+	.ok_or_else(|| Error::new("Training is not enabled in this build of ONNX Runtime. `ort`'s prebuilt binaries and Microsoft's current releases don't include it, so you need to compile ONNX Runtime from source with `--enable_training_apis`. See the documentation of the `ort::training` module for instructions."))?;
 	Ok(unsafe { ptr.as_ref() })
 }
 

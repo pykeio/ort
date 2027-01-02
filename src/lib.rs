@@ -74,6 +74,14 @@ pub use self::{
 /// the API.
 pub const MINOR_VERSION: u32 = ort_sys::ORT_API_VERSION;
 
+/// The oldest minor version of ONNX Runtime that `ort` can be configured to support (via the `api-*` features).
+pub const OLDEST_MINOR_VERSION: u32 = 23;
+
+#[allow(unused)]
+pub(crate) fn minor_version(version: &str) -> Option<u32> {
+	version.split('.').nth(1)?.parse().ok()
+}
+
 #[cfg(all(
 	any(feature = "load-dynamic", feature = "preload-dylibs"),
 	not(all(target_family = "wasm", target_os = "unknown"))
@@ -96,6 +104,7 @@ mod libloading_common {
 	pub struct LoadError {
 		kind: LoadErrorKind,
 		path: Option<PathBuf>,
+		path_exists: bool,
 		version: Option<Box<str>>,
 		source: Option<libloading::Error>
 	}
@@ -104,6 +113,7 @@ mod libloading_common {
 		pub(crate) fn new(kind: LoadErrorKind, path: Option<PathBuf>) -> Self {
 			Self {
 				kind,
+				path_exists: path.as_ref().is_some_and(|path| path.exists()),
 				path,
 				version: None,
 				source: None
@@ -129,24 +139,53 @@ mod libloading_common {
 
 	impl fmt::Display for LoadError {
 		fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+			let path = self.path.as_deref().unwrap_or(Path::new("<unknown>")).display();
 			match self.kind {
-				LoadErrorKind::AlreadyInit => f.write_str("an API has already been initialized; `init_from` won't take effect"),
-				LoadErrorKind::Dlopen => f.write_fmt(format_args!(
-					"failed to load from `{}`: {}",
-					self.path.as_ref().expect("path required").display(),
-					self.source.as_ref().expect("source required")
-				)),
-				LoadErrorKind::MissingApi => {
-					f.write_fmt(format_args!("{} does not export `OrtGetApiBase`", self.path.as_ref().expect("path required").display()))
+				LoadErrorKind::AlreadyInit => f.write_str(
+					"ONNX Runtime has already been loaded, so `init_from` can't load another library; `init_from` must be called once, before any other `ort` API"
+				),
+				LoadErrorKind::Dlopen => {
+					write!(f, "failed to load dynamic library `{path}`")?;
+					// `libloading::Error` only displays as "dlopen failed"; the actual reason given by the OS is in
+					// source
+					let mut source = self.source.as_ref().map(|e| e as &dyn core::error::Error);
+					while let Some(e) = source {
+						write!(f, ": {e}")?;
+						source = e.source();
+					}
+					if self.path_exists {
+						f.write_str(" (the file exists, so a library it depends on may be missing, or it may be built for a different platform)")
+					} else if self.path.as_deref().is_some_and(Path::is_absolute) {
+						f.write_str(" (the file does not exist)")
+					} else {
+						f.write_str(" (try an absolute path if you know where the library is)")
+					}
 				}
-				LoadErrorKind::InvalidVersionString => f.write_str("`OrtGetApiBase.GetVersionString` returned a malformed string"),
-				LoadErrorKind::UnsupportedVersion => f.write_fmt(format_args!(
-					"ort {} is not compatible with the ONNX Runtime binary found at `{}`; expected version >= '1.{}.x', but got '{}'",
-					env!("CARGO_PKG_VERSION"),
-					self.path.as_ref().expect("path required").display(),
-					super::MINOR_VERSION,
-					self.version.as_ref().expect("version required")
-				))
+				LoadErrorKind::MissingApi => write!(
+					f,
+					"`{path}` is not an ONNX Runtime library, because it does not export `OrtGetApiBase`; use the path of the main library ({}onnxruntime{}), not of an execution provider or another dependency",
+					std::env::consts::DLL_PREFIX,
+					std::env::consts::DLL_SUFFIX
+				),
+				LoadErrorKind::InvalidVersionString => {
+					write!(f, "the ONNX Runtime library at `{path}` reported a version that isn't valid UTF-8; the file may be corrupted?")
+				}
+				LoadErrorKind::UnsupportedVersion => {
+					let version = self.version.as_deref().unwrap_or("<unknown>");
+					write!(
+						f,
+						"the ONNX Runtime library at `{path}` is version {version}, but ort {} is configured to require 1.{} or later",
+						env!("CARGO_PKG_VERSION"),
+						super::MINOR_VERSION
+					)?;
+					match super::minor_version(version) {
+						Some(minor @ super::OLDEST_MINOR_VERSION..) => write!(
+							f,
+							"; use a newer library, or set `default-features = false` for `ort` in Cargo.toml and enable the `api-{minor}` feature along with any default features you still need, like `std` and `ndarray` (see https://ort.pyke.io/setup/multiversion)"
+						),
+						_ => write!(f, "; use a newer library (ort does not support versions older than 1.{})", super::OLDEST_MINOR_VERSION)
+					}
+				}
 			}
 		}
 	}
@@ -154,6 +193,42 @@ mod libloading_common {
 	impl core::error::Error for LoadError {
 		fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
 			self.source.as_ref().map(|c| c as _)
+		}
+	}
+
+	#[cfg(test)]
+	mod tests {
+		use alloc::string::ToString;
+		use core::error::Error as _;
+		use std::{env, path::PathBuf};
+
+		use super::{LoadError, LoadErrorKind};
+
+		#[test]
+		fn test_dlopen_error_has_reason() {
+			let path = env::temp_dir().join("ort-this-library-does-not-exist");
+			let source = unsafe { libloading::Library::new(&path) }.expect_err("library should not exist");
+			let reason = source.source().expect("the OS should give a reason").to_string();
+
+			let err = LoadError::new(LoadErrorKind::Dlopen, Some(path.clone())).with_source(source);
+			let message = err.to_string();
+			assert!(message.contains(&path.display().to_string()), "{message}");
+			assert!(message.contains(&reason), "{message}");
+			assert!(message.contains("the file does not exist"), "{message}");
+			assert!(err.source().is_some());
+			assert_eq!(err.path(), Some(path.as_path()));
+		}
+
+		#[test]
+		fn test_unsupported_version_suggests_feature() {
+			let err = |version: &str| {
+				LoadError::new(LoadErrorKind::UnsupportedVersion, Some(PathBuf::from("libonnxruntime.so")))
+					.with_version(version.into())
+					.to_string()
+			};
+			assert!(err("1.26.0").contains("`api-26`"), "{}", err("1.26.0"));
+			assert!(!err("1.20.1").contains("api-"), "{}", err("1.20.1"));
+			assert!(err("1.20.1").contains("1.20.1"), "{}", err("1.20.1"));
 		}
 	}
 }
@@ -176,11 +251,10 @@ pub(crate) mod load_dynamic {
 		let absolute_path = if path.is_absolute() {
 			path.to_path_buf()
 		} else {
-			let relative = std::env::current_exe()
-				.expect("could not get current executable path")
-				.parent()
-				.expect("executable is root?")
-				.join(path);
+			let exe = std::env::current_exe().unwrap_or_else(|e| {
+				panic!("could not get the path of the current executable, which the relative ONNX Runtime library path `{}` is resolved against (use an absolute path instead): {e}", path.display())
+			});
+			let relative = exe.parent().expect("the path of an executable always has a parent").join(path);
 			if relative.exists() { relative } else { path.to_path_buf() }
 		};
 		match unsafe { libloading::Library::new(&absolute_path) } {
@@ -193,7 +267,7 @@ pub(crate) mod load_dynamic {
 		let base_getter: libloading::Symbol<unsafe extern "system" fn() -> *const ort_sys::OrtApiBase> =
 			unsafe { lib.get(b"OrtGetApiBase") }.map_err(|_| LoadDynamicError::new(LoadDynamicErrorKind::MissingApi, Some(path.to_path_buf())))?;
 		let base: *const ort_sys::OrtApiBase = unsafe { base_getter() };
-		assert!(!base.is_null());
+		assert!(!base.is_null(), "`OrtGetApiBase` returned a null pointer; `{}` is not a functional ONNX Runtime library", path.display());
 
 		let version_string = unsafe { ((*base).GetVersionString)() };
 		unsafe { CStr::from_ptr(version_string) }
@@ -208,15 +282,15 @@ pub(crate) mod load_dynamic {
 			let (lib, absolute_path) = load_library(path)?;
 			let version_string = version_string(&lib, &absolute_path)?;
 
-			let lib_minor_version = version_string.split('.').nth(1).map_or(0, |x| x.parse::<u32>().unwrap_or(0));
+			let lib_minor_version = crate::minor_version(version_string).unwrap_or(0);
 			match lib_minor_version.cmp(&MINOR_VERSION) {
 				Ordering::Less => {
 					return Err(LoadDynamicError::new(LoadDynamicErrorKind::UnsupportedVersion, Some(absolute_path)).with_version(version_string.into()));
 				}
 				Ordering::Greater => crate::info!(
-					"ort {} was designed for ONNX Runtime '1.{MINOR_VERSION}.x' and may have compatibility issues with the ONNX Runtime binary found at `{}`, which is version '{version_string}'",
-					env!("CARGO_PKG_VERSION"),
-					absolute_path.display()
+					"the ONNX Runtime library at `{}` is version {version_string}, which is newer than the version ort {} was designed for (1.{MINOR_VERSION}); if you run into compatibility issues, try ONNX Runtime 1.{MINOR_VERSION} or a newer version of ort",
+					absolute_path.display(),
+					env!("CARGO_PKG_VERSION")
 				),
 				Ordering::Equal => {}
 			};
@@ -238,7 +312,9 @@ pub(crate) mod load_dynamic {
 /// ```
 pub fn info() -> &'static str {
 	let str = unsafe { ortsys![GetBuildInfoString]() };
-	unsafe { CStr::from_ptr(str) }.to_str().expect("invalid build info string")
+	unsafe { CStr::from_ptr(str) }
+		.to_str()
+		.expect("ONNX Runtime returned build info that isn't valid UTF-8")
 }
 
 struct ApiPointer(NonNull<ort_sys::OrtApi>);
@@ -246,6 +322,11 @@ unsafe impl Send for ApiPointer {}
 unsafe impl Sync for ApiPointer {}
 
 static G_ORT_API: OnceLock<ApiPointer> = OnceLock::new();
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+const NO_BACKEND_MESSAGE: &str = "`ort` was used before a backend was set. ONNX Runtime can't be linked to `wasm32-unknown-unknown` programs, so you must call `ort::set_api` with the API of a backend like `ort-web` or `ort-tract` before using any other `ort` API. See https://ort.pyke.io/backends";
+#[cfg(all(feature = "alternative-backend", not(all(target_family = "wasm", target_os = "unknown"))))]
+const NO_BACKEND_MESSAGE: &str = "`ort` was used before a backend was set. The `alternative-backend` Cargo feature is enabled, so `ort` isn't linked to ONNX Runtime; you must call `ort::set_api` with the API of a backend like `ort-tract` before using any other `ort` API (see https://ort.pyke.io/backends). If you meant to use ONNX Runtime, disable `alternative-backend`; use `cargo tree -e features -i ort` to find out which crate enables it.";
 
 /// Returns a reference to the global [`ort_sys::OrtApi`] object.
 ///
@@ -260,12 +341,7 @@ static G_ORT_API: OnceLock<ApiPointer> = OnceLock::new();
 #[inline]
 pub fn api() -> &'static ort_sys::OrtApi {
 	#[cfg(any(feature = "alternative-backend", all(target_family = "wasm", target_os = "unknown")))]
-	let ptr = G_ORT_API
-		.get()
-		.expect(
-			"attempted to use `ort` APIs before initializing a backend\nwhen the `alternative-backend` feature is enabled, `ort::set_api` must be called first to configure the `OrtApi` used by the library"
-		)
-		.0;
+	let ptr = G_ORT_API.get().expect(NO_BACKEND_MESSAGE).0;
 	#[cfg(not(any(feature = "alternative-backend", all(target_family = "wasm", target_os = "unknown"))))]
 	let ptr = G_ORT_API.get_or_init(setup_api).0;
 	unsafe { ptr.as_ref() }
@@ -281,25 +357,39 @@ fn setup_api() -> ApiPointer {
 		let dylib = if let Some(handle) = G_ORT_LIB.get() {
 			handle
 		} else {
-			let path: std::path::PathBuf = match std::env::var("ORT_DYLIB_PATH") {
-				Ok(s) if !s.is_empty() => s,
-				_ => format!("{}onnxruntime{}", std::env::consts::DLL_PREFIX, std::env::consts::DLL_SUFFIX)
-			}
-			.into();
-			load_dynamic::init(&path).unwrap_or_else(|e| panic!("Failed to load ONNX Runtime dylib: {e}"));
+			match std::env::var("ORT_DYLIB_PATH") {
+				Ok(path) if !path.is_empty() => load_dynamic::init(path.as_ref())
+					.unwrap_or_else(|e| panic!("could not load ONNX Runtime from the path in the `ORT_DYLIB_PATH` environment variable: {e}")),
+				_ => load_dynamic::init(format!("{}onnxruntime{}", std::env::consts::DLL_PREFIX, std::env::consts::DLL_SUFFIX).as_ref()).unwrap_or_else(|e| {
+					panic!(
+						"could not find a usable ONNX Runtime library in the executable's directory or the system's library search path. The `load-dynamic` Cargo feature is enabled, so ONNX Runtime must be available at runtime; set the `ORT_DYLIB_PATH` environment variable to the path of the library, or call `ort::init_from` before using any other `ort` API (see https://ort.pyke.io/setup/linking). {e}"
+					)
+				})
+			};
 			G_ORT_LIB.get_unchecked()
 		};
 		let base_getter: libloading::Symbol<unsafe extern "system" fn() -> *const ort_sys::OrtApiBase> = dylib
 			.get(b"OrtGetApiBase")
-			.expect("`OrtGetApiBase` must be present in ONNX Runtime dylib");
+			.expect("the ONNX Runtime library should export `OrtGetApiBase`");
 		base_getter()
 	};
 	#[cfg(not(feature = "load-dynamic"))]
 	let base = unsafe { ort_sys::OrtGetApiBase() };
 
-	assert!(!base.is_null());
+	assert!(!base.is_null(), "`OrtGetApiBase` returned a null pointer; `ort` is not using a functional ONNX Runtime library");
 	let api: *const ort_sys::OrtApi = unsafe { ((*base).GetApi)(ort_sys::ORT_API_VERSION) };
-	ApiPointer(NonNull::new(api.cast_mut()).expect("Failed to initialize ORT API"))
+	ApiPointer(NonNull::new(api.cast_mut()).unwrap_or_else(|| {
+		let version = unsafe { ((*base).GetVersionString)() };
+		let version = if version.is_null() {
+			"<unknown>".into()
+		} else {
+			unsafe { CStr::from_ptr(version) }.to_string_lossy()
+		};
+		panic!(
+			"ort {} is configured to require ONNX Runtime 1.{MINOR_VERSION} or later, but the ONNX Runtime library in use is version {version}. Use a newer library, or set `default-features = false` for `ort` in Cargo.toml and enable the `api-*` feature for your version along with any default features you still need, like `std` and `ndarray` (see https://ort.pyke.io/setup/multiversion)",
+			env!("CARGO_PKG_VERSION")
+		)
+	}))
 }
 
 /// Sets the global [`ort_sys::OrtApi`] interface used by `ort` in order to use alternative backends, or a custom
@@ -360,11 +450,11 @@ macro_rules! ortsys {
 	};
 	(unsafe $method:ident($($n:expr),* $(,)?).expect($e:expr); nonNull($($check:ident),+ $(,)?)$(;)?) => {
 		ortsys![unsafe $method($($n),*).expect($e)];
-		ortsys![@nonNull_panic; $($check),+];
+		ortsys![@nonNull_panic $method; $($check),+];
 	};
 	(unsafe $method:ident($($n:expr),* $(,)?); nonNull($($check:ident),+ $(,)?)$(;)?) => {
 		let _x = ortsys![unsafe $method($($n),*)];
-		ortsys![@nonNull_panic; $($check),+];
+		ortsys![@nonNull_panic $method; $($check),+];
 		_x
 	};
 	(unsafe $method:ident($($n:expr),* $(,)?)?) => {{
@@ -372,22 +462,22 @@ macro_rules! ortsys {
 	}};
 	(unsafe $method:ident($($n:expr),* $(,)?)?; nonNull($($check:ident),+)$(;)?) => {
 		ortsys![unsafe $method($($n),*)?];
-		ortsys![@nonNull?; $($check),+];
+		ortsys![@nonNull? $method; $($check),+];
 	};
 
-	(@nonNull_panic; $($check:ident),+) => {
+	(@nonNull_panic $method:ident; $($check:ident),+) => {
 		$(
 			let Some($check) = $crate::__private::core::ptr::NonNull::new($check as *mut _) else {
 				$crate::util::cold();
-				$crate::__private::core::panic!(concat!("expected `", stringify!($check), "` to not be null"));
+				$crate::__private::core::panic!(concat!("ONNX Runtime API `", stringify!($method), "` unexpectedly returned a null pointer (`", stringify!($check), "`)"));
 			};
 		)+
 	};
-	(@nonNull?; $($check:ident),+) => {
+	(@nonNull? $method:ident; $($check:ident),+) => {
 		$(
 			let Some($check) = $crate::__private::core::ptr::NonNull::new($check as *mut _) else {
 				$crate::util::cold();
-				return Err($crate::Error::new(concat!("expected `", stringify!($check), "` to not be null")));
+				return Err($crate::Error::new(concat!("ONNX Runtime API `", stringify!($method), "` unexpectedly returned a null pointer (`", stringify!($check), "`)")));
 			};
 		)+
 	};
@@ -406,7 +496,7 @@ macro_rules! ortsys {
 	};
 	(@$api:ident: unsafe $method:ident($($n:expr),*)?; nonNull($($check:ident),+)$(;)?) => {
 		$crate::api::$api().and_then(|api| unsafe { $crate::error::Error::result_from_status((api.$method)($($n),+)) })?;
-		ortsys![@nonNull?; $($check),+];
+		ortsys![@nonNull? $method; $($check),+];
 	};
 	(@$api:ident: unsafe $method:ident($($n:expr),*) as Result) => {
 		$crate::api::$api().and_then(|api| unsafe { $crate::error::Error::result_from_status((api.$method)($($n),+)) })

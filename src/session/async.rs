@@ -1,6 +1,6 @@
 use alloc::{ffi::CString, sync::Arc};
 use core::{
-	ffi::{c_char, c_void},
+	ffi::{CStr, c_char, c_void},
 	future::Future,
 	mem,
 	panic::AssertUnwindSafe,
@@ -17,7 +17,12 @@ use crate::{
 	AsPointer, Error, ErrorCode,
 	error::Result,
 	ortsys,
-	session::{RunOptionsInner, SessionOutputs, SharedSessionInner, run::OutputAliasGuard, run_queue::DeferredStart},
+	session::{
+		RunOptionsInner, SessionOutputs, SharedSessionInner,
+		hints::{FailedRun, explain_async_run_error},
+		run::{OutputAliasGuard, preallocated_types},
+		run_queue::DeferredStart
+	},
 	util::{STACK_SESSION_INPUTS, STACK_SESSION_OUTPUTS, catch_unwind, run_on_drop},
 	value::{DynValue, ValueInner}
 };
@@ -179,6 +184,25 @@ pub(crate) struct AsyncInferenceContext {
 }
 
 impl AsyncInferenceContext {
+	#[cold]
+	fn explain_error(&self, err: Error) -> Error {
+		let name = |ptr: &*const c_char| unsafe { CStr::from_ptr(*ptr) }.to_str().unwrap_or_default();
+		explain_async_run_error(
+			&self.session_inner,
+			err,
+			&FailedRun {
+				inputs: self
+					.input_name_ptrs
+					.iter()
+					.map(name)
+					.zip(self._input_inner_holders.iter().map(|value| &value.dtype))
+					.collect(),
+				outputs: preallocated_types(&self.output_names, &self.output_values),
+				has_adapters: false
+			}
+		)
+	}
+
 	/// Frees the input & output names, which were leaked from `CString`s by `run_inner_async`.
 	pub(crate) fn free_name_ptrs(&self) {
 		for &p in self.input_name_ptrs.iter().chain(self.output_name_ptrs.iter()) {
@@ -215,11 +239,12 @@ pub(crate) unsafe fn launch(ctx: NonNull<AsyncInferenceContext>) -> Result<()> {
 			) as Result
 		]
 	};
-	if res.is_err() {
+	res.map_err(|e| {
+		let e = unsafe { ctx.as_ref() }.explain_error(e);
 		unsafe { free_context(ctx) };
 		session_inner.async_runs.end();
-	}
-	res
+		e
+	})
 }
 
 struct QueuedRun(NonNull<AsyncInferenceContext>);
@@ -275,11 +300,13 @@ pub(crate) extern "C" fn async_callback(user_data: *mut c_void, _: *mut *mut ort
 }
 
 fn async_callback_inner(ctx: Box<AsyncInferenceContext>, user_data: *mut c_void, status: ort_sys::OrtStatusPtr) {
+	let result = unsafe { Error::result_from_status(status) }.map_err(|e| ctx.explain_error(e));
+
 	ctx.free_name_ptrs();
 
 	crate::logging::drop!(AsyncInferenceContext, user_data);
 
-	if let Err(e) = unsafe { Error::result_from_status(status) } {
+	if let Err(e) = result {
 		ctx.inner.complete(Err(e));
 		return;
 	}

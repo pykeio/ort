@@ -1,8 +1,8 @@
-use alloc::ffi::CString;
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+use alloc::sync::Arc;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 use alloc::{boxed::Box, sync::Arc};
-#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-use alloc::{sync::Arc, vec::Vec};
+use alloc::{ffi::CString, format, vec::Vec};
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 use core::ffi::c_void;
 use core::{
@@ -14,23 +14,25 @@ use core::{
 
 use smallvec::SmallVec;
 
+#[cfg(any(feature = "std", all(target_family = "wasm", target_os = "unknown")))]
+use super::OwnedSessionInputs;
 #[cfg(all(feature = "std", not(all(target_family = "wasm", target_os = "unknown"))))]
 use super::r#async::{self, AsyncInferenceContext, InferenceFut, InferenceFutInner};
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 use super::io_binding::{BoundOutput, IoBinding};
 use super::{
 	InputName, Session, SessionInputValue, SessionInputs, SessionOutputs,
+	hints::{FailedRun, NamedType},
+	input::check_input_count,
+	list_names,
 	run_options::{OutputSelector, RunOptions, RunOptionsInner}
 };
-#[cfg(any(feature = "std", all(target_family = "wasm", target_os = "unknown")))]
-use crate::session::OwnedSessionInputs;
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 use crate::value::{DynTensor, ValueInner, ValueType};
 use crate::{
 	AsPointer,
 	error::{Error, ErrorCode, Result},
 	ortsys,
-	session::input::check_input_count,
 	util::{STACK_SESSION_INPUTS, STACK_SESSION_OUTPUTS, with_cstr_ptr_array},
 	value::DynValue
 };
@@ -215,6 +217,32 @@ impl Session {
 		)
 	}
 
+	fn check_input_names(&self, names: &[InputName<'_>]) -> Result<()> {
+		let is_input = |name: &str| self.inputs.iter().any(|i| &**i.name() == name);
+		let Some(unknown) = names
+			.iter()
+			.find(|name| !is_input(name) && !self.overridable_initializers.iter().any(|i| **i.name() == ***name))
+		else {
+			return Ok(());
+		};
+		Err(Error::new_with_code(
+			ErrorCode::InvalidArgument,
+			format!("the model has no input named `{}`; its inputs are: {}", unknown.escape_debug(), list_names(self.inputs.iter().map(|i| &**i.name())))
+		))
+	}
+
+	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+	#[cold]
+	fn explain_run_error<'a>(&self, err: Error, names: &[InputName<'_>], run: impl FnOnce() -> FailedRun<'a>) -> Error {
+		// the name of an input is invalid if it contains a NUL, but ONNX Runtime wasn't even called in that case
+		if (err.code() == ErrorCode::InvalidArgument || names.iter().any(|name| name.contains('\0')))
+			&& let Err(e) = self.check_input_names(names)
+		{
+			return e;
+		}
+		crate::session::hints::explain_run_error(self, err, &run())
+	}
+
 	#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 	fn run_inner<'i, 'v: 'i>(
 		&self,
@@ -225,7 +253,7 @@ impl Session {
 	) -> Result<SessionOutputs> {
 		let _run_guard = self.inner.lock_for_runs();
 
-		check_input_count(input_values.len(), input_names.len())?;
+		check_input_count(input_values.len(), input_names.len(), &self.inputs)?;
 
 		let (output_names, mut output_tensors) = match outputs {
 			Some(outputs) => outputs.resolve_outputs(&self.outputs)?,
@@ -267,6 +295,17 @@ impl Session {
 				];
 				Ok(())
 			})
+		})
+		.map_err(|e| {
+			self.explain_run_error(e, &input_names, || FailedRun {
+				inputs: input_names
+					.iter()
+					.map(|name| &**name)
+					.zip(input_values.iter().map(|v| v.dtype()))
+					.collect(),
+				outputs: preallocated_types(&output_names, &output_tensors),
+				has_adapters: options.is_some_and(|options| options.ensure_no_adapters().is_err())
+			})
 		})?;
 
 		let outputs: SmallVec<[(DynValue, bool); STACK_SESSION_OUTPUTS]> = output_tensors
@@ -307,7 +346,21 @@ impl Session {
 		binding.prepare_outputs()?;
 
 		let run_options_ptr = if let Some(run_options) = run_options { run_options.ptr() } else { ptr::null() };
-		ortsys![unsafe RunWithBinding(self.inner.ptr().cast_mut(), run_options_ptr, binding.ptr())?];
+		ortsys![@ort: unsafe RunWithBinding(self.inner.ptr().cast_mut(), run_options_ptr, binding.ptr()) as Result].map_err(|e| {
+			let names: Vec<InputName<'_>> = binding.bound_inputs().map(|(name, _)| name.into()).collect();
+			self.explain_run_error(e, &names, || FailedRun {
+				inputs: binding.bound_inputs().map(|(name, value)| (name, &value.dtype)).collect(),
+				outputs: binding
+					.output_values
+					.iter()
+					.filter_map(|(name, output)| match output {
+						BoundOutput::Value(value) => Some((&**name, &value.dtype)),
+						BoundOutput::Device(_) => None
+					})
+					.collect(),
+				has_adapters: false
+			})
+		})?;
 
 		let mut count = binding.output_values.len();
 		if count > 0 {
@@ -321,7 +374,7 @@ impl Session {
 			let output_values: SmallVec<[DynValue; STACK_SESSION_OUTPUTS]> = unsafe { slice::from_raw_parts(output_values_ptr.as_ptr(), count) }
 				.iter()
 				.zip(binding.output_values.iter())
-				.map(|(ptr, (_, bound_value))| {
+				.map(|(ptr, (name, bound_value))| {
 					let mut value = unsafe {
 						DynValue::from_session_output_ptr(
 							NonNull::new(*ptr).expect("OrtValue ptrs returned by GetBoundOutputValues should not be null"),
@@ -331,14 +384,17 @@ impl Session {
 					if let BoundOutput::Value(bound_value) = bound_value {
 						value.share_allocator_of(bound_value);
 					} else if !value.is_tensor() {
-						return Err(Error::new_with_code(ErrorCode::InvalidArgument, "`bind_output_to_device` only supports tensor outputs"));
+						return Err(Error::new_with_code(
+							ErrorCode::InvalidArgument,
+							format!("output `{name}` is not a tensor, but `bind_output_to_device` only supports tensor outputs")
+						));
 					}
 					Ok(value)
 				})
 				.collect::<Result<_>>()?;
 			let output_values = if unalias_outputs {
 				let mut alias_guard = OutputAliasGuard::new();
-				for input in binding.bound_inputs() {
+				for (_, input) in binding.bound_inputs() {
 					alias_guard.add(input);
 				}
 				output_values.into_iter().map(|value| alias_guard.unalias(value)).collect::<Result<_>>()?
@@ -363,6 +419,7 @@ impl Session {
 		outputs: Option<&mut OutputSelector>
 	) -> Result<Arc<InferenceFutInner>> {
 		options.ensure_no_adapters()?;
+		self.check_input_names(&input_names)?;
 
 		// This can fail, so do it before leaking anything.
 		let (output_names, mut output_tensors) = match outputs {
@@ -444,6 +501,7 @@ impl Session {
 		outputs: Option<&mut OutputSelector>
 	) -> Result<impl Future<Output = Result<SessionOutputs>> + 'static> {
 		options.ensure_no_adapters()?;
+		self.check_input_names(&input_names)?;
 
 		// This can fail, so do it before leaking anything.
 		let (output_names, mut output_tensors) = match outputs {
@@ -473,7 +531,21 @@ impl Session {
 				)
 			]
 			.await;
-			unsafe { Error::result_from_status(status) }?;
+			unsafe { Error::result_from_status(status) }.map_err(|e| {
+				crate::session::hints::explain_async_run_error(
+					&session,
+					e,
+					&FailedRun {
+						inputs: input_names
+							.iter()
+							.map(|name| &**name)
+							.zip(input_values.iter().map(|v| v.dtype()))
+							.collect(),
+						outputs: preallocated_types(&output_names, &output_tensors),
+						has_adapters: false
+					}
+				)
+			})?;
 
 			let outputs = output_tensors
 				.into_iter()
@@ -492,6 +564,14 @@ impl Session {
 			Ok(SessionOutputs::new(output_names, outputs))
 		})
 	}
+}
+
+pub(crate) fn preallocated_types<'a>(names: &'a [Arc<str>], values: &'a [Option<DynValue>]) -> Vec<NamedType<'a>> {
+	names
+		.iter()
+		.zip(values)
+		.filter_map(|(name, value)| Some((&**name, value.as_ref()?.dtype())))
+		.collect()
 }
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
@@ -724,9 +804,12 @@ mod tests {
 		let err = rt
 			.block_on(session.run_async(crate::inputs!["not_an_input" => x()?]))
 			.expect_err("unknown input should be rejected");
-		assert!(!err.message().is_empty());
+		assert_eq!(err.message(), "the model has no input named `not_an_input`; its inputs are: `x`");
 
-		assert!(rt.block_on(session.run_async(crate::inputs!["x\0" => x()?])).is_err());
+		let err = rt
+			.block_on(session.run_async(crate::inputs!["x\0" => x()?]))
+			.expect_err("input names can't contain NUL");
+		assert_eq!(err.message(), "the model has no input named `x\\0`; its inputs are: `x`");
 
 		Ok(())
 	}
@@ -739,7 +822,13 @@ mod tests {
 		let err = session.run(crate::inputs![&x, &x]).expect_err("extra inputs should be rejected");
 		assert_eq!(err.code(), ErrorCode::InvalidArgument);
 
-		assert!(session.run(crate::inputs!["not_an_input" => &x]).is_err());
+		assert_eq!(err.message(), "2 inputs were provided, but the model only takes 1: `x`");
+
+		let err = session
+			.run(crate::inputs!["x" => &x, "not_an_input" => &x])
+			.expect_err("unknown inputs should be rejected");
+		assert_eq!(err.code(), ErrorCode::InvalidArgument);
+		assert_eq!(err.message(), "the model has no input named `not_an_input`; its inputs are: `x`");
 
 		assert!(
 			session
@@ -773,12 +862,33 @@ mod tests {
 		assert_eq!(outputs.keys().collect::<Vec<_>>(), ["z"]);
 		drop(outputs);
 
-		assert!(
-			session
-				.run_with(crate::inputs![&x], &options, &mut OutputSelector::no_default().with("does_not_exist"))
-				.is_err()
-		);
+		let err = session
+			.run_with(crate::inputs![&x], &options, &mut OutputSelector::no_default().with("does_not_exist"))
+			.expect_err("unknown outputs should be rejected");
+		assert_eq!(err.message(), "the model has no output named `does_not_exist`; its outputs are: `y`, `z`");
 
+		let err = session
+			.run_with(crate::inputs![&x], &options, &mut OutputSelector::no_default())
+			.expect_err("at least one output should be selected");
+		assert_eq!(err.message(), "no outputs were selected for this run; the model's outputs are: `y`, `z`");
+
+		Ok(())
+	}
+
+	#[test]
+	fn test_override_initializer_by_name() -> Result<()> {
+		let session = Session::builder()?.commit_from_file("tests/data/overridable_initializer.onnx")?;
+		let label = Tensor::from_array(([1_usize, 1], vec![true]))?;
+		let f2 = Tensor::from_string_array(([1_usize, 1], ["hi"].as_slice()))?;
+		let f1 = Tensor::<f32>::from_array(([1_usize, 1], vec![42.0]))?;
+
+		let outputs = session.run(crate::inputs!["Label" => &label, "F2" => &f2, "F1" => &f1])?;
+		assert_eq!(outputs["F11"].try_extract_tensor::<f32>()?.1, [42.0]);
+
+		let err = session
+			.run(crate::inputs!["Label" => &label, "F2" => &f2, "F1" => &f1, "F3" => &f1])
+			.expect_err("unknown inputs should be rejected");
+		assert_eq!(err.message(), "the model has no input named `F3`; its inputs are: `Label`, `F2`");
 		Ok(())
 	}
 

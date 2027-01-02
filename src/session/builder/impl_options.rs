@@ -342,19 +342,28 @@ impl SessionBuilder {
 	) -> Result<&mut Self> {
 		let devices: SmallVec<[Device<'e>; 2]> = devices.into_iter().collect();
 		let Some(ep) = devices.first().map(|device| device.ep()).transpose()? else {
-			return Err(Error::new_with_code(ErrorCode::InvalidArgument, "no devices were given"));
+			return Err(Error::new_with_code(
+				ErrorCode::InvalidArgument,
+				"No devices were given to `SessionBuilder::with_devices`; if you filtered the list from `Environment::devices`, none of the available devices matched."
+			));
 		};
 		let environment_devices: SmallVec<[_; 4]> = self.environment.devices().map(|device| device.ptr()).collect();
 		for device in &devices {
 			if !environment_devices.contains(&device.ptr()) {
-				return Err(Error::new_with_code(ErrorCode::InvalidArgument, "device comes from different environment"));
+				// should be impossible
+				return Err(Error::new_with_code(
+					ErrorCode::InvalidArgument,
+					"Device comes from a different environment than the session; get devices from `Environment::current`."
+				));
 			}
 
 			let other_ep = device.ep()?;
 			if other_ep != ep {
 				return Err(Error::new_with_code(
 					ErrorCode::InvalidArgument,
-					format!("all devices must belong to the same execution provider, but got devices for both `{ep}` and `{other_ep}`")
+					format!(
+						"All devices must belong to the same execution provider, but got devices for both `{ep}` and `{other_ep}`; to use both, call `SessionBuilder::with_devices` for each group."
+					)
 				));
 			}
 		}

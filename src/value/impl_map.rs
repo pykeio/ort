@@ -3,7 +3,7 @@ use core::{
 	fmt::{self, Debug},
 	hash::Hash,
 	marker::PhantomData,
-	ptr
+	ptr::{self, NonNull}
 };
 #[cfg(feature = "std")]
 use std::collections::HashMap;
@@ -17,13 +17,15 @@ use crate::{
 	error::{Error, Result},
 	memory::Allocator,
 	ortsys,
-	value::ValueFlags
+	value::{Shape, ValueFlags}
 };
 
 /// A type that can be used as the value of a [`Map`]: `i64`, `f32`, `f64`, or `String`.
 #[diagnostic::on_unimplemented(
 	message = "`{Self}` is not a supported map value type",
-	note = "ONNX Runtime only supports maps with `i64`, `f32`, `f64`, or `String` values"
+	label = "expected `i64`, `f32`, `f64`, or `String`",
+	note = "ONNX Runtime only supports maps with `i64`, `f32`, `f64`, or `String` values",
+	note = "to create a map from other types, convert them first: use `i64` for smaller integers, or an owned `String` for `&str`"
 )]
 pub trait MapValue: IntoTensorElementType + Debug + Clone + 'static {
 	#[doc(hidden)]
@@ -37,7 +39,9 @@ pub trait MapValue: IntoTensorElementType + Debug + Clone + 'static {
 /// A type that can be used as the key of a [`Map`]: `i64` or `String`.
 #[diagnostic::on_unimplemented(
 	message = "`{Self}` is not a supported map key type",
-	note = "ONNX Runtime only supports maps with `i64` or `String` keys"
+	label = "expected `i64` or `String`",
+	note = "ONNX Runtime only supports maps with `i64` or `String` keys",
+	note = "to create a map from other types, convert them first: use `i64` for other integers, or an owned `String` for `&str`"
 )]
 pub trait MapKey: MapValue + Hash + Eq {
 	private_trait!();
@@ -222,19 +226,22 @@ impl<K: MapKey, V: MapValue> Value<MapValueType<K, V>> {
 		for memory_info in [keys.memory_info(), values.memory_info()] {
 			if !memory_info.is_cpu_accessible() {
 				return Err(Error::new(format!(
-					"Cannot create a map from values on device `{}`, which is not CPU accessible",
+					"Cannot create a map from a tensor on device `{}`, which is not CPU accessible; copy it to the CPU with `Tensor::to` first",
 					memory_info.allocation_device().as_str()
 				)));
 			}
 		}
 
-		let mut value_ptr = ptr::null_mut();
-		let values: [DynValue; 2] = [keys.into_dyn(), values.into_dyn()];
-		let value_ptrs: Vec<*const ort_sys::OrtValue> = values.iter().map(|c| c.ptr()).collect();
-		ortsys![
-			unsafe CreateValue(value_ptrs.as_ptr(), 2, ort_sys::ONNXType::ONNX_TYPE_MAP, &mut value_ptr)?;
-			nonNull(value_ptr)
-		];
+		let value_ptrs = [keys.ptr(), values.ptr()];
+		let create = || -> Result<NonNull<ort_sys::OrtValue>> {
+			let mut value_ptr = ptr::null_mut();
+			ortsys![
+				unsafe CreateValue(value_ptrs.as_ptr(), 2, ort_sys::ONNXType::ONNX_TYPE_MAP, &mut value_ptr)?;
+				nonNull(value_ptr)
+			];
+			Ok(value_ptr)
+		};
+		let value_ptr = create().map_err(|e| explain_create_error(e, keys.shape(), values.shape()))?;
 		Ok(Value {
 			inner: ValueInner::new(
 				value_ptr,
@@ -303,11 +310,27 @@ impl<K: MapKey, V: MapValue> IntoIterator for Value<MapValueType<K, V>> {
 	}
 }
 
+#[cold]
+fn explain_create_error(error: Error, keys: &Shape, values: &Shape) -> Error {
+	let message = if error.code() == ErrorCode::NotImplemented {
+		return error;
+	} else if keys.len() > 1 || values.len() > 1 {
+		format!("Map keys and values must be tensors with 1 dimension, but the keys have shape {keys:?} and the values have shape {values:?}")
+	} else if let (Some(num_keys), Some(num_values)) = (keys.num_elements(), values.num_elements())
+		&& num_keys != num_values
+	{
+		format!("Cannot create a map from {num_keys} keys and {num_values} values; there must be exactly one value for each key")
+	} else {
+		return error;
+	};
+	Error::new_with_code(error.code(), message)
+}
+
 #[cfg(test)]
 mod tests {
 	use std::collections::HashMap;
 
-	use crate::value::Map;
+	use crate::value::{Map, Tensor};
 
 	#[test]
 	fn test_map_bad_extract() -> crate::Result<()> {
@@ -319,6 +342,16 @@ mod tests {
 		assert!(map.try_extract_map::<String, f64>().is_err());
 		assert!(map.try_extract_map::<String, f32>().is_ok());
 
+		Ok(())
+	}
+
+	#[test]
+	fn test_map_bad_kv() -> crate::Result<()> {
+		let keys = |shape: &[usize]| Tensor::from_array((shape, vec![1_i64, 2]));
+		let err = Map::new_kv(keys(&[2])?, Tensor::from_array(([1], vec![1.0_f32]))?).expect_err("lengths don't match");
+		assert!(err.message().contains("2 keys and 1 values"), "{err}");
+		let err = Map::new_kv(keys(&[1, 2])?, Tensor::from_array(([2], vec![1.0_f32, 2.0]))?).expect_err("too many dimensions");
+		assert!(err.message().contains("[1, 2]"), "{err}");
 		Ok(())
 	}
 

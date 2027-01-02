@@ -225,7 +225,9 @@ impl ValueType {
 				let _guard = util::run_on_drop(|| ortsys![unsafe ReleaseTypeInfo(ty)]);
 				ortsys![@editor: unsafe CreateOptionalTypeInfo(ty, &mut info_ptr)?];
 			}
-			Self::Unknown => return Err(Error::new_with_code(ErrorCode::InvalidArgument, "cannot create type info for an unknown type"))
+			Self::Unknown => {
+				return Err(Error::new_with_code(ErrorCode::InvalidArgument, "`ValueType::Unknown` cannot be used as the type of an input or output"));
+			}
 		}
 		Ok(info_ptr)
 	}

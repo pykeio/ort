@@ -1,6 +1,6 @@
 //! Contains traits for implementing custom operator domains & kernels.
 
-use alloc::{boxed::Box, ffi::CString, vec::Vec};
+use alloc::{boxed::Box, ffi::CString, format, vec::Vec};
 use core::{
 	ops::RangeInclusive,
 	ptr::{self, NonNull}
@@ -106,18 +106,20 @@ impl ShapeInferenceContext {
 	}
 
 	pub fn attr<T: FromOpAttr>(&self, name: impl AsRef<str>) -> Result<T> {
-		let attr = with_cstr(name.as_ref().as_bytes(), &|name| {
+		let name = name.as_ref();
+		let attr = with_cstr(name.as_bytes(), &|name| {
 			let mut attr = ptr::null();
 			ortsys![unsafe ShapeInferContext_GetAttribute(self.ptr(), name.as_ptr(), &mut attr)?];
 			Ok(attr)
-		})?;
+		})
+		.map_err(|e| attribute::read_error::<T>(name, e))?;
 
 		let mut len = 0;
 		// this will always error since the length we pass (0) is too small to hold anything; we don't care about value
 		// yet, we just want the real length which will end up in the `len` variable
 		let _ = ortsys![@ort: unsafe ReadOpAttr(attr, T::attr_type(), ptr::null_mut(), 0, &mut len) as Result];
 
-		unsafe { T::from_op_attr(attr, len) }
+		unsafe { T::from_op_attr(attr, len) }.map_err(|e| attribute::read_error::<T>(name, e))
 	}
 
 	pub fn set_output(&mut self, idx: usize, ty: &ValueType) -> Result<()> {
@@ -127,7 +129,7 @@ impl ShapeInferenceContext {
 				ortsys![unsafe ShapeInferContext_SetOutputTypeShape(self.ptr(), idx, ty_ptr)?];
 				Ok(())
 			}
-			None => Err(Error::new("only tensors are supported"))
+			None => Err(Error::new(format!("Output #{idx} can't be set to this type, as outputs of custom operators must be tensors")))
 		}
 	}
 }

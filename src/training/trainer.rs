@@ -188,6 +188,13 @@ impl Trainer {
 	}
 
 	fn run_step<'i, 'v: 'i, const N: usize>(&mut self, step: Step, inputs: &SessionInputs<'i, 'v, N>) -> Result<SessionOutputs> {
+		if matches!(step, Step::Eval) && self.eval_output_names.is_empty() {
+			return Err(Error::new_with_code(
+				ErrorCode::InvalidArgument,
+				"Can't evaluate because this `Trainer` was created without an evaluation model (usually named `eval_model.onnx`)"
+			));
+		}
+
 		let mut alias_guard = OutputAliasGuard::new();
 
 		let model_input_names = match step {
@@ -205,7 +212,21 @@ impl Trainer {
 					continue 'o;
 				}
 			}
-			return Err(Error::new_with_code(ErrorCode::InvalidArgument, format!("missing input '{}'", outlet.name())));
+
+			let expected: Vec<&str> = model_input_names.iter().map(|outlet| &**outlet.name()).collect();
+			// positional inputs are zipped with the model's inputs, so only this many were actually provided
+			let provided: Vec<&str> = input_names.iter().take(input_values.len()).map(|name| name.as_ref()).collect();
+			return Err(Error::new_with_code(
+				ErrorCode::InvalidArgument,
+				format!(
+					"Missing input `{}`. The {} model expects {expected:?}, but only {provided:?} were provided. Note that the targets for the loss function (like `labels` or `target`) are also inputs.",
+					outlet.name(),
+					match step {
+						Step::Train => "training",
+						Step::Eval => "evaluation"
+					}
+				)
+			));
 		}
 
 		let outputs = match step {
@@ -234,12 +255,12 @@ impl Trainer {
 			.into_iter()
 			.map(|tensor_ptr| {
 				let Some(ptr) = NonNull::new(tensor_ptr) else {
-					panic!("OrtValue ptr returned from session Run should not be null");
+					panic!("ONNX Runtime returned a null output from a training or evaluation step");
 				};
 
 				let mut is_tensor = 0;
 				ortsys![unsafe IsTensor(ptr.as_ptr(), &mut is_tensor).expect("infallible")];
-				assert!(is_tensor != 0);
+				assert!(is_tensor != 0, "training and evaluation models can only output tensors");
 
 				let (memory_info, dtype) = unsafe { (Some(MemoryInfo::from_tensor_value(ptr)), ValueType::from_tensor_value(ptr)) };
 
